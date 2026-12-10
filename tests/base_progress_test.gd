@@ -1,0 +1,231 @@
+extends SceneTree
+## Headless-Test fuer den Basis-Aufbau (Deep Dive 1): Prolog-Ankunft im HQ, Ruinen-Stationen,
+## Haupt-/Nebenauftraege schalten Stationen frei und bauen sie aus, Truhen-Zugriff (Lieferung,
+## Schmied), Schmied-Stufen (Upgrades + Rezepte), Schnellreise erst mit Versorgungsweg und nur
+## aus der SafeZone, Loot-Pickups, Ausbau ueberlebt das Neuladen des Camps.
+## Aufruf: godot --headless --path . --script res://tests/base_progress_test.gd
+## Exit-Code 0 = alles ok, 1 = Fehler.
+
+const S := QuestLog.State
+const CAMP := WorldSectorData.CampUnlockState
+
+var _fails := 0
+var world: Node
+var g: GuardianController
+var p: GuardianProgress
+var wm: WorldMapManager
+var ql: QuestLog
+var base: HomebaseOutpost
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	g = world.get_node("Guardian")
+	g.get_node("SpiritEntity").process_mode = Node.PROCESS_MODE_DISABLED
+	p = g.progress
+	wm = world.get_node("WorldMap")
+	ql = world.get_node("QuestLog")
+	await _frames(10)
+
+	_test_start_state()
+	await _test_arrival()
+	_test_ruins()
+	await _test_room_quest()
+	_test_forge_progression()
+	_test_merchant_and_board()
+	await _test_fast_travel_rules()
+	await _test_loot_pickup()
+	await _test_survives_reload()
+
+	print("BASE PROGRESS TEST: %s" % ("OK" if _fails == 0 else "%d FEHLER" % _fails))
+	quit(1 if _fails > 0 else 0)
+
+
+func _test_start_state() -> void:
+	print("Start (Prolog)")
+	_check(ql.state("arrival") == S.ACTIVE and ql.active_quests() == ["arrival"], "nur 'Erwachen' aktiv")
+	_check(QuestLog.QUESTS.keys().all(func(id: String) -> bool: return id == "arrival" or ql.state(id) == S.LOCKED),
+			"alle anderen Auftraege gesperrt")
+	_check(["room", "shrine", "forge", "merchant", "garden", "transport"].all(
+			func(i: String) -> bool: return ql.level(i) == 0), "keine Infrastruktur ausgebaut")
+	_check(p.stash.is_empty() and p.backpack == ["riesen_splitter"], "Ruinen-Start: Truhe leer, nur Beute im Rucksack")
+	var hud: StoryHUD = world.get_node("StoryHUD")
+	_check(hud.tracker.text.begins_with("Auftrag: Erwachen"), "HUD zeigt den Prolog-Auftrag")
+
+
+## Wie die Schnellreise: HQ in den Ursprung laden, Guardian an den Spawn (in der SafeZone).
+func _test_arrival() -> void:
+	print("Ankunft in der Ruinen-Basis")
+	wm._travel_guardian = g
+	wm._arrive(&"hq", (load("res://scenes/areas/world/hq.tscn") as PackedScene).instantiate())
+	await _frames(8)
+	base = wm.sector_node(&"hq").get_node("Camp")
+	_check(ql.state("arrival") == S.DONE, "Erwachen erledigt beim Betreten der HQ-SafeZone")
+	_check(["own_room", "shrine", "merchant", "garden"].all(func(i: String) -> bool: return ql.state(i) == S.AVAILABLE)
+			and ql.state("forge") == S.LOCKED and ql.state("forge_2") == S.LOCKED,
+			"Folgeauftraege verfuegbar, Schmied noch gesperrt")
+
+
+func _test_ruins() -> void:
+	print("Ruinen-Stationen")
+	for n in ["SpiritAltar", "EquipmentStash", "Forge", "Merchant", "Garden"]:
+		var st: InteractionStation = base.get_node(n)
+		var prop := st.get_node("Prop") as Node3D
+		var shapes := prop.find_children("*", "CollisionShape3D", true, false)
+		_check(not st.is_unlocked() and not prop.visible and st.get_node("Rubble").visible
+				and shapes.all(func(c: CollisionShape3D) -> bool: return c.disabled)
+				and st._prompt.text == InteractionStation.RUIN_PROMPT, "%s: Ruine (Truemmer, keine Collision)" % n)
+	var forge: ForgeStation = base.get_node("Forge")
+	forge.guardian = g
+	forge.open()
+	_check(not forge.is_open(), "Ruine oeffnet kein Fenster")
+	forge.guardian = null
+	var board: QuestBoard = base.get_node("QuestBoard")
+	_check(board.is_unlocked() and board.get_node("Prop").visible, "Auftragstafel steht von Anfang an")
+	var altar := base.get_node("SpiritAltar") as Node3D
+	var stash := base.get_node("EquipmentStash") as Node3D
+	_check(altar.position.distance_to(stash.position) > 10.0 and base.get_node("Shell/ShrineBack") != null
+			and base.get_node("Shell/RoomWallWest") != null, "Schrein getrennt vom eigenen Zimmer")
+
+
+func _test_room_quest() -> void:
+	print("Auftrag -> Zimmer (Truhen-Zugriff bei Lieferung)")
+	_check(not ql.can_turn_in("own_room", p), "nicht angenommen: nicht abgebbar")
+	_check(ql.accept("own_room") and ql.state("own_room") == S.ACTIVE, "angenommen")
+	_check(not ql.turn_in("own_room", p), "ohne Holz nicht abgebbar")
+	p.backpack.append_array(["holz", "holz"])
+	p.stash.append("holz")
+	var gold0 := p.gold()
+	_check(ql.turn_in("own_room", p) and p.count("holz") == 0 and not p.stash.has("holz"),
+			"2 Holz Rucksack + 1 Holz Truhe geliefert")
+	_check(ql.state("own_room") == S.DONE and p.gold() == gold0 + 50 and ql.level("room") == 1, "Belohnung + Zimmer Stufe 1")
+	await _frames(2)
+	var stash: InteractionStation = base.get_node("EquipmentStash")
+	_check(stash.is_unlocked() and stash.get_node("Prop").visible and not stash.get_node("Rubble").visible,
+			"Truhe + Ausruestungsstand aufgebaut")
+	_check(stash.get_node("Prop/Rack") != null, "Ausruestungsstand im Zimmer")
+	_check(ql.state("forge") == S.AVAILABLE, "Schmied-Auftrag freigeschaltet")
+
+
+func _test_forge_progression() -> void:
+	print("Schmied-Ausbau + Truhen-Zugriff")
+	var forge: ForgeStation = base.get_node("Forge")
+	p.stash.append_array(["stein", "stein", "stein", "stein", "holz", "holz"])
+	ql.accept("forge")
+	_check(ql.turn_in("forge", p) and forge.tier() == 1 and forge.is_unlocked(), "Esse + Amboss: Schmied-Stufe 1")
+	forge.guardian = g
+	_check(forge.max_level("hook_range") == 1 and forge.max_level("vitality") == 0, "Stufe 1: 1 Haken-Upgrade, kein Set-Effekt")
+	_check(forge.can_forge("hook_range") and p.buy_upgrade("hook_range") and not forge.can_forge("hook_range"),
+			"Haken-Upgrade Stufe 1, danach gedeckelt")
+	p.stash.append_array(["stein", "stein", "stein", "holz"])
+	_check(forge.can_craft("schwere_klinge") and not forge.can_craft("leicht_haken"), "Rezepte nach Schmied-Stufe")
+	_check(p.craft("schwere_klinge") and p.stash.has("schwere_klinge") and p.count("stein") == 0,
+			"Klinge aus Truhen-Material geschmiedet -> Truhe")
+	forge.open()
+	var chest := forge.window._tabs.get_child(4) as VBoxContainer
+	_check(forge.is_open() and forge.window._tabs.get_tab_title(4) == "Truhe"
+			and chest.get_child_count() == p.backpack.size() + p.stash.size(), "Truhe beim Schmied einsehbar")
+	_check(p.equip("schwere_klinge") and p.equipped.weapon == "schwere_klinge", "aus der Truhe direkt angelegt")
+	forge.close()
+	# Stufe 2: braucht Schrein + Riesen-Splitter (liegt im Rucksack).
+	p.stash.append_array(["stein", "stein", "stein", "stein", "stein", "stein"])
+	ql.accept("shrine")
+	ql.turn_in("shrine", p)
+	ql.accept("forge_2")
+	_check(ql.turn_in("forge_2", p) and forge.tier() == 2, "Haerteres Eisen: Schmied-Stufe 2")
+	_check(forge.can_forge("hook_range") and forge.max_level("vitality") == 1 and not forge.can_craft("titan_set"),
+			"Stufe 2: zweites Haken-Upgrade, Set-Effekt, Titan-Set noch nicht")
+	forge.guardian = null
+
+
+func _test_merchant_and_board() -> void:
+	print("Haendler + Auftragstafel")
+	var merchant: InteractionStation = base.get_node("Merchant")
+	_check(not merchant.is_unlocked(), "Haendler fehlt noch")
+	p.backpack.append_array(["holz", "holz"])
+	ql.accept("merchant")
+	_check(ql.turn_in("merchant", p) and merchant.is_unlocked(), "Nebenauftrag: Haendler bleibt")
+	_check(ql.state("supply_route") == S.AVAILABLE, "Haendler-Auftrag Versorgungsweg verfuegbar")
+	var board: QuestBoard = base.get_node("QuestBoard")
+	board.guardian = g
+	board.open()
+	var w := board.window
+	_check(w._tabs.get_tab_count() == 2 and w._tabs.get_tab_title(0) == "Hauptauftraege"
+			and w._tabs.get_tab_title(1) == "Nebenauftraege", "Tafel: Haupt- / Nebenauftraege")
+	board._accept("garden")
+	_check(ql.state("garden") == S.ACTIVE, "Annehmen ueber die Tafel")
+	board.close()
+	board.guardian = null
+
+
+func _test_fast_travel_rules() -> void:
+	print("SafeZone + Schnellreise")
+	wm._set_camp(&"center_crossing", CAMP.TIER_1)
+	var hq := wm.sector_node(&"hq")
+	_place(hq.get_node("Spawn").global_position + Vector3.UP)
+	await _frames(4)
+	_check(wm.is_in_safe_zone(g) and not wm.has_supply_route() and not wm.can_fast_travel(g, &"center_crossing"),
+			"ohne Versorgungsweg keine Schnellreise (trotz SafeZone + gebautem Lager)")
+	p.stash.append_array(["holz", "holz", "holz", "holz", "stein", "stein"])
+	ql.accept("supply_route")
+	_check(ql.turn_in("supply_route", p) and wm.has_supply_route() and wm.can_fast_travel(g, &"center_crossing"),
+			"Versorgungsweg gebaut: Schnellreise frei")
+	_check(not wm.can_fast_travel(g, &"swamp_ruins"), "nur zu gebauten Lagern")
+	_place(hq.global_position + Vector3(50, 1.2, 50))
+	await _frames(4)
+	_check(not wm.is_in_safe_zone(g) and not wm.can_fast_travel(g, &"center_crossing"), "ausserhalb der SafeZone gesperrt")
+
+
+func _test_loot_pickup() -> void:
+	print("Loot")
+	var stem := (load("res://scenes/areas/world/stem_1.tscn") as PackedScene).instantiate() as Node3D
+	stem.position = Vector3(2000, 0, 0)
+	world.get_node("Areas").add_child(stem)
+	LootPickup.scatter(stem, ["holz", "stein"], 7)
+	var loot := stem.find_children("Loot_*", "LootPickup", false, false)
+	var half := (stem as WhiteboxSector).size * 0.5
+	_check(loot.size() == (stem as WhiteboxSector).exits().size() * LootPickup.PER_EXIT
+			and loot.all(func(l: LootPickup) -> bool: return absf(l.position.x) < half.x and absf(l.position.z) < half.y),
+			"%d Pickups vor den Exits, alle im Sektor" % loot.size())
+	var pick := loot[0] as LootPickup
+	var item := pick.item
+	var before := p.backpack.count(item)
+	_place(pick.global_position)
+	await _frames(4)
+	_check(not is_instance_valid(pick) and p.backpack.count(item) > before, "Pickup eingesammelt -> Rucksack (%s)" % item)
+	stem.queue_free()
+
+
+func _test_survives_reload() -> void:
+	print("Ausbau ueberlebt Neuladen")
+	var fresh := (load("res://scenes/homebase_outpost.tscn") as PackedScene).instantiate() as HomebaseOutpost
+	fresh.position = Vector3(-2000, 0, 0)
+	world.get_node("Areas").add_child(fresh)
+	await _frames(2)
+	_check((fresh.get_node("Forge") as InteractionStation).tier() == 2 and (fresh.get_node("EquipmentStash") as InteractionStation).is_unlocked()
+			and (fresh.get_node("Merchant") as InteractionStation).is_unlocked()
+			and not (fresh.get_node("Garden") as InteractionStation).is_unlocked(), "neue Camp-Instanz liest den Welt-Ausbau")
+	fresh.queue_free()
+
+
+# --- Helfer ---------------------------------------------------------------
+func _place(pos: Vector3) -> void:
+	g.global_position = pos
+	g.velocity = Vector3.ZERO
+	g.reset_physics_interpolation()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _check(ok: bool, label: String) -> void:
+	print(("  [OK]   " if ok else "  [FAIL] ") + label)
+	if not ok:
+		_fails += 1

@@ -36,6 +36,14 @@
 
 [ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="20_minimap"]
 
+[ext_resource type="Script" path="res://scripts/homebase/quest_log.gd" id="21_quests"]
+
+[ext_resource type="Script" path="res://scripts/homebase/garden.gd" id="22_garden"]
+
+[ext_resource type="Script" path="res://scripts/world/day_night_cycle.gd" id="23_cycle"]
+
+[ext_resource type="Script" path="res://scripts/ui/story_hud.gd" id="24_story"]
+
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.32, 0.5, 0.78, 1)
 sky_horizon_color = Color(0.72, 0.78, 0.86, 1)
@@ -112,6 +120,23 @@ script = ExtResource("17_worldmap")
 map = ExtResource("18_kleeblatt")
 hardcore_map = ExtResource("19_hardcore")
 areas_path = NodePath("../Areas")
+guardian_path = NodePath("../Guardian")
+
+[node name="QuestLog" type="Node" parent="." groups=["quest_log"]]
+script = ExtResource("21_quests")
+world_map_path = NodePath("../WorldMap")
+guardian_path = NodePath("../Guardian")
+
+[node name="DayNightCycle" type="Node" parent="."]
+script = ExtResource("23_cycle")
+sun_path = NodePath("../Sun")
+environment_path = NodePath("../WorldEnvironment")
+
+[node name="Garden" type="Node" parent="." groups=["garden"]]
+script = ExtResource("22_garden")
+quest_log_path = NodePath("../QuestLog")
+cycle_path = NodePath("../DayNightCycle")
+world_map_path = NodePath("../WorldMap")
 guardian_path = NodePath("../Guardian")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
@@ -233,3 +258,8 @@ script = ExtResource("20_minimap")
 world_map_path = NodePath("../../WorldMap")
 guardian_path = NodePath("../../Guardian")
 full_view = true
+
+[node name="StoryHUD" type="CanvasLayer" parent="."]
+script = ExtResource("24_story")
+quest_log_path = NodePath("../QuestLog")
+cycle_path = NodePath("../DayNightCycle")

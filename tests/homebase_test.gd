@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless-Test fuer die Homebase (Phase 3A): 4 Stationen, gemeinsame Interaktion (F / ESC,
 ## Bewegung pausiert), freie 9-Spirit-Kombination ohne Duplikate, Truhe, Schmied, Haendler,
-## SafeZone (Spirit bleibt in FOLLOW_PROTECT).
+## SafeZone (Spirit bleibt in FOLLOW_PROTECT). Alle Stationen voll ausgebaut (Ruinen/Ausbau:
+## tests/base_progress_test.gd).
 ## Aufruf: godot --headless --path . --script res://tests/homebase_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -27,6 +28,9 @@ func _run() -> void:
 	base.position = BASE_POS
 	world.get_node("Areas").add_child(base)
 	win = base.get_node("StationWindow")
+	var quests: QuestLog = world.get_node("QuestLog")
+	for infra in ["room", "shrine", "forge", "merchant", "garden", "transport"]:
+		quests.raise_level(infra, 3)
 	await _frames(10)
 
 	_test_layout()
@@ -45,8 +49,9 @@ func _test_layout() -> void:
 	print("Aufbau")
 	var st := base.stations()
 	var kinds := st.map(func(s: InteractionStation) -> String: return s.get_script().get_global_name())
-	_check(st.size() == 4 and kinds.has("SpiritAltar") and kinds.has("EquipmentStash")
-			and kinds.has("ForgeStation") and kinds.has("MerchantStation"), "4 Stationen: %s" % [kinds])
+	_check(st.size() == 6 and kinds.has("SpiritAltar") and kinds.has("EquipmentStash")
+			and kinds.has("ForgeStation") and kinds.has("MerchantStation") and kinds.has("QuestBoard")
+			and kinds.has("GardenStation"), "6 Stationen: %s" % [kinds])
 	var zone: Area3D = base.get_node("SafeZone")
 	var size: Vector3 = (zone.get_node("Shape") as CollisionShape3D).shape.size
 	_check(zone.is_in_group("safe_zone") and size == Vector3(26, 10, 26), "SafeZone 26 x 26 x 10 m")
@@ -117,6 +122,7 @@ func _test_stash() -> void:
 	await _stand_at(stash)
 	stash.open()
 	_check(win._tabs.get_tab_count() == 3, "Tabs Rucksack / Truhe / Ausruestung")
+	p.stash.append("titan_set")
 	_check(p.move_item("riesen_splitter", true) and p.stash.has("riesen_splitter")
 			and not p.backpack.has("riesen_splitter"), "Beute in die Truhe legen")
 	_check(p.equip("titan_set") and p.equipped.armor == "titan_set" and p.stash.has("leder_set"),
@@ -131,9 +137,10 @@ func _test_forge() -> void:
 	var p := g.progress
 	await _stand_at(forge)
 	forge.open()
-	_check(win._tabs.get_tab_count() == 3 and win._tabs.get_tab_title(0) == "Grappling Hook"
-			and win._tabs.get_tab_title(1) == "Waffe" and win._tabs.get_tab_title(2) == "Ruestung / Set",
-			"Kategorien Grappling Hook / Waffe / Ruestung")
+	_check(win._tabs.get_tab_count() == 5 and win._tabs.get_tab_title(0) == "Grappling Hook"
+			and win._tabs.get_tab_title(1) == "Waffe" and win._tabs.get_tab_title(2) == "Ruestung / Set"
+			and win._tabs.get_tab_title(3) == "Herstellen" and win._tabs.get_tab_title(4) == "Truhe",
+			"Kategorien Grappling Hook / Waffe / Ruestung + Herstellen + Truhe")
 	var gold0 := p.gold()
 	var range0 := g.grapple_range
 	var ab0 := g.knife.armor_break_multiplier

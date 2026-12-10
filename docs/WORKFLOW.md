@@ -46,6 +46,12 @@ godot --headless --path . --script res://tests/world_map_test.gd
 godot --headless --path . --script res://tests/transition_test.gd
 # Minimap: Layout, Ausschnitt, Spieler-Punkt, Vollkarte (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/minimap_test.gd
+# Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise, Loot (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/base_progress_test.gd
+# Garten: 2-Auftraege-Takt, Aussenwelt-Zeit, Dung, Stadien, Gaertner (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/garden_test.gd
+# Tag-/Nacht-Zyklus + Wetter + HUD-Uhr (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/day_night_test.gd
 ```
 
 ## Lokal starten (Windows)

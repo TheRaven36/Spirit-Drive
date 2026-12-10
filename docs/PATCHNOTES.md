@@ -4,6 +4,52 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-10 – Deep Dive 1: Ruinen-Basis, Aufträge, Garten, Tag/Nacht
+**Prolog & Ruinen-Homebase**
+- Start mit kurzem Erwachen-Prolog (Text blendet ein/aus, Steuerung bleibt frei). Erster Hauptauftrag
+  „Erwachen“: durch den Tunnel zur Basis, erledigt beim Betreten der HQ-SafeZone.
+- Die Basis startet als Ruine: Schrein-Altar, Zimmer, Schmied, Händler und Garten sind Trümmerhaufen
+  („Verfallen – siehe Auftragstafel“, keine Collision, Fenster öffnet nicht). Nur die neue **Auftragstafel** steht.
+- Ruinen-Start auch im Inventar: Truhe leer, Rucksack nur mit Riesen-Splitter (Klinge, Haken, Titan-Set werden geschmiedet).
+- Camp-Layout: eigenes **Zimmer** (Ecke +X/−Z, Wände + Tür) mit Truhe und **Ausrüstungsstand**; **Spirit-Schrein**
+  als eigene Nische um den Altar (Rückwand + Seitenpfeiler), klar getrennt vom Zimmer.
+
+**Aufträge & Ausbau (`QuestLog`, Knoten in `world.tscn`, kein Singleton)**
+- Hauptaufträge: Erwachen → Ein Dach über dem Kopf (Zimmer) / Der stille Schrein (Altar) → Funken am Amboss
+  (Schmied 1) → Härteres Eisen (Schmied 2).
+- Nebenaufträge (Händler/Gärtner): Händler auf Durchreise (Händler) → Versorgungsweg (Schnellreise) →
+  Meisterstück (Schmied 3); Ein Fleck Erde (Beet 1) → Zweites Beet.
+- Ablauf: gesperrt → verfügbar → annehmen → abgeben (Material) → erledigt (+ Gold). Der Ausbau ist Welt-Zustand
+  und überlebt das Ent-/Laden des HQ.
+- **Truhen-Zugriff:** Kosten (Lieferungen, Schmied, Dünger) zählen Rucksack **und** Truhe – kein Hin-und-Her-Schleppen.
+  Neuer Schmied-Tab „Truhe“: Inhalt einsehen und direkt anlegen.
+- **Schmied-Stufen:** Upgrades stufenweise (Stufe n braucht Schmied-Ausbau n; Set-Effekt ab Stufe 2), neuer Tab
+  „Herstellen“: Schwere Klinge (1), Leicht-Haken (2), Titan-Set (3) – Ergebnis landet in der Truhe.
+- **Schnellreise** zusätzlich erst mit Versorgungsweg (`WorldMapManager.has_supply_route()`), weiterhin nur aus einer SafeZone.
+- **Loot draußen:** Jeder geladene Sektor streut Material seiner Region (Holz, Stein, Dung, Riesen-Splitter) in die
+  säulenfreien Zonen vor den Exits (`LootPickup`); Berühren legt es in den Rucksack.
+
+**Garten (`Garden` + `GardenStation`)**
+- 1–2 Beete (Ausbau), Saat Heilkraut → Heiltränke, Glutbeere → Elementar-Gel (Alternative zum Händler).
+- Reif nach **2 abgeschlossenen Aufträgen** (Haupt oder Neben). Ohne aktiven Auftrag zählt Zeit draußen
+  (außerhalb jeder SafeZone): ½ Spieltag = 1 Auftrag, zwei lange Ausflüge machen die Ernte reif.
+- Dung: einmal pro Pflanzung entweder +2 Ertrag oder +1 Auftrag Reife.
+- Stadien eingesetzt / keimt / wächst / reif, sichtbar an der Pflanzenhöhe. Der Gärtner sagt es in eigenen Worten
+  („Gerade erst eingesetzt, das braucht noch ein wenig“, „Wir sind schon gut dabei, bald können wir ernten“).
+
+**Tag/Nacht & Wetter (`DayNightCycle`)**
+- 24 min Echtzeit = 1 Spieltag (Start 07:00). Phasen Morgengrauen / Tag / Abenddämmerung / Nacht.
+- Sonne wandert und wird nachts zu schwachem blauem Mondlicht, Himmel dunkelt ab.
+- Wetter je Tag (reproduzierbar per Seed): Klar, Bewölkt, Nebel, Regen, Sturm → Nebeldichte und Licht.
+- `monster_modifiers()`: Spawn-Rate, Aggression, Sicht je Phase × Wetter (nachts mehr/aggressiver, Nebel = schlechte Sicht)
+  – als Abfrage für die Sektor-Monster, sobald es sie gibt.
+- **HUD-Uhr** oben mittig: Halbkreis-Himmel, Sonne tagsüber / Mond nachts, Überblendung in der Dämmerung,
+  darunter „Tag n · hh:mm · Wetter“ und der aktuelle Auftrag.
+
+**Tests**
+- Neu: `tests/base_progress_test.gd`, `tests/garden_test.gd`, `tests/day_night_test.gd`.
+- `homebase_test` baut alle Stationen vorab aus (6 Stationen, Schmied mit 5 Tabs); `world_map_test` setzt den Versorgungsweg.
+
 ### 2026-11-19 – Minimap + Vollkarte
 - **Minimap** unten rechts (immer an): Ausschnitt um den aktuellen Sektor und alle angrenzenden Sektoren,
   der Rest der Karte abgedunkelt. Der Ausschnitt gleitet beim Sektorwechsel weich mit.

@@ -7,6 +7,7 @@ extends Node
 signal changed
 
 ## Gegenstaende: id -> {name, slot}. slot "" = Beute/Material ohne Ausruestungs-Platz.
+## Material liegt als einzelne Eintraege in Rucksack/Truhe; Kosten zaehlen beides (Truhen-Zugriff).
 const ITEMS := {
 	"jagdmesser": {"name": "Jagdmesser", "slot": "weapon"},
 	"schwere_klinge": {"name": "Schwere Klinge", "slot": "weapon"},
@@ -15,15 +16,25 @@ const ITEMS := {
 	"standard_haken": {"name": "Standard-Haken", "slot": "hook"},
 	"leicht_haken": {"name": "Leicht-Haken", "slot": "hook"},
 	"riesen_splitter": {"name": "Riesen-Splitter (Beute)", "slot": ""},
+	"holz": {"name": "Holz", "slot": ""},
+	"stein": {"name": "Stein", "slot": ""},
+	"dung": {"name": "Dung", "slot": ""},
 }
 const SLOTS := ["weapon", "armor", "hook"]
 
-## Schmiede: id -> {category, name, cost {material: menge}}. Wirkung in _apply_upgrade().
+## Schmiede: id -> {category, name, tier, cost {material: menge}}. Wirkung in _apply_upgrade().
+## tier = Schmied-Stufe fuer die erste Upgrade-Stufe; jede weitere Schmied-Stufe erlaubt eine mehr.
 const UPGRADES := {
-	"hook_range": {"category": "hook", "name": "Seil-Reichweite +5 %", "cost": {"gold": 100}},
-	"hook_speed": {"category": "hook", "name": "Winden-Tempo +5 %", "cost": {"gold": 100}},
-	"armor_break": {"category": "weapon", "name": "Armor-Break +10 %", "cost": {"gold": 150}},
-	"vitality": {"category": "armor", "name": "Lebenspunkte +10 % (Set)", "cost": {"gold": 150}},
+	"hook_range": {"category": "hook", "name": "Seil-Reichweite +5 %", "tier": 1, "cost": {"gold": 100}},
+	"hook_speed": {"category": "hook", "name": "Winden-Tempo +5 %", "tier": 1, "cost": {"gold": 100}},
+	"armor_break": {"category": "weapon", "name": "Armor-Break +10 %", "tier": 1, "cost": {"gold": 150}},
+	"vitality": {"category": "armor", "name": "Lebenspunkte +10 % (Set)", "tier": 2, "cost": {"gold": 150}},
+}
+## Schmiede-Rezepte: Ausruestung herstellen (landet in der Truhe). tier = noetige Schmied-Stufe.
+const RECIPES := {
+	"schwere_klinge": {"tier": 1, "cost": {"stein": 3, "holz": 1, "gold": 50}},
+	"leicht_haken": {"tier": 2, "cost": {"stein": 2, "riesen_splitter": 1, "gold": 80}},
+	"titan_set": {"tier": 3, "cost": {"stein": 4, "riesen_splitter": 2, "gold": 200}},
 }
 const HOOK_UPGRADE := 1.05
 const ARMOR_BREAK_UPGRADE := 1.1
@@ -40,8 +51,9 @@ const GOODS := {
 @export var start_gold := 500
 
 var materials := {}
-var backpack: Array[String] = ["schwere_klinge", "riesen_splitter"]
-var stash: Array[String] = ["titan_set", "leicht_haken"]
+# Ruinen-Start: nur Grundausruestung, Rest wird geschmiedet.
+var backpack: Array[String] = ["riesen_splitter"]
+var stash: Array[String] = []
 var equipped := {"weapon": "jagdmesser", "armor": "leder_set", "hook": "standard_haken"}
 var consumables := {}
 var upgrade_levels := {}
@@ -59,6 +71,25 @@ func gold() -> int:
 
 func item_name(id: String) -> String:
 	return ITEMS[id].name if ITEMS.has(id) else id
+
+
+## Lesbare Kosten "Stein 2/3 · Gold 50/50" (vorhanden/benoetigt).
+func cost_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for m: String in cost:
+		parts.append("%s %d/%d" % [item_name(m).capitalize(), count(m), cost[m]])
+	return "  ·  ".join(parts)
+
+
+## Vorrat eines Materials: Gold + Rucksack + Truhe (Stationen greifen direkt auf die Truhe zu).
+func count(id: String) -> int:
+	return materials.get(id, 0) + backpack.count(id) + stash.count(id)
+
+
+## Aufgesammelte Beute landet im Rucksack.
+func add_item(id: String) -> void:
+	backpack.append(id)
+	changed.emit()
 
 
 # --- Lagertruhe ------------------------------------------------------------
@@ -90,7 +121,7 @@ func equip(id: String) -> bool:
 # --- Schmiede / Haendler ---------------------------------------------------
 func can_afford(cost: Dictionary) -> bool:
 	for m: String in cost:
-		if materials.get(m, 0) < cost[m]:
+		if count(m) < cost[m]:
 			return false
 	return true
 
@@ -104,9 +135,18 @@ func spend(cost: Dictionary) -> bool:
 	return true
 
 
+## Zuerst Gold/Materialien, dann Rucksack, dann Truhe.
 func _pay(cost: Dictionary) -> void:
 	for m: String in cost:
-		materials[m] -= cost[m]
+		var left: int = cost[m]
+		var direct := mini(materials.get(m, 0), left)
+		if direct > 0:
+			materials[m] -= direct
+			left -= direct
+		for list: Array[String] in [backpack, stash]:
+			while left > 0 and list.has(m):
+				list.erase(m)
+				left -= 1
 
 
 func buy_upgrade(id: String) -> bool:
@@ -136,6 +176,15 @@ func _apply_upgrade(id: String) -> void:
 				var extra := h.max_hp * (VITALITY_UPGRADE - 1.0)
 				h.max_hp += extra
 				h.heal(extra)  # neue Lebenspunkte gleich gefuellt
+
+
+## Rezept schmieden: Kosten (aus Rucksack + Truhe) zahlen, Ergebnis in die Truhe.
+func craft(id: String) -> bool:
+	if not spend(RECIPES[id].cost):
+		return false
+	stash.append(id)
+	changed.emit()
+	return true
 
 
 func buy_good(id: String) -> bool:

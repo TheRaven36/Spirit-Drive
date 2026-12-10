@@ -7,9 +7,11 @@ Ablauf, Branches, Release und Checks: [docs/WORKFLOW.md](docs/WORKFLOW.md) – g
 ## Projektstruktur
 ```
 scenes/world.tscn           Hauptszene (F5): Guardian, HUDs, Licht, Areas (Hoehle, Tunnel), WorldMap,
-                            Map (MiniMap unten rechts + FullMap-Overlay auf M)
+                            Map (MiniMap unten rechts + FullMap-Overlay auf M), QuestLog, Garden,
+                            DayNightCycle, StoryHUD (Uhr + Auftrag + Prolog)
 scenes/test_arena.tscn      Hoehlen-Arena (Areal, wird vom Tunnel ent-/geladen)
-scenes/homebase_outpost.tscn  Homebase-Prefab: SafeZone + 4 Stationen
+scenes/homebase_outpost.tscn  Homebase-Prefab: SafeZone, Zimmer (Truhe + Ausruestungsstand), Schrein (Altar),
+                            Schmied, Haendler, Garten (Gaertner), Auftragstafel
 scenes/organic_transition_tunnel.tscn  3D-Grapple-Tunnel mit asynchronem Loading Gate
 scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn)
 scenes/spirits/spirit_entity.tscn  Feld-Spirit (Greybox-Kapsel, Hitbox)
@@ -35,14 +37,17 @@ scripts/
                             LongTrailTransition (Ziel grob frueh, Details in der Naeherungszone),
                             WhiteboxSector (Grob-Stufe "Geometry" + Detail-Stufe "Detail"),
                             WorldMapData/WorldSectorData/SectorLink (Graph-Daten),
-                            WorldMapManager (Uebergaenge setzen/freigeben, Sperren, Lager, Schnellreise)
-  homebase/                 HomebaseOutpost, InteractionStation (F/ESC) + StationWindow,
-                            SpiritAltar, EquipmentStash, ForgeStation, MerchantStation
+                            WorldMapManager (Uebergaenge setzen/freigeben, Sperren, Lager, Schnellreise, Loot),
+                            LootPickup (Material draussen), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
+  homebase/                 HomebaseOutpost, InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
+                            + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
+                            QuestBoard, GardenStation; Welt-Zustand: QuestLog (Auftraege + Ausbau), Garden
   spirits/                  SpiritData (Resource), SpiritLibrary, SpiritRosterComponent (3er-Roster,
                             Feld 1/2/3, Waffen-Sockel Q/E, Saeulen-Vorteil), SpiritEntity (Feld-Spirit-KI)
   ui/                       MinimalHUD + Widgets (HookIndicator, SpiritSlot),
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
-                            MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte)
+                            MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
+                            StoryHUD + DayClock (Tag/Nacht-Uhr, Auftrag, Prolog)
   test_arena.gd             Geschlossene Greybox-Hoehle (MultiMesh je Form, ein StaticBody3D),
                             Stalagmiten/Stalaktiten/Mega-Saeulen, 3 Elementar-Riesen
                             (Feuer 1.0x, Wasser 1.4x, Erde 2.0x)
@@ -59,6 +64,9 @@ tests/tunnel_test.gd          Tunnel: Geometrie, asynchrones Laden/Entladen in b
 tests/world_map_test.gd       Kleeblatt-Graph, Sperren, Lager/Schnellreise, Streaming-Kette
 tests/transition_test.gd      Alle Verbindungen beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)
+tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise
+tests/garden_test.gd          Garten: 2-Auftraege-Takt, Aussenwelt-Zeit, Dung, Stadien, Gaertner
+tests/day_night_test.gd       Tag-/Nacht-Zyklus, Wetter, Monster-Faktoren, HUD-Uhr
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -88,6 +96,6 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
 2. Alle Suites in `tests/` muessen Exit-Code 0 liefern:
    `godot --headless --path . --script res://tests/<suite>.gd` fuer movement_smoke_test,
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
-   minimap_test.
+   minimap_test, base_progress_test, garden_test, day_night_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

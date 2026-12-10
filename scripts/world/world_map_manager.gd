@@ -8,7 +8,9 @@ extends Node
 ##   deren beide Seiten weder geladen sind noch laden, werden entfernt -> nur das aktive Areal
 ##   (+ seine Uebergaenge) liegt im Speicher. monster_only-Links bekommen keinen Uebergang.
 ## Sperren: Laufzeit-Zustand je Link (Start = SectorLink.block); unlock_link() oeffnet auch das Gate.
-## Lager: CampUnlockState je Sektor; Schnellreise nur aus einer SafeZone zu Lagern ab TIER_1.
+## Lager: CampUnlockState je Sektor; Schnellreise nur aus einer SafeZone zu Lagern ab TIER_1
+##   und erst mit Versorgungsweg (QuestLog-Ausbau "transport", ohne QuestLog frei).
+## Loot: beim Laden streut der Sektor Material seiner Region (LootPickup.scatter).
 
 signal sector_loaded(id: StringName, node: Node3D)
 signal sector_unloaded(id: StringName)
@@ -28,6 +30,15 @@ const ROCK_PASS_SCENES := {
 	SectorLink.PassVariant.STEEP: "res://scenes/transitions/rock_pass_steep.tscn",
 }
 const CAMP := WorldSectorData.CampUnlockState
+## Material je Region (HQ: keins – dort wird gebaut, nicht gesammelt).
+const REGION_LOOT := {
+	WorldSectorData.Region.STEM: ["holz", "stein"],
+	WorldSectorData.Region.CENTER: ["stein", "holz", "dung"],
+	WorldSectorData.Region.LOOP_NATURE: ["holz", "dung"],
+	WorldSectorData.Region.LOOP_SWAMP: ["dung", "holz", "riesen_splitter"],
+	WorldSectorData.Region.LOOP_MOUNTAIN: ["stein", "riesen_splitter"],
+	WorldSectorData.Region.LOOP_DESERT: ["stein", "dung"],
+}
 ## Hoehe ueber dem Spawn-Marker bei der Schnellreise-Ankunft (Kapsel-Mitte).
 const SPAWN_LIFT := 1.0
 
@@ -117,6 +128,8 @@ func _on_sector_loaded(id: StringName, node: Node3D) -> void:
 	if _camps.get(id) == CAMP.UNDISCOVERED:
 		discover_camp(id)
 	_apply_camp(id)
+	if map.sector(id) != null:
+		LootPickup.scatter(node, REGION_LOOT.get(map.sector(id).region, []), hash(id))
 	for l in map.links_of(id):
 		if not l.monster_only and gate_for(l) == null:
 			_spawn_gate(l, id)
@@ -269,7 +282,12 @@ func is_in_safe_zone(body: Node3D) -> bool:
 
 
 func can_fast_travel(guardian: Node3D, camp_id: StringName) -> bool:
-	return _travel_target == &"" and is_camp_built(camp_id) and is_in_safe_zone(guardian)
+	return _travel_target == &"" and has_supply_route() and is_camp_built(camp_id) and is_in_safe_zone(guardian)
+
+
+func has_supply_route() -> bool:
+	var q := get_tree().get_first_node_in_group("quest_log") as QuestLog
+	return q == null or q.level("transport") > 0
 
 
 ## Startet das asynchrone Laden des Ziel-Lagers; Ankunft per fast_travel_finished.

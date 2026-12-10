@@ -1,0 +1,159 @@
+class_name DayNightCycle
+extends Node
+## Tag-/Nacht-Uhr + Wetter (Welt-Zustand, ein Knoten in world.tscn, kein Singleton).
+## Zeit in Tagen (days, 0.5 = Mittag des ersten Tages). Phasen DAWN/DAY/DUSK/NIGHT nach Stunde,
+## Wetter wird zu jedem neuen Tag reproduzierbar aus weather_seed gewuerfelt.
+## Wirkung: Sonne (Hoehe, Licht, Farbe), Himmel, Nebel – und monster_modifiers() als Abfrage fuer
+##   Monster-Auftauchen/-Verhalten in den Sektoren (Spawn-Rate, Aggression, Sichtweite).
+## ticked(days) treibt zeitabhaengige Systeme (Garten: Aussenwelt-Zeit).
+
+signal ticked(days: float)
+signal phase_changed(phase: Phase)
+signal weather_changed(weather: Weather)
+
+enum Phase { DAWN, DAY, DUSK, NIGHT }
+enum Weather { CLEAR, CLOUDY, FOG, RAIN, STORM }
+
+const PHASE_NAMES := ["Morgengrauen", "Tag", "Abenddaemmerung", "Nacht"]
+const WEATHER_NAMES := ["Klar", "Bewoelkt", "Nebel", "Regen", "Sturm"]
+## Beginn (Stunde) von DAWN, DAY, DUSK, NIGHT.
+const PHASE_START := [5.0, 7.0, 18.0, 20.0]
+const WEATHER_WEIGHTS := [5.0, 3.0, 2.0, 2.0, 1.0]
+const WEATHER_FOG := [0.0025, 0.004, 0.02, 0.008, 0.012]
+const WEATHER_LIGHT := [1.0, 0.75, 0.6, 0.55, 0.4]
+## Monster-Faktoren je Phase und Wetter (multipliziert): spawn, aggression, sight.
+const MONSTER_PHASE := [
+	{"spawn": 1.2, "aggression": 1.1, "sight": 0.85},
+	{"spawn": 1.0, "aggression": 1.0, "sight": 1.0},
+	{"spawn": 1.2, "aggression": 1.1, "sight": 0.85},
+	{"spawn": 1.6, "aggression": 1.3, "sight": 0.6},
+]
+const MONSTER_WEATHER := [
+	{"spawn": 1.0, "aggression": 1.0, "sight": 1.0},
+	{"spawn": 1.0, "aggression": 1.0, "sight": 0.9},
+	{"spawn": 1.1, "aggression": 1.0, "sight": 0.5},
+	{"spawn": 1.2, "aggression": 1.0, "sight": 0.8},
+	{"spawn": 1.3, "aggression": 1.25, "sight": 0.7},
+]
+const NIGHT_ENERGY := 0.12
+const MOON_COLOR := Color(0.55, 0.65, 1.0)
+const SUN_COLOR := Color(1.0, 0.95, 0.85)
+const NIGHT_SKY := Color(0.04, 0.06, 0.14)
+## Groesster Sonnen-Neigungswinkel (rad) mittags.
+const SUN_MAX_PITCH := 1.3
+
+## Echtzeit-Sekunden pro Spieltag (Standard 24 min -> 1 Spielstunde = 1 min).
+@export var day_length_sec := 1440.0
+@export var start_hour := 7.0
+@export var weather_seed := 1
+@export var sun_path: NodePath
+@export var environment_path: NodePath
+
+var days := 0.0
+var phase := Phase.DAY
+var weather := Weather.CLEAR
+
+var _sun: DirectionalLight3D
+var _env: Environment
+var _sky_day := Color.WHITE
+
+
+func _ready() -> void:
+	days = start_hour / 24.0
+	phase = phase_at(hour())
+	weather = weather_for_day(day_index())
+	_sun = get_node_or_null(sun_path) as DirectionalLight3D
+	var we := get_node_or_null(environment_path) as WorldEnvironment
+	_env = we.environment if we != null else null
+	if _sky_material() != null:
+		_sky_day = _sky_material().sky_top_color
+
+
+func _process(delta: float) -> void:
+	advance(delta / day_length_sec)
+	_apply_visuals()
+
+
+## Zeit vorspulen (auch fuer Tests/Schlafen): Phasen- und Wetterwechsel inklusive.
+func advance(d: float) -> void:
+	var prev_day := day_index()
+	days += d
+	ticked.emit(d)
+	var p := phase_at(hour())
+	if p != phase:
+		phase = p
+		phase_changed.emit(phase)
+	if day_index() != prev_day:
+		var w := weather_for_day(day_index())
+		if w != weather:
+			weather = w
+			weather_changed.emit(weather)
+
+
+func hour() -> float:
+	return fposmod(days, 1.0) * 24.0
+
+
+func day_index() -> int:
+	return floori(days)
+
+
+func is_night() -> bool:
+	return phase == Phase.NIGHT
+
+
+static func phase_at(h: float) -> Phase:
+	if h >= PHASE_START[Phase.NIGHT] or h < PHASE_START[Phase.DAWN]:
+		return Phase.NIGHT
+	if h >= PHASE_START[Phase.DUSK]:
+		return Phase.DUSK
+	return Phase.DAY if h >= PHASE_START[Phase.DAY] else Phase.DAWN
+
+
+func weather_for_day(day: int) -> Weather:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(weather_seed * 1000 + day)
+	return rng.rand_weighted(PackedFloat32Array(WEATHER_WEIGHTS)) as Weather
+
+
+## Sonnenhoehe -1 (Mitternacht) .. 1 (Mittag); 0 um 6 und 18 Uhr.
+func sun_elevation() -> float:
+	return sin((hour() - 6.0) / 12.0 * PI)
+
+
+## 0 = Nacht, 1 = voller Tag, weicher Uebergang in der Daemmerung.
+func daylight() -> float:
+	return smoothstep(-0.15, 0.25, sun_elevation())
+
+
+func monster_modifiers() -> Dictionary:
+	var out := {}
+	for k: String in MONSTER_PHASE[phase]:
+		out[k] = MONSTER_PHASE[phase][k] * MONSTER_WEATHER[weather][k]
+	return out
+
+
+func time_text() -> String:
+	var minutes := roundi(hour() * 60.0) % (24 * 60)
+	return "Tag %d · %02d:%02d · %s" % [day_index() + 1, minutes / 60, minutes % 60, WEATHER_NAMES[weather]]
+
+
+# --- Darstellung --------------------------------------------------------------
+func _apply_visuals() -> void:
+	var light := daylight()
+	if _sun != null:
+		# Nachts steht derselbe Licht-Node als Mond flach am Himmel.
+		_sun.rotation.x = -maxf(absf(sun_elevation()), 0.15) * SUN_MAX_PITCH
+		_sun.rotation.y = 0.6 + (hour() - 12.0) / 24.0 * PI
+		_sun.light_energy = lerpf(NIGHT_ENERGY, 1.0, light) * WEATHER_LIGHT[weather]
+		_sun.light_color = MOON_COLOR.lerp(SUN_COLOR, light)
+	if _env != null:
+		_env.fog_density = WEATHER_FOG[weather]
+	if _sky_material() != null:
+		_sky_material().sky_top_color = NIGHT_SKY.lerp(_sky_day, light)
+
+
+func _sky_material() -> ProceduralSkyMaterial:
+	if _env == null or _env.sky == null:
+		return null
+	return _env.sky.sky_material as ProceduralSkyMaterial

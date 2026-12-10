@@ -42,6 +42,7 @@ func _run() -> void:
 	g = world.get_node("Guardian")
 	g.get_node("SpiritEntity").process_mode = Node.PROCESS_MODE_DISABLED
 	wm = world.get_node("WorldMap")
+	(world.get_node("QuestLog") as QuestLog).raise_level("transport", 1)  # Versorgungsweg: tests/base_progress_test.gd
 	await _frames(10)
 
 	await _test_gate_blocks()
