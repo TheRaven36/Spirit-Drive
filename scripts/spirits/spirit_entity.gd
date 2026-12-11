@@ -311,13 +311,18 @@ func _hit_position(receiver: Node) -> Vector3:
 
 
 func _deal_hit(receiver: Node, hit_pos: Vector3) -> void:
-	var mult := SpiritRosterComponent.pillar_factor_against(spirit.pillar, receiver)
+	var mult := SpiritRosterComponent.pillar_factor_against(spirit.pillar, receiver) * essence_multiplier()
 	var dmg := base_damage * mult
 	receiver.take_hit(dmg, -global_basis.z, self)
 	hits_dealt += 1
 	hit_landed.emit(receiver, dmg, spirit.special_effect_tag, hit_pos)
 	print("[SPIRIT] %s trifft %s: %.0f (x%.1f) [%s]" % [
 			spirit.spirit_name, receiver.name, dmg, mult, spirit.special_effect_tag])
+
+
+## Essenz-Bonus des eigenen Spirits (Boss besiegt, Essenz zurueckgewonnen).
+func essence_multiplier() -> float:
+	return _guardian.spirit_roster.essence_multiplier(spirit) if _guardian and _guardian.spirit_roster else 1.0
 
 
 # --- Faehigkeiten ---------------------------------------------------------
@@ -362,7 +367,7 @@ func use_ability(ab: SpiritAbility, t: Node3D) -> void:
 
 func _ability_hit(receiver: Node, ab: SpiritAbility, hit_pos: Vector3) -> void:
 	var dmg := ab.damage * SpiritRosterComponent.pillar_factor_against(spirit.pillar, receiver) \
-			* StatusEffects.damage_taken_mult(receiver)
+			* StatusEffects.damage_taken_mult(receiver) * essence_multiplier()
 	var fx := StatusEffects.of(receiver)
 	var combo := fx.apply(ab.status) if fx else {}
 	dmg *= combo.get("mult", 1.0)

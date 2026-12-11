@@ -4,6 +4,64 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-11 – Deep Dive 3: Lebendiges Ökosystem, Rudel, Alpha-Predatoren, 9 Spirit-Hauptbosse
+**Ökosystem (`Ecosystem`, Knoten in `world.tscn`, kein Singleton)**
+- Jeder geladene Wildnis-Sektor bekommt eine neutrale Gruppe seiner Region und (außer in Lager-Sektoren)
+  ein kleines Rudel, ggf. ein Groß-Monster. Höchstens 10 Tiere pro Sektor; HQ/Kathedrale bleiben leer,
+  Lager friedlich (nur neutrale Tiere). Entladen = Tiere weg, ihre Population bleibt.
+- **Population je Art:** Erlegen senkt sie, pro Spieltag wächst sie nach, nie unter ein Minimum – jede Art
+  (auch die eines besiegten Bosses) bleibt Teil der Welt. Gruppengröße folgt Population und Tageszeit/Wetter
+  (nachts mehr Tiere).
+- Alle Arten datengetrieben in `data/ecosystem/fauna_catalog.tres` (`CreatureData`/`FaunaCatalog`).
+
+**Neutrale Fauna:** Moosgrasser (Fell, Dung) und Dungkäfer (Chitin, Dung). Grasen um ihren Heimpunkt,
+hinterlassen ab und zu Dung für den Garten (max. 2 Haufen), fliehen vor Rudeln, Groß-Monstern und dir.
+
+**Spirit-geprägte Rudel (9, je Spirit eines, je genau ein Profil)**
+- **Fernkampf** (Funkenspeier, Lichtsirre, Tickkäfer): halten 10–18 m Abstand, leuchten kurz auf und schießen
+  mit Vorhalt – nur 2 Schaden, aber in der Luft/am Seil kostet ein Treffer 45 % deines Tempos.
+- **Wandklammern** (Felskraller, Schattenschleicher, Knochenkriecher): rückt ein Groß-Monster an, klettern sie
+  an die nächste Wand und warten; sobald das Monster kämpft, springen sie ab und greifen ein.
+- **Defensiv** (Strudelmolch, Waagwächter, Dornhüpfer): halten Stellung (am Groß-Monster bzw. Heimpunkt) und
+  greifen erst an, wenn das Monster kämpft, du die Stellung betrittst oder das Rudel getroffen wird.
+- Ohne Kampf bedrängen Rudel neutrale Tiere (verscheuchen, kein Schaden). Ein Treffer alarmiert das ganze Rudel.
+- Monster-Schaden tötet vorerst nicht (stoppt bei 1 HP), solange es keinen Tod-/Respawn-Ablauf gibt.
+
+**Alpha-Predatoren (`BigMonster`):** Aschenhauer (Stamm 2), Moorschlinger, Grathorn, Dornenbrecher. Jagen und
+reißen neutrale Tiere (gerissene Tiere geben keine Beute). Loot: **Alpha-Fell, Alpha-Horn, Alpha-Kern**.
+
+**9 Spirit-Hauptbosse („Muttertiere“, je Spirit einer)**
+- Glutmutter Ignara, Gezeitenmutter Maraya, Felsenmutter Terragon, Lichtmutter Solenne, Schattenmutter Nyxara,
+  Waagmutter Aequis, Wurzelmutter Verdana, Zeitmutter Chronara, Knochenmutter Morwen – jede mit Zuhause in der
+  Welt und rufbarem Rudel ihres Spirits.
+- **Schrittweise Freischaltung:** Boss n braucht den Sieg über Boss n−1, einzelne zusätzlich einen Hauptauftrag
+  (Glutmutter nach „Erwachen“ – also direkt anspielbar in Stamm 3; Gezeitenmutter nach „Funken am Amboss“,
+  Lichtmutter nach „Härteres Eisen“, Wurzelmutter nach „Meisterstück“).
+- **Sieg = Essenz zurück:** der zugehörige Spirit macht bei jedem Guardian dauerhaft ×1,2 Schaden
+  (Waffe und Feld). Ein besiegter Boss kehrt nicht zurück, seine Art lebt weiter.
+
+**Kampf gegen Groß-Monster**
+- **Rüstungszonen** (Kopf, Torso, Arme, bei Bossen auch Beine): Treffer gehen in die Zone des getroffenen
+  Lock-Punkts. Reiner Stahl bricht sie mit Armor-Break-Bonus, gesockelte Spirits prallen ab. Gebrochene Zone =
+  freigelegte Stelle: glüht in Element-Farbe, ×1,5 Trefferpunkt-Faktor, Säulen-Vorteil/Combos wirken voll.
+  Spirit-Treffer zählen auf den Torso.
+- **Ruf & Aufglühen:** nach 3 s Kampf, Cooldown frei und mit Platz im Raum: Schrei („!! RUFT DAS RUDEL !!“)
+  oder Meditation („~ sammelt sich ~“) – die Element-Aura blüht in beiden Fällen hell auf (Emission + Licht).
+  Danach 2–3 Adds der eigenen Rudel-Art, nie mehr als 6–8 Rudel-Tiere im Raum. **Unterbrechen:** 4 % Max-HP
+  Schaden im Telegraph oder ein Zonen-Bruch → Ruf abgebrochen, nur 60 % Cooldown.
+- **Nahkampf:** sichtbares Ausholen („! HOLT AUS !“), dann Schlag mit Hochschleudern.
+- **Rückzug:** unter 30 % HP zur nächsten Schlafnische – auch über `monster_only`-Wege (z. B. Tiefer Wald →
+  Seeufer → Schilfbucht). Verlässt es den Sektor, ruht es dort weiter und taucht beim nächsten Laden schlafend
+  auf (regeneriert bis 70 %, wacht bei Treffern/Annäherung auf). Ohne Weltkarte ruht es am Rückzugsort.
+
+**Kontrollierte Eingriffe in Bestehendes**
+- `KnifeCombat.element_multiplier(target, point)` und `SpiritRosterComponent.is_armored/pillar_factor_against`
+  kennen optional den getroffenen Lock-Punkt (zonen-genau); ohne Punkt verhält sich alles wie bisher.
+- Essenz-Bonus in Messer und Feld-Spirit; Guardian in Gruppe `guardian`; neue Materialien in `GuardianProgress`.
+
+**Tests**
+- Neu: `tests/fauna_test.gd`, `tests/big_monster_test.gd`, `tests/ecosystem_test.gd`.
+
 ### 2026-12-11 – Deep Dive 2: Spirit-Zirkel, Befehlsrat, Elementar-Combos, Klima
 **9 Spirits in drei Zirkeln**
 - Zirkel 1 (Ur-Elemente): Feuer, Wasser, **Terra** (vorher „Erde“). Feuer nutzt zusätzlich Blitz/Entladung,

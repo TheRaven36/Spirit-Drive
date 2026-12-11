@@ -19,6 +19,12 @@ const ITEMS := {
 	"holz": {"name": "Holz", "slot": ""},
 	"stein": {"name": "Stein", "slot": ""},
 	"dung": {"name": "Dung", "slot": ""},
+	# Oekosystem: neutrale Fauna (Alltag/Garten) und Alpha-Predatoren (hochwertiger Jagd-Loot).
+	"fell": {"name": "Fell", "slot": ""},
+	"chitin": {"name": "Chitin", "slot": ""},
+	"alpha_fell": {"name": "Alpha-Fell", "slot": ""},
+	"alpha_horn": {"name": "Alpha-Horn", "slot": ""},
+	"alpha_kern": {"name": "Alpha-Kern", "slot": ""},
 }
 const SLOTS := ["weapon", "armor", "hook"]
 

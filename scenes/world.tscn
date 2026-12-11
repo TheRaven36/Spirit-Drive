@@ -44,6 +44,8 @@
 
 [ext_resource type="Script" path="res://scripts/ui/story_hud.gd" id="24_story"]
 [ext_resource type="Script" path="res://scripts/climate_component.gd" id="25_climate"]
+[ext_resource type="Script" path="res://scripts/ecosystem/ecosystem.gd" id="26_ecosystem"]
+[ext_resource type="Resource" path="res://data/ecosystem/fauna_catalog.tres" id="27_fauna"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.32, 0.5, 0.78, 1)
@@ -140,6 +142,13 @@ cycle_path = NodePath("../DayNightCycle")
 world_map_path = NodePath("../WorldMap")
 guardian_path = NodePath("../Guardian")
 
+[node name="Ecosystem" type="Node" parent="." groups=["ecosystem"]]
+script = ExtResource("26_ecosystem")
+catalog = ExtResource("27_fauna")
+world_map_path = NodePath("../WorldMap")
+cycle_path = NodePath("../DayNightCycle")
+quest_log_path = NodePath("../QuestLog")
+
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env")
 
@@ -148,7 +157,7 @@ rotation = Vector3(-0.95, 0.6, 0)
 shadow_enabled = true
 directional_shadow_max_distance = 150.0
 
-[node name="Guardian" type="CharacterBody3D" parent="."]
+[node name="Guardian" type="CharacterBody3D" parent="." groups=["guardian"]]
 position = Vector3(0, 1.2, 0)
 floor_snap_length = 0.3
 script = ExtResource("2_guardian")

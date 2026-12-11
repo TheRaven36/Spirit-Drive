@@ -58,6 +58,12 @@ godot --headless --path . --script res://tests/spirit_circles_test.gd
 godot --headless --path . --script res://tests/squad_command_test.gd
 # Status-Zustaende, Elementar-Combos, Hitze/Kaelte (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/status_climate_test.gd
+# Fauna-Katalog, neutrale Tiere, Rudel-Profile (Fernkampf/Wand/Defensiv), Alpha-Jagd (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/fauna_test.gd
+# Gross-Monster: Ruestungszonen, Armor-Break, Ruf/Aura, Add-Limit, Unterbrechen, Rueckzug (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/big_monster_test.gd
+# Oekosystem: 9 Bosse + Freischaltung, Essenz, Population, Besiedlung, monster_only-Rueckzug (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/ecosystem_test.gd
 ```
 
 ## Lokal starten (Windows)
@@ -76,9 +82,11 @@ scenes/transitions/  Felspass-Varianten, abfallende Hoehlen-Abkuerzung, langer W
 scenes/ui/       HUD-Szenen (minimal_hud.tscn)
 scripts/         GDScript-Logik (Guardian, Injects, Mobs …)
 scripts/spirits/ Spirit-Daten, Faehigkeiten, Roster-Komponente, Feld-Avatar
+scripts/ecosystem/ Oekosystem: Tierarten-Daten, Klein-Tiere/Rudel, Gross-Monster (Alpha/Boss), Welt-Knoten
 scripts/ui/      HUD-Skripte und -Widgets
 data/spirits/    Die 9 Basis-Spirits (.tres) inkl. Faehigkeiten-Pools
 data/world/      Welt-Graph (kleeblatt_world.tres) + Hardcore-Platzhalter
+data/ecosystem/  fauna_catalog.tres (neutrale Fauna, 9 Rudel, Alphas, 9 Spirit-Hauptbosse)
 assets/          shaders/, models/, textures/ …
 tests/           Headless-Tests
 docs/            WORKFLOW.md, PATCHNOTES.md

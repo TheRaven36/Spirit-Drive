@@ -198,13 +198,16 @@ func set_weapon_spirit(spirit: SpiritData) -> void:
 
 
 ## Faktor der Waffe gegen `target`: gesockelt = Spirit-Multiplikator x Saeulen-Faktor (prallt an
-## Ruestung ab), leer = Armor-Break gegen Ruestung x Stahl-Bonus bei High-Speed.
-func element_multiplier(target: Node) -> float:
+## Ruestung ab) x Essenz-Bonus, leer = Armor-Break gegen Ruestung x Stahl-Bonus bei High-Speed.
+## `point` = getroffener Lock-Punkt: Ruestungszonen (BigMonster) zaehlen dann punktgenau.
+func element_multiplier(target: Node, point: Node = null) -> float:
 	if weapon_spirit == null:
-		var armor := armor_break_multiplier if SpiritRosterComponent.is_armored(target) else 1.0
+		var armor := armor_break_multiplier if SpiritRosterComponent.is_armored(target, point) else 1.0
 		return armor * (1.0 + steel_momentum_bonus if is_steel_bonus() else 1.0)
+	var roster := _guardian.spirit_roster if _guardian != null else null
 	return weapon_spirit.weapon_damage_multiplier \
-			* SpiritRosterComponent.pillar_factor_against(weapon_spirit.pillar, target)
+			* SpiritRosterComponent.pillar_factor_against(weapon_spirit.pillar, target, point) \
+			* (roster.essence_multiplier(weapon_spirit) if roster != null else 1.0)
 
 
 ## Leere Waffe + aktueller Schlag schnell genug -> Stahl-Bonus.
@@ -626,13 +629,13 @@ func _deal(target: Node, mult: float, dir: Vector3, hit_pos: Vector3, point: Nod
 	var info := compute_damage(_swing_velocity, mult, _swing_turbo)
 	var lp := point as LockPoint
 	var point_mult := lp.damage_mult if lp else 1.0
-	var elem_mult := element_multiplier(target)
+	var elem_mult := element_multiplier(target, point)
 	info["raw_damage"] = info.damage * point_mult * elem_mult
 	info["element_mult"] = elem_mult
 	info["element"] = weapon_spirit.element_name() if weapon_spirit else ""
 	info["effect_tag"] = weapon_spirit.special_effect_tag if weapon_spirit else ""
 	info["steel_bonus"] = is_steel_bonus()
-	info["armor_hit"] = SpiritRosterComponent.is_armored(target)
+	info["armor_hit"] = SpiritRosterComponent.is_armored(target, point)
 	info["hit_cap"] = hit_cap_for(target)
 	info.damage = scale_for_target(info.raw_damage, target)
 	info["point_mult"] = point_mult

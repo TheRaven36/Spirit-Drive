@@ -8,7 +8,7 @@ Ablauf, Branches, Release und Checks: [docs/WORKFLOW.md](docs/WORKFLOW.md) – g
 ```
 scenes/world.tscn           Hauptszene (F5): Guardian, HUDs, Licht, Areas (Hoehle, Tunnel), WorldMap,
                             Map (MiniMap unten rechts + FullMap-Overlay auf M), QuestLog, Garden,
-                            DayNightCycle, StoryHUD (Uhr + Auftrag + Prolog)
+                            DayNightCycle, StoryHUD (Uhr + Auftrag + Prolog), Ecosystem
 scenes/test_arena.tscn      Hoehlen-Arena (Areal, wird vom Tunnel ent-/geladen)
 scenes/homebase_outpost.tscn  Homebase-Prefab: SafeZone, Zimmer (Truhe + Ausruestungsstand), Schrein (Altar),
                             Schmied, Haendler, Garten (Gaertner), Auftragstafel
@@ -54,6 +54,11 @@ scripts/
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
                             StoryHUD + DayClock (Tag/Nacht-Uhr, Auftrag, Prolog)
+  ecosystem/                CreatureData + FaunaCatalog (Arten-Daten), Creature (neutrale Fauna + Rudel:
+                            RANGED/WALL_CLING/DEFENSIVE, Bedraengen, Rudel-Alarm), MomentumShot (Fernkampf-
+                            Projektil, nimmt Momentum), BigMonster (extends TrainingGiant: Alpha/Boss mit
+                            Ruestungszonen, Ruf + Aura, Jagd, Schlag, Rueckzug/Ruhe), Ecosystem (Welt-Zustand:
+                            Population, Besiedlung je Sektor, Boss-Freischaltung, Essenz, ruhende Monster)
   test_arena.gd             Geschlossene Greybox-Hoehle (MultiMesh je Form, ein StaticBody3D),
                             Stalagmiten/Stalaktiten/Mega-Saeulen, 3 Elementar-Riesen
                             (Feuer 1.0x, Wasser 1.4x, Erde 2.0x)
@@ -61,6 +66,7 @@ scripts/
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
 data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
+data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, Alphas, 9 Spirit-Hauptbosse)
 assets/shaders|models|textures
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
 tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
@@ -76,6 +82,9 @@ tests/day_night_test.gd       Tag-/Nacht-Zyklus, Wetter, Monster-Faktoren, HUD-U
 tests/spirit_circles_test.gd  9 Spirits/3 Zirkel, Pools, 3 Slots, Rotation, Heil-Schwelle
 tests/squad_command_test.gd   Befehlsrat: Unterstuetzen (Lock/Grapple/Messer), Adds, Defensiv, Frei
 tests/status_climate_test.gd  Status-Zustaende, Combos, Visuals, Hitze-/Kaelte-Stufen, Konter
+tests/fauna_test.gd           Fauna-Katalog, neutrale Tiere, Rudel-Profile, Rudel-Alarm, Alpha-Jagd
+tests/big_monster_test.gd     Ruestungszonen/Armor-Break/Essenz, Ruf + Aura, Add-Limit, Unterbrechen, Schlag, Rueckzug
+tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedlung, monster_only-Rueckzug
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -106,6 +115,6 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
    `godot --headless --path . --script res://tests/<suite>.gd` fuer movement_smoke_test,
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
-   squad_command_test, status_climate_test.
+   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

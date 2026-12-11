@@ -25,6 +25,8 @@ signal weapon_spirit_changed(spirit_data: SpiritData)
 signal roster_changed(spirits: Array[SpiritData])
 ## Ausgeruestete Faehigkeiten eines Spirits geaendert.
 signal abilities_changed(spirit_data: SpiritData)
+## Essenz-Anteil eines Spirits von seinem Hauptboss zurueckgewonnen.
+signal essence_recovered(element: SpiritData.Element)
 
 const ROSTER_SIZE := 3
 ## Saeulen-Vorteil: Angreifer-Saeule -> Saeule, die sie schlaegt.
@@ -38,6 +40,8 @@ const DISADVANTAGE_MULT := 0.75
 const NEUTRAL_MULT := 1.0
 ## Waffen-Sockel leer (reiner Stahl).
 const SOCKET_NONE := -1
+## Schaden eines Spirits (Waffe und Feld) mit zurueckgewonnener Boss-Essenz.
+const ESSENCE_BONUS := 1.2
 const FIELD_ACTIONS: Array[StringName] = [&"field_spirit_1", &"field_spirit_2", &"field_spirit_3"]
 
 ## Die 3 gewaehlten Spirits (Reihenfolge = Slot 1..3 / Tasten 1..3).
@@ -48,6 +52,8 @@ var active_field_spirit_index := 0
 var weapon_socket_spirit_index := 0
 ## SpiritData -> Array[SpiritAbility] (3 Slots). Pro Spieler, die Spirit-Ressourcen bleiben unveraendert.
 var _loadouts := {}
+## Element -> true: Essenz vom zugehoerigen Spirit-Hauptboss zurueckgewonnen (pro Spieler).
+var essence := {}
 
 
 func _ready() -> void:
@@ -181,15 +187,20 @@ static func pillar_multiplier(attacker: SpiritData.Pillar, defender: SpiritData.
 	return NEUTRAL_MULT
 
 
-## Ziel traegt noch Ruestung (is_armored()): Elementar-Faktoren prallen ab.
-static func is_armored(target: Object) -> bool:
-	return target != null and target.has_method("is_armored") and target.is_armored()
+## Ziel traegt noch Ruestung (is_armored()): Elementar-Faktoren prallen ab. Mit `point` zaehlt
+## die Ruestungszone genau dieses Lock-Punkts (is_point_armored, z. B. BigMonster).
+static func is_armored(target: Object, point: Node = null) -> bool:
+	if target == null:
+		return false
+	if point != null and target.has_method("is_point_armored"):
+		return target.is_point_armored(point)
+	return target.has_method("is_armored") and target.is_armored()
 
 
 ## Saeulen-Faktor eines Angreifers gegen `target` – nur ohne Ruestung und wenn das Ziel
 ## eine Saeule hat (get_spirit_pillar), sonst 1.0. Gilt fuer Waffe und Feld-Spirit.
-static func pillar_factor_against(attacker: SpiritData.Pillar, target: Object) -> float:
-	if target == null or is_armored(target) or not target.has_method("get_spirit_pillar"):
+static func pillar_factor_against(attacker: SpiritData.Pillar, target: Object, point: Node = null) -> float:
+	if target == null or is_armored(target, point) or not target.has_method("get_spirit_pillar"):
 		return NEUTRAL_MULT
 	return pillar_multiplier(attacker, target.get_spirit_pillar())
 
@@ -198,3 +209,21 @@ static func pillar_factor_against(attacker: SpiritData.Pillar, target: Object) -
 func weapon_multiplier_against(defender: SpiritData.Pillar) -> float:
 	var s := weapon_spirit()
 	return s.weapon_damage_multiplier * pillar_multiplier(s.pillar, defender) if s else 1.0
+
+
+## Essenz eines Spirits zurueckgewinnen (einmal je Element). false = schon vorhanden.
+func recover_essence(e: SpiritData.Element) -> bool:
+	if essence.has(e):
+		return false
+	essence[e] = true
+	essence_recovered.emit(e)
+	return true
+
+
+func has_essence(e: SpiritData.Element) -> bool:
+	return essence.has(e)
+
+
+## Schadens-Faktor eines Spirits aus zurueckgewonnener Essenz (1.0 ohne).
+func essence_multiplier(s: SpiritData) -> float:
+	return ESSENCE_BONUS if s != null and essence.has(s.element) else 1.0

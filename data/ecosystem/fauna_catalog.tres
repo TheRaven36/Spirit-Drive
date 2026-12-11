@@ -1,0 +1,592 @@
+[gd_resource type="Resource" script_class="FaunaCatalog" format=3]
+
+[ext_resource type="Script" path="res://scripts/ecosystem/creature_data.gd" id="1_d6c2m"]
+[ext_resource type="Script" path="res://scripts/ecosystem/fauna_catalog.gd" id="2_1x5oa"]
+
+[sub_resource type="Resource" id="Resource_qjmut"]
+script = ExtResource("1_d6c2m")
+id = &"moosgrasser"
+display_name = "Moosgrasser"
+color = Color(0.55, 0.6, 0.35, 1)
+regions = Array[int]([1, 2, 3, 4, 5])
+loot = PackedStringArray("fell", "dung")
+group_size = Vector2i(3, 4)
+population_max = 14.0
+population_min = 4.0
+regrowth_per_day = 8.0
+body_size = 1.1
+move_speed = 5.0
+attack_damage = 0.0
+drop_item = "dung"
+drop_interval = 90.0
+
+[sub_resource type="Resource" id="Resource_cot7e"]
+script = ExtResource("1_d6c2m")
+id = &"dungkaefer"
+display_name = "Dungkaefer"
+max_hp = 15.0
+color = Color(0.3, 0.22, 0.12, 1)
+regions = Array[int]([1, 2, 3, 4, 5, 6])
+loot = PackedStringArray("chitin", "dung")
+population_max = 14.0
+population_min = 4.0
+regrowth_per_day = 8.0
+body_size = 0.6
+move_speed = 3.5
+attack_damage = 0.0
+drop_item = "dung"
+drop_interval = 45.0
+
+[sub_resource type="Resource" id="Resource_nyqfa"]
+script = ExtResource("1_d6c2m")
+id = &"funkenspeier"
+display_name = "Funkenspeier"
+kind = 1
+max_hp = 60.0
+color = Color(0.95, 0.22, 0.12, 1)
+regions = Array[int]([1, 6])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 1
+move_speed = 8.0
+attack_damage = 2.0
+
+[sub_resource type="Resource" id="Resource_sngyr"]
+script = ExtResource("1_d6c2m")
+id = &"strudelmolch"
+display_name = "Strudelmolch"
+kind = 1
+element = 1
+max_hp = 60.0
+color = Color(0.1, 0.85, 0.95, 1)
+regions = Array[int]([3, 4])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 3
+move_speed = 6.5
+attack_damage = 4.0
+
+[sub_resource type="Resource" id="Resource_omysb"]
+script = ExtResource("1_d6c2m")
+id = &"felskraller"
+display_name = "Felskraller"
+kind = 1
+element = 2
+max_hp = 60.0
+color = Color(0.72, 0.5, 0.22, 1)
+regions = Array[int]([1, 5])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 2
+move_speed = 8.0
+attack_damage = 4.0
+
+[sub_resource type="Resource" id="Resource_tn541"]
+script = ExtResource("1_d6c2m")
+id = &"lichtsirre"
+display_name = "Lichtsirre"
+kind = 1
+element = 3
+max_hp = 60.0
+color = Color(1, 0.88, 0.45, 1)
+regions = Array[int]([2, 5])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 1
+move_speed = 8.0
+attack_damage = 2.0
+
+[sub_resource type="Resource" id="Resource_3yfhu"]
+script = ExtResource("1_d6c2m")
+id = &"schattenschleicher"
+display_name = "Schattenschleicher"
+kind = 1
+element = 4
+max_hp = 60.0
+color = Color(0.36, 0.12, 0.52, 1)
+regions = Array[int]([4, 3])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 2
+move_speed = 8.0
+attack_damage = 4.0
+
+[sub_resource type="Resource" id="Resource_cladd"]
+script = ExtResource("1_d6c2m")
+id = &"waagwaechter"
+display_name = "Waagwaechter"
+kind = 1
+element = 5
+max_hp = 60.0
+color = Color(0.82, 0.18, 0.68, 1)
+regions = Array[int]([2])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 3
+move_speed = 6.5
+attack_damage = 4.0
+
+[sub_resource type="Resource" id="Resource_0x1qn"]
+script = ExtResource("1_d6c2m")
+id = &"dornhuepfer"
+display_name = "Dornhuepfer"
+kind = 1
+element = 6
+max_hp = 60.0
+color = Color(0.08, 0.78, 0.45, 1)
+regions = Array[int]([3])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 3
+move_speed = 6.5
+attack_damage = 4.0
+
+[sub_resource type="Resource" id="Resource_8nsh2"]
+script = ExtResource("1_d6c2m")
+id = &"tickkaefer"
+display_name = "Tickkaefer"
+kind = 1
+element = 7
+max_hp = 60.0
+color = Color(0.72, 0.86, 1, 1)
+regions = Array[int]([6])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 1
+move_speed = 8.0
+attack_damage = 2.0
+
+[sub_resource type="Resource" id="Resource_g4hww"]
+script = ExtResource("1_d6c2m")
+id = &"knochenkriecher"
+display_name = "Knochenkriecher"
+kind = 1
+element = 8
+max_hp = 60.0
+color = Color(0.6, 0.7, 0.3, 1)
+regions = Array[int]([4])
+loot = PackedStringArray("dung")
+group_size = Vector2i(3, 4)
+population_min = 3.0
+behavior = 2
+move_speed = 8.0
+attack_damage = 4.0
+
+[sub_resource type="Resource" id="Resource_abopv"]
+script = ExtResource("1_d6c2m")
+id = &"aschenhauer"
+display_name = "ASCHENHAUER"
+kind = 2
+max_hp = 2500.0
+color = Color(0.95, 0.22, 0.12, 1)
+regions = Array[int]([1])
+loot = PackedStringArray("alpha_fell", "alpha_horn", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 2.0
+population_min = 1.0
+regrowth_per_day = 1.0
+move_speed = 5.0
+attack_damage = 12.0
+size_scale = 0.8
+armor_zones = {
+"ArmL": 120.0,
+"ArmR": 120.0,
+"Kopf": 150.0,
+"Torso": 350.0
+}
+add_species = &"funkenspeier"
+call_cooldown = 20.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"stem_2"])
+
+[sub_resource type="Resource" id="Resource_q8t1u"]
+script = ExtResource("1_d6c2m")
+id = &"moorschlinger"
+display_name = "MOORSCHLINGER"
+kind = 2
+element = 1
+max_hp = 2500.0
+color = Color(0.1, 0.85, 0.95, 1)
+regions = Array[int]([4])
+loot = PackedStringArray("alpha_fell", "alpha_horn", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 2.0
+population_min = 1.0
+regrowth_per_day = 1.0
+move_speed = 5.0
+attack_damage = 12.0
+size_scale = 0.8
+armor_zones = {
+"ArmL": 120.0,
+"ArmR": 120.0,
+"Kopf": 150.0,
+"Torso": 350.0
+}
+add_species = &"strudelmolch"
+call_cooldown = 20.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"swamp_ruins"])
+
+[sub_resource type="Resource" id="Resource_8ppr0"]
+script = ExtResource("1_d6c2m")
+id = &"grathorn"
+display_name = "GRATHORN"
+kind = 2
+element = 2
+max_hp = 2500.0
+color = Color(0.72, 0.5, 0.22, 1)
+regions = Array[int]([5])
+loot = PackedStringArray("alpha_fell", "alpha_horn", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 2.0
+population_min = 1.0
+regrowth_per_day = 1.0
+move_speed = 5.0
+attack_damage = 12.0
+size_scale = 0.8
+armor_zones = {
+"ArmL": 120.0,
+"ArmR": 120.0,
+"Kopf": 150.0,
+"Torso": 350.0
+}
+add_species = &"felskraller"
+call_cooldown = 20.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"mountain_cliffs"])
+
+[sub_resource type="Resource" id="Resource_1ljs1"]
+script = ExtResource("1_d6c2m")
+id = &"dornenbrecher"
+display_name = "DORNENBRECHER"
+kind = 2
+element = 6
+max_hp = 2500.0
+color = Color(0.08, 0.78, 0.45, 1)
+regions = Array[int]([3])
+loot = PackedStringArray("alpha_fell", "alpha_horn", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 2.0
+population_min = 1.0
+regrowth_per_day = 1.0
+move_speed = 5.0
+attack_damage = 12.0
+size_scale = 0.8
+armor_zones = {
+"ArmL": 120.0,
+"ArmR": 120.0,
+"Kopf": 150.0,
+"Torso": 350.0
+}
+add_species = &"dornhuepfer"
+call_cooldown = 20.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"nature_flatland"])
+
+[sub_resource type="Resource" id="Resource_bypox"]
+script = ExtResource("1_d6c2m")
+id = &"glutmutter"
+display_name = "GLUTMUTTER IGNARA"
+kind = 3
+max_hp = 5000.0
+color = Color(0.95, 0.22, 0.12, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.5
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+add_species = &"funkenspeier"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"stem_3"])
+boss_order = 1
+unlock_quest = "arrival"
+
+[sub_resource type="Resource" id="Resource_vitgm"]
+script = ExtResource("1_d6c2m")
+id = &"gezeitenmutter"
+display_name = "GEZEITENMUTTER MARAYA"
+kind = 3
+element = 1
+max_hp = 6000.0
+color = Color(0.1, 0.85, 0.95, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.6
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+call_style = 1
+add_species = &"strudelmolch"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 2.2
+home_sectors = Array[StringName]([&"nature_lake"])
+boss_order = 2
+unlock_quest = "forge"
+
+[sub_resource type="Resource" id="Resource_km2oh"]
+script = ExtResource("1_d6c2m")
+id = &"felsenmutter"
+display_name = "FELSENMUTTER TERRAGON"
+kind = 3
+element = 2
+max_hp = 7000.0
+color = Color(0.72, 0.5, 0.22, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.8
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+add_species = &"felskraller"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"mountain_summit"])
+boss_order = 3
+
+[sub_resource type="Resource" id="Resource_iy8e1"]
+script = ExtResource("1_d6c2m")
+id = &"lichtmutter"
+display_name = "LICHTMUTTER SOLENNE"
+kind = 3
+element = 3
+max_hp = 8000.0
+color = Color(1, 0.88, 0.45, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.7
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+call_style = 1
+add_species = &"lichtsirre"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 2.2
+home_sectors = Array[StringName]([&"center_north"])
+boss_order = 4
+unlock_quest = "forge_2"
+
+[sub_resource type="Resource" id="Resource_u8mah"]
+script = ExtResource("1_d6c2m")
+id = &"schattenmutter"
+display_name = "SCHATTENMUTTER NYXARA"
+kind = 3
+element = 4
+max_hp = 9000.0
+color = Color(0.36, 0.12, 0.52, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.7
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+call_style = 1
+add_species = &"schattenschleicher"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 2.2
+home_sectors = Array[StringName]([&"swamp_crypt"])
+boss_order = 5
+
+[sub_resource type="Resource" id="Resource_x7r21"]
+script = ExtResource("1_d6c2m")
+id = &"waagmutter"
+display_name = "WAAGMUTTER AEQUIS"
+kind = 3
+element = 5
+max_hp = 10000.0
+color = Color(0.82, 0.18, 0.68, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.8
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+call_style = 1
+add_species = &"waagwaechter"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 2.2
+home_sectors = Array[StringName]([&"center_hollow"])
+boss_order = 6
+
+[sub_resource type="Resource" id="Resource_u7coj"]
+script = ExtResource("1_d6c2m")
+id = &"wurzelmutter"
+display_name = "WURZELMUTTER VERDANA"
+kind = 3
+element = 6
+max_hp = 11000.0
+color = Color(0.08, 0.78, 0.45, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.9
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+add_species = &"dornhuepfer"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"nature_hidden_grove"])
+boss_order = 7
+unlock_quest = "forge_3"
+
+[sub_resource type="Resource" id="Resource_55e8k"]
+script = ExtResource("1_d6c2m")
+id = &"zeitmutter"
+display_name = "ZEITMUTTER CHRONARA"
+kind = 3
+element = 7
+max_hp = 12000.0
+color = Color(0.72, 0.86, 1, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 1.9
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+call_style = 1
+add_species = &"tickkaefer"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 2.2
+home_sectors = Array[StringName]([&"desert_monoliths"])
+boss_order = 8
+
+[sub_resource type="Resource" id="Resource_ni3m8"]
+script = ExtResource("1_d6c2m")
+id = &"knochenmutter"
+display_name = "KNOCHENMUTTER MORWEN"
+kind = 3
+element = 8
+max_hp = 13000.0
+color = Color(0.6, 0.7, 0.3, 1)
+loot = PackedStringArray("riesen_splitter", "alpha_kern")
+group_size = Vector2i(1, 1)
+population_max = 1.0
+population_min = 1.0
+regrowth_per_day = 0.0
+move_speed = 4.0
+attack_damage = 18.0
+size_scale = 2.0
+armor_zones = {
+"ArmL": 200.0,
+"ArmR": 200.0,
+"BeinL": 200.0,
+"BeinR": 200.0,
+"Kopf": 250.0,
+"Torso": 700.0
+}
+add_species = &"knochenkriecher"
+adds_per_call = 3
+max_adds_in_room = 8
+call_cooldown = 16.0
+call_channel_time = 1.6
+home_sectors = Array[StringName]([&"desert_dunes"])
+boss_order = 9
+
+[resource]
+script = ExtResource("2_1x5oa")
+creatures = Array[ExtResource("1_d6c2m")]([SubResource("Resource_qjmut"), SubResource("Resource_cot7e"), SubResource("Resource_nyqfa"), SubResource("Resource_sngyr"), SubResource("Resource_omysb"), SubResource("Resource_tn541"), SubResource("Resource_3yfhu"), SubResource("Resource_cladd"), SubResource("Resource_0x1qn"), SubResource("Resource_8nsh2"), SubResource("Resource_g4hww"), SubResource("Resource_abopv"), SubResource("Resource_q8t1u"), SubResource("Resource_8ppr0"), SubResource("Resource_1ljs1"), SubResource("Resource_bypox"), SubResource("Resource_vitgm"), SubResource("Resource_km2oh"), SubResource("Resource_iy8e1"), SubResource("Resource_u8mah"), SubResource("Resource_x7r21"), SubResource("Resource_u7coj"), SubResource("Resource_55e8k"), SubResource("Resource_ni3m8")])
