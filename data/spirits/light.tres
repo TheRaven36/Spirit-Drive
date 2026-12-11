@@ -1,11 +1,46 @@
 [gd_resource type="Resource" script_class="SpiritData" format=3]
 
 [ext_resource type="Script" path="res://scripts/spirits/spirit_data.gd" id="1_spirit"]
+[ext_resource type="Script" path="res://scripts/spirits/spirit_ability.gd" id="1_x810t"]
+
+[sub_resource type="Resource" id="Resource_p1gwy"]
+script = ExtResource("1_x810t")
+id = &"lichtlanze"
+display_name = "Lichtlanze"
+damage = 50.0
+cooldown = 4.0
+status = 4
+
+[sub_resource type="Resource" id="Resource_tk5ru"]
+script = ExtResource("1_x810t")
+id = &"blendung"
+display_name = "Blendung"
+damage = 25.0
+cooldown = 7.0
+status = 5
+splash_radius = 5.0
+
+[sub_resource type="Resource" id="Resource_vw677"]
+script = ExtResource("1_x810t")
+id = &"heiliges_licht"
+display_name = "Heiliges Licht"
+kind = 1
+cooldown = 18.0
+heal_to = 0.65
+
+[sub_resource type="Resource" id="Resource_vfe0v"]
+script = ExtResource("1_x810t")
+id = &"sonnenstrahl"
+display_name = "Sonnenstrahl"
+damage = 65.0
+cooldown = 9.0
+status = 2
 
 [resource]
 script = ExtResource("1_spirit")
 spirit_name = "Licht"
 pillar = 1
 element = 3
-theme_color = Color(1.0, 0.88, 0.45, 1)
+theme_color = Color(1, 0.88, 0.45, 1)
 special_effect_tag = "blind"
+ability_pool = Array[ExtResource("1_x810t")]([SubResource("Resource_p1gwy"), SubResource("Resource_tk5ru"), SubResource("Resource_vw677"), SubResource("Resource_vfe0v")])

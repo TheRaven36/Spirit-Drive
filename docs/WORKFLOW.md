@@ -52,6 +52,12 @@ godot --headless --path . --script res://tests/base_progress_test.gd
 godot --headless --path . --script res://tests/garden_test.gd
 # Tag-/Nacht-Zyklus + Wetter + HUD-Uhr (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/day_night_test.gd
+# 9 Spirits in 3 Zirkeln, Faehigkeiten-Slots, Rotation, Heil-Schwelle (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/spirit_circles_test.gd
+# Squad-Befehlsrat: Unterstuetzen/Adds/Defensiv/Frei (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/squad_command_test.gd
+# Status-Zustaende, Elementar-Combos, Hitze/Kaelte (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/status_climate_test.gd
 ```
 
 ## Lokal starten (Windows)
@@ -69,9 +75,9 @@ scenes/areas/world/  Whitebox-Sektoren der Kleeblatt-Welt
 scenes/transitions/  Felspass-Varianten, abfallende Hoehlen-Abkuerzung, langer Weg
 scenes/ui/       HUD-Szenen (minimal_hud.tscn)
 scripts/         GDScript-Logik (Guardian, Injects, Mobs …)
-scripts/spirits/ Spirit-Daten, Roster-Komponente, Feld-Avatar
+scripts/spirits/ Spirit-Daten, Faehigkeiten, Roster-Komponente, Feld-Avatar
 scripts/ui/      HUD-Skripte und -Widgets
-data/spirits/    Die 9 Basis-Spirits (.tres)
+data/spirits/    Die 9 Basis-Spirits (.tres) inkl. Faehigkeiten-Pools
 data/world/      Welt-Graph (kleeblatt_world.tres) + Hardcore-Platzhalter
 assets/          shaders/, models/, textures/ …
 tests/           Headless-Tests

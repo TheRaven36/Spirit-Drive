@@ -23,6 +23,8 @@ extends Node
 signal field_spirit_changed(spirit_data: SpiritData)
 signal weapon_spirit_changed(spirit_data: SpiritData)
 signal roster_changed(spirits: Array[SpiritData])
+## Ausgeruestete Faehigkeiten eines Spirits geaendert.
+signal abilities_changed(spirit_data: SpiritData)
 
 const ROSTER_SIZE := 3
 ## Saeulen-Vorteil: Angreifer-Saeule -> Saeule, die sie schlaegt.
@@ -44,6 +46,8 @@ const FIELD_ACTIONS: Array[StringName] = [&"field_spirit_1", &"field_spirit_2", 
 
 var active_field_spirit_index := 0
 var weapon_socket_spirit_index := 0
+## SpiritData -> Array[SpiritAbility] (3 Slots). Pro Spieler, die Spirit-Ressourcen bleiben unveraendert.
+var _loadouts := {}
 
 
 func _ready() -> void:
@@ -141,6 +145,29 @@ func cycle_weapon_spirit(step: int) -> bool:
 	var cur := n if weapon_socket_spirit_index == SOCKET_NONE else weapon_socket_spirit_index
 	var next := posmod(cur + step, n + 1)
 	return set_weapon_spirit(SOCKET_NONE if next == n else next)
+
+
+# --- Faehigkeiten-Slots --------------------------------------------------
+## Die 3 ausgeruesteten Faehigkeiten eines Spirits (ohne eigene Wahl: Standard-Ausruestung).
+func equipped_abilities(s: SpiritData) -> Array[SpiritAbility]:
+	if s == null:
+		return []
+	var out: Array[SpiritAbility] = []
+	out.assign(_loadouts.get(s, s.default_loadout()))
+	return out
+
+
+## Faehigkeit `ability` aus dem Pool von `s` in Slot 0..2 legen. Doppelt belegen ist nicht erlaubt.
+func equip_ability(s: SpiritData, slot: int, ability: SpiritAbility) -> bool:
+	if s == null or slot < 0 or slot >= SpiritData.ABILITY_SLOTS or not s.ability_pool.has(ability):
+		return false
+	var loadout := equipped_abilities(s)
+	if loadout.has(ability) or slot >= loadout.size():
+		return false
+	loadout[slot] = ability
+	_loadouts[s] = loadout
+	abilities_changed.emit(s)
+	return true
 
 
 # --- Schere-Stein-Papier --------------------------------------------------

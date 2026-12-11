@@ -23,6 +23,7 @@ extends RefCounted
 ##   + / Num+ ........... toggle_controls_overlay (Tastenbelegung ein/aus)
 ##   F / Y .............. interact (Homebase-Stationen oeffnen/schliessen)
 ##   M / D-Pad hoch ..... toggle_map (ganze Karte ein/aus; Minimap unten rechts ist immer da)
+##   C / D-Pad runter ... spirit_command_next (Befehlsrat: Unterstuetzen -> Adds -> Defensiv -> Frei)
 
 const DEADZONE := 0.2
 
@@ -54,6 +55,7 @@ const BINDINGS := {
 	"toggle_controls_overlay": [["label", KEY_PLUS], ["key", KEY_KP_ADD]],
 	"interact": [["key", KEY_F], ["joy", JOY_BUTTON_Y]],
 	"toggle_map": [["key", KEY_M], ["joy", JOY_BUTTON_DPAD_UP]],
+	"spirit_command_next": [["key", KEY_C], ["joy", JOY_BUTTON_DPAD_DOWN]],
 }
 
 

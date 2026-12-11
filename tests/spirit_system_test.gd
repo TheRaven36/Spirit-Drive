@@ -79,7 +79,7 @@ func _test_resources() -> void:
 	var tags := {
 		SpiritData.Element.FIRE: "burn", SpiritData.Element.WATER: "slow",
 		SpiritData.Element.EARTH: "stagger", SpiritData.Element.LIGHT: "blind",
-		SpiritData.Element.SHADOW: "crit_dive", SpiritData.Element.GRAVITY: "pull_down",
+		SpiritData.Element.SHADOW: "crit_dive", SpiritData.Element.BALANCE: "equilibrium",
 		SpiritData.Element.LIFE: "lifesteal", SpiritData.Element.TIME: "echo_hit",
 		SpiritData.Element.DEATH: "armor_decay",
 	}
@@ -261,12 +261,12 @@ func _test_set_roster() -> void:
 	_check(not roster.set_roster(bad), "falsche Groesse wird abgelehnt")
 	var pick: Array[SpiritData] = [
 		SpiritLibrary.get_spirit(SpiritData.Element.WATER),
-		SpiritLibrary.get_spirit(SpiritData.Element.GRAVITY),
+		SpiritLibrary.get_spirit(SpiritData.Element.BALANCE),
 		SpiritLibrary.get_spirit(SpiritData.Element.TIME),
 	]
 	_field_events.clear()
 	_weapon_events.clear()
-	_check(roster.set_roster(pick) and roster.spirits[1].element == SpiritData.Element.GRAVITY
+	_check(roster.set_roster(pick) and roster.spirits[1].element == SpiritData.Element.BALANCE
 			and _field_events.size() == 1 and _weapon_events.size() == 1, "neues 3er-Roster + Signale")
 	_check(roster.reserve_indices() == [1, 2], "Reserve = nicht benutzte Slots")
 	var restore: Array[SpiritData] = []

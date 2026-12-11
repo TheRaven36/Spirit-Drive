@@ -1,11 +1,45 @@
 [gd_resource type="Resource" script_class="SpiritData" format=3]
 
+[ext_resource type="Script" path="res://scripts/spirits/spirit_ability.gd" id="1_0qgdl"]
 [ext_resource type="Script" path="res://scripts/spirits/spirit_data.gd" id="1_spirit"]
+
+[sub_resource type="Resource" id="Resource_pgigq"]
+script = ExtResource("1_0qgdl")
+id = &"glutstoss"
+display_name = "Glutstoss"
+damage = 55.0
+cooldown = 4.0
+status = 2
+
+[sub_resource type="Resource" id="Resource_eekm4"]
+script = ExtResource("1_0qgdl")
+id = &"lavafontaene"
+display_name = "Lavafontaene"
+damage = 40.0
+cooldown = 8.0
+status = 2
+splash_radius = 6.0
+
+[sub_resource type="Resource" id="Resource_sv7qc"]
+script = ExtResource("1_0qgdl")
+id = &"entladung"
+display_name = "Entladung"
+damage = 50.0
+cooldown = 6.0
+status = 4
+
+[sub_resource type="Resource" id="Resource_hwaa7"]
+script = ExtResource("1_0qgdl")
+id = &"hitzeschleier"
+display_name = "Hitzeschleier"
+damage = 30.0
+cooldown = 7.0
+status = 5
+splash_radius = 4.0
 
 [resource]
 script = ExtResource("1_spirit")
 spirit_name = "Feuer"
-pillar = 0
-element = 0
 theme_color = Color(0.95, 0.22, 0.12, 1)
 special_effect_tag = "burn"
+ability_pool = Array[ExtResource("1_0qgdl")]([SubResource("Resource_pgigq"), SubResource("Resource_eekm4"), SubResource("Resource_sv7qc"), SubResource("Resource_hwaa7")])

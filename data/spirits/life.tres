@@ -1,6 +1,40 @@
 [gd_resource type="Resource" script_class="SpiritData" format=3]
 
 [ext_resource type="Script" path="res://scripts/spirits/spirit_data.gd" id="1_spirit"]
+[ext_resource type="Script" path="res://scripts/spirits/spirit_ability.gd" id="1_wxto8"]
+
+[sub_resource type="Resource" id="Resource_5sesb"]
+script = ExtResource("1_wxto8")
+id = &"dornenhieb"
+display_name = "Dornenhieb"
+damage = 45.0
+cooldown = 4.0
+
+[sub_resource type="Resource" id="Resource_x2shw"]
+script = ExtResource("1_wxto8")
+id = &"morgentau"
+display_name = "Morgentau"
+damage = 30.0
+cooldown = 6.0
+status = 1
+splash_radius = 5.0
+
+[sub_resource type="Resource" id="Resource_gvhpk"]
+script = ExtResource("1_wxto8")
+id = &"lebenshauch"
+display_name = "Lebenshauch"
+kind = 1
+cooldown = 16.0
+heal_to = 0.65
+
+[sub_resource type="Resource" id="Resource_ajd57"]
+script = ExtResource("1_wxto8")
+id = &"bluetensturm"
+display_name = "Bluetensturm"
+damage = 40.0
+cooldown = 8.0
+status = 5
+splash_radius = 5.0
 
 [resource]
 script = ExtResource("1_spirit")
@@ -9,3 +43,4 @@ pillar = 2
 element = 6
 theme_color = Color(0.08, 0.78, 0.45, 1)
 special_effect_tag = "lifesteal"
+ability_pool = Array[ExtResource("1_wxto8")]([SubResource("Resource_5sesb"), SubResource("Resource_x2shw"), SubResource("Resource_gvhpk"), SubResource("Resource_ajd57")])

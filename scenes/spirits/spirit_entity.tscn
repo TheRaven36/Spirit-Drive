@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/spirits/spirit_entity.gd" id="1_spirit"]
+[ext_resource type="Script" path="res://scripts/health_component.gd" id="2_health"]
 
 [sub_resource type="CapsuleShape3D" id="BodyShape"]
 radius = 0.8
@@ -47,3 +48,6 @@ monitorable = false
 
 [node name="Shape" type="CollisionShape3D" parent="Hitbox"]
 shape = SubResource("HitShape")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")

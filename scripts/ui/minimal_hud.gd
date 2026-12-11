@@ -2,7 +2,8 @@ class_name MinimalHUD
 extends CanvasLayer
 ## Minimal-HUD: so viel wie noetig, so wenig wie moeglich – keine Erklaertexte.
 ##   Oben links ... HP-Balken, darunter Haken-Indikatoren L / R (Cooldown-Fill)
-##   Unten links .. 3 Spirit-Slots (Feld = Glow-Rahmen, Waffe = Kern + Klinge)
+##   Unten links .. 3 Spirit-Slots (Feld = Glow-Rahmen, Waffe = Kern + Klinge), darueber der Spirit-Befehl
+##   Unter den Haken: Klima-Stufe (nur bei Hitze/Kaelte sichtbar)
 ##   "+" .......... halbtransparentes Steuerungs-Overlay ein/aus (Standard: aus)
 ##
 ## Bindet sich nur ueber NodePaths/Signale an EINEN Guardian -> fuer Coop einfach
@@ -22,6 +23,7 @@ const CONTROLS := [
 	["Ziel waehlen", "hard_lock"], ["Trefferpunkt wechseln", "lock_next", "lock_prev"],
 	["Spirit aufs Feld", "field_spirit_1", "field_spirit_2", "field_spirit_3"],
 	["Waffen-Spirit wechseln", "cycle_weapon_spirit_prev", "cycle_weapon_spirit_next"],
+	["Spirit-Befehl wechseln", "spirit_command_next"],
 	["Kamera", "toggle_camera"], ["Reset", "reset"], ["Station benutzen", "interact"],
 	["Karte", "toggle_map"],
 	["Steuerung ein/aus", "toggle_controls_overlay"],
@@ -37,6 +39,11 @@ const CONTROLS := [
 var guardian: GuardianController
 var roster: SpiritRosterComponent
 var health: HealthComponent
+var command_label: Label
+## Linke obere Ecke der Befehls-Zeile relativ zur unteren linken Ecke (ueber den Slots).
+const COMMAND_LABEL_OFFSET := Vector2(24, -92)
+var climate_label: Label
+var _spirit_entity: SpiritEntity
 
 
 func _ready() -> void:
@@ -58,6 +65,7 @@ func _ready() -> void:
 		guardian.hook_fired.connect(_on_hook_event)
 		guardian.hook_released.connect(_on_hook_event)
 	_build_controls()
+	_build_squad_and_climate()
 
 
 func _resolve(path: NodePath, child_name: String) -> Node:
@@ -83,6 +91,35 @@ func _process(_delta: float) -> void:
 
 
 # --- Bindings -------------------------------------------------------------
+## Befehls-Anzeige ueber den Spirit-Slots + Klima-Zeile unter den Haken.
+func _build_squad_and_climate() -> void:
+	command_label = _label("", Color(1, 1, 1, 0.85))
+	$Root.add_child(command_label)
+	command_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	command_label.offset_left = COMMAND_LABEL_OFFSET.x
+	command_label.offset_top = COMMAND_LABEL_OFFSET.y
+	climate_label = _label("", Color(1, 0.75, 0.5))
+	$Root/TopLeft.add_child(climate_label)
+	_spirit_entity = guardian.get_node_or_null("SpiritEntity") as SpiritEntity if guardian else null
+	if _spirit_entity:
+		_spirit_entity.command_changed.connect(_on_command_changed.unbind(1))
+	_on_command_changed()
+	if guardian and guardian.climate:
+		guardian.climate.stages_changed.connect(_on_climate_changed.unbind(2))
+	_on_climate_changed()
+
+
+func _on_command_changed() -> void:
+	command_label.text = "Befehl: " + _spirit_entity.command_name() if _spirit_entity else ""
+
+
+func _on_climate_changed() -> void:
+	var climate := guardian.climate if guardian else null
+	climate_label.text = climate.status_text() if climate else ""
+	climate_label.modulate = Color(0.6, 0.85, 1.0) if climate and climate.cold_stage > 0 else Color.WHITE
+	climate_label.visible = climate_label.text != ""
+
+
 func _on_health_changed(hp: float, max_hp: float) -> void:
 	hp_bar.max_value = max_hp
 	hp_bar.value = hp

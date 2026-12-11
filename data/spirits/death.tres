@@ -1,6 +1,39 @@
 [gd_resource type="Resource" script_class="SpiritData" format=3]
 
 [ext_resource type="Script" path="res://scripts/spirits/spirit_data.gd" id="1_spirit"]
+[ext_resource type="Script" path="res://scripts/spirits/spirit_ability.gd" id="1_y3keu"]
+
+[sub_resource type="Resource" id="Resource_r0ydh"]
+script = ExtResource("1_y3keu")
+id = &"seelenriss"
+display_name = "Seelenriss"
+damage = 55.0
+cooldown = 4.0
+status = 5
+
+[sub_resource type="Resource" id="Resource_f3ofr"]
+script = ExtResource("1_y3keu")
+id = &"verfall"
+display_name = "Verfall"
+damage = 35.0
+cooldown = 7.0
+status = 5
+splash_radius = 5.0
+
+[sub_resource type="Resource" id="Resource_lsibl"]
+script = ExtResource("1_y3keu")
+id = &"totenfrost"
+display_name = "Totenfrost"
+damage = 50.0
+cooldown = 6.0
+status = 3
+
+[sub_resource type="Resource" id="Resource_d5igs"]
+script = ExtResource("1_y3keu")
+id = &"letzter_atem"
+display_name = "Letzter Atem"
+damage = 80.0
+cooldown = 12.0
 
 [resource]
 script = ExtResource("1_spirit")
@@ -9,3 +42,4 @@ pillar = 2
 element = 8
 theme_color = Color(0.6, 0.7, 0.3, 1)
 special_effect_tag = "armor_decay"
+ability_pool = Array[ExtResource("1_y3keu")]([SubResource("Resource_r0ydh"), SubResource("Resource_f3ofr"), SubResource("Resource_lsibl"), SubResource("Resource_d5igs")])

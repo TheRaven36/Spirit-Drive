@@ -3,21 +3,21 @@ extends Resource
 ## Datenblatt eines Spirits (reine Daten, keine Logik im Kampf).
 ##
 ## Die 9 Basis-Spirits liegen als .tres unter res://data/spirits/ (siehe SpiritLibrary).
-## Drei Saeulen mit je drei Elementen:
-##   NATURE: FIRE, WATER, EARTH
-##   ORDER:  LIGHT, SHADOW, GRAVITY
-##   CYCLE:  LIFE, TIME, DEATH
+## Drei Zirkel (Saeulen) mit je drei Spirits:
+##   NATURE  Zirkel 1, Ur-Elemente ............. FIRE (+ Blitz/Entladung), WATER (+ Eis/Frost), EARTH (Terra)
+##   ORDER   Zirkel 2, Licht/Schatten/Balance .. LIGHT, SHADOW, BALANCE (Gleichgewicht zwischen beiden)
+##   CYCLE   Zirkel 3, Zeit/Leben/Tod .......... LIFE, TIME, DEATH
 ## Saeulen-Vorteil (Schere-Stein-Papier): NATURE > ORDER > CYCLE > NATURE,
 ## siehe SpiritRosterComponent.pillar_multiplier().
 
 enum Pillar { NATURE, ORDER, CYCLE }
-enum Element { FIRE, WATER, EARTH, LIGHT, SHADOW, GRAVITY, LIFE, TIME, DEATH }
+enum Element { FIRE, WATER, EARTH, LIGHT, SHADOW, BALANCE, LIFE, TIME, DEATH }
 enum EvolutionStage { CORE, ASPIRANT, KEEPER, TITAN, GOD }
 
 ## Element -> zugehoerige Saeule (zur Validierung der Ressourcen).
 const ELEMENT_PILLAR := {
 	Element.FIRE: Pillar.NATURE, Element.WATER: Pillar.NATURE, Element.EARTH: Pillar.NATURE,
-	Element.LIGHT: Pillar.ORDER, Element.SHADOW: Pillar.ORDER, Element.GRAVITY: Pillar.ORDER,
+	Element.LIGHT: Pillar.ORDER, Element.SHADOW: Pillar.ORDER, Element.BALANCE: Pillar.ORDER,
 	Element.LIFE: Pillar.CYCLE, Element.TIME: Pillar.CYCLE, Element.DEATH: Pillar.CYCLE,
 }
 
@@ -31,6 +31,16 @@ const ELEMENT_PILLAR := {
 @export var weapon_damage_multiplier := 1.0
 ## Elementar-Effekt beim Treffer, z. B. "burn", "slow", "stagger" ...
 @export var special_effect_tag := ""
+## Faehigkeiten-Pool (inkl. Sub-Elemente, z. B. Feuer -> Entladung). 3 davon sind ausgeruestet.
+@export var ability_pool: Array[SpiritAbility] = []
+
+## Anzahl ausruestbarer Faehigkeiten-Slots pro Spirit.
+const ABILITY_SLOTS := 3
+
+
+## Standard-Ausruestung: die ersten ABILITY_SLOTS Faehigkeiten des Pools.
+func default_loadout() -> Array[SpiritAbility]:
+	return ability_pool.slice(0, ABILITY_SLOTS)
 
 
 func pillar_name() -> String:

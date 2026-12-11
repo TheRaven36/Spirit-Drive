@@ -30,6 +30,10 @@ scripts/
   lock_reticle.gd           Hard-Lock-Rahmen (HUD)
   debug_hud.gd              Fadenkreuz + Debug-Werte (oben rechts)
   health_component.gd       Lebenspunkte (Komponente, Signal health_changed)
+  status_effects.gd         Elementar-Zustaende am Ziel (lazy Kind "StatusEffects"): Nass/Brennend/Frost/
+                            Geladen/Geschwaecht, Combos, Partikel + Tint am Monster
+  climate_component.gd      Klima am Guardian (Kind "Climate"): Temperatur aus Region/Tageszeit/Wetter,
+                            Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades)
   organic_transition_tunnel.gd  Tunnel: CSG-Roehre + Felsvorspruenge (extends SeamlessLoadingGate)
   world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren, Einbahn),
@@ -42,8 +46,10 @@ scripts/
   homebase/                 HomebaseOutpost, InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
                             QuestBoard, GardenStation; Welt-Zustand: QuestLog (Auftraege + Ausbau), Garden
-  spirits/                  SpiritData (Resource), SpiritLibrary, SpiritRosterComponent (3er-Roster,
-                            Feld 1/2/3, Waffen-Sockel Q/E, Saeulen-Vorteil), SpiritEntity (Feld-Spirit-KI)
+  spirits/                  SpiritData (Resource, 3 Zirkel, Faehigkeiten-Pool), SpiritAbility (Resource),
+                            SpiritLibrary, SpiritRosterComponent (3er-Roster, Feld 1/2/3, Waffen-Sockel Q/E,
+                            Saeulen-Vorteil, 3 Faehigkeiten-Slots je Spirit), SpiritEntity (Feld-Spirit-KI:
+                            Faehigkeiten-Rotation, Heil-Schwelle, Befehlsrat auf C)
   ui/                       MinimalHUD + Widgets (HookIndicator, SpiritSlot),
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
@@ -53,7 +59,7 @@ scripts/
                             (Feuer 1.0x, Wasser 1.4x, Erde 2.0x)
   training_dummy.gd         Trainings-Ziel
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
-data/spirits/               Die 9 Basis-Spirits (.tres)
+data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
 data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
 assets/shaders|models|textures
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
@@ -67,6 +73,9 @@ tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-P
 tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise
 tests/garden_test.gd          Garten: 2-Auftraege-Takt, Aussenwelt-Zeit, Dung, Stadien, Gaertner
 tests/day_night_test.gd       Tag-/Nacht-Zyklus, Wetter, Monster-Faktoren, HUD-Uhr
+tests/spirit_circles_test.gd  9 Spirits/3 Zirkel, Pools, 3 Slots, Rotation, Heil-Schwelle
+tests/squad_command_test.gd   Befehlsrat: Unterstuetzen (Lock/Grapple/Messer), Adds, Defensiv, Frei
+tests/status_climate_test.gd  Status-Zustaende, Combos, Visuals, Hitze-/Kaelte-Stufen, Konter
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -96,6 +105,7 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
 2. Alle Suites in `tests/` muessen Exit-Code 0 liefern:
    `godot --headless --path . --script res://tests/<suite>.gd` fuer movement_smoke_test,
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
-   minimap_test, base_progress_test, garden_test, day_night_test.
+   minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
+   squad_command_test, status_climate_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

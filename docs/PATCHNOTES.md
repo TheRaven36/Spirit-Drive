@@ -4,6 +4,55 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-11 – Deep Dive 2: Spirit-Zirkel, Befehlsrat, Elementar-Combos, Klima
+**9 Spirits in drei Zirkeln**
+- Zirkel 1 (Ur-Elemente): Feuer, Wasser, **Terra** (vorher „Erde“). Feuer nutzt zusätzlich Blitz/Entladung,
+  Wasser Eis/Frost.
+- Zirkel 2: Licht, Schatten und neu **Balance** (Gleichgewicht, ersetzt Schwerkraft; Tag `equilibrium`,
+  `data/spirits/balance.tres`).
+- Zirkel 3: Zeit, Leben, Tod. Säulen-Vorteil (Schere-Stein-Papier) bleibt unverändert.
+
+**Fähigkeiten (`SpiritAbility`)**
+- Jeder Spirit hat einen Pool aus 4 Fähigkeiten, davon 3 ausgerüstet (Standard: die ersten 3).
+  `SpiritRosterComponent.equip_ability()` tauscht pro Spieler (Spirit-Ressourcen bleiben unverändert).
+- Der Feld-Spirit wechselt im Angriffs-Takt zwischen Basis-Lunge und seinen Fähigkeiten (Slot-Reihenfolge,
+  eigene Cooldowns). Jedes neue Ziel wird mit der Basis-Lunge eröffnet.
+- **Heil-Logik:** geheilt wird erst, wenn das schwächere Ziel (Guardian oder Spirit) unter 50 % HP fällt –
+  und nur auf 60–65 % (Defensiv: bis 70 %). Keine Vollheilung, kein Dauer-Spam (Cooldown 16–20 s).
+  Heiler: Wasser (Quellwasser), Terra (Moospolster), Licht, Balance, Zeit, Leben.
+- Der Feld-Spirit hat jetzt eigene HP (`SpiritEntity/Health`).
+
+**Befehlsrat (Taste C / D-Pad runter, im HUD über den Spirit-Slots)**
+- **Unterstützen** (Standard): Hard-Lock, sonst das Ziel, das du gerade grappelst oder mit dem Messer triffst –
+  bis es down ist oder du wechselst; sonst Bodyguard wie bisher.
+- **Adds:** kleinstes Ziel (niedrigste Max-HP) im Umkreis von 30 m, Hard-Lock auf den Boss ändert das nicht.
+- **Defensiv:** bleibt bei dir, greift nur Bedrohungen in deiner Nähe an, heilt etwas höher.
+- **Frei:** sucht sich selbst das nächste Ziel im Umkreis von 35 m.
+
+**Status-Zustände & Combos (`StatusEffects`)**
+- Fähigkeiten legen zeitlich begrenzte Zustände aufs Ziel (6 s): Durchnässt, Brennend (8 Schaden/s),
+  Unterkühlt, Geladen, Geschwächt (+25 % Schaden). Keine dauerhaften Boden-Flächen.
+- Combos (verbrauchen beide Zustände, Bonus auf den auslösenden Treffer): Nass + Blitz = **Kurzschluss** ×2,
+  Brennend + Frost = **Thermoschock** ×1,8, Brennend + Schock = **Überladung** ×1,6,
+  Nass + Frost = **Schockfrost** ×1,5, Brennend + Nass = **Verdampfen** ×1,3.
+- Splash-Fähigkeiten (z. B. Flutwelle, Lavafontäne, Erdbeben) treffen alle Gegner im Radius.
+- **Am Monster sichtbar:** pro Zustand ein kleiner Partikel-Emitter (Tropfen, Glut, Flocken, Funken,
+  Schwaden; 16 Partikel) plus Einfärbung (nass = dunkler/bläulich, Frost = heller). Combo = kurzer Funkenstoß.
+
+**Klima (`ClimateComponent`, Kind `Climate` am Guardian)**
+- Temperatur = Region (Wüste 34°, Berg 2°, Sumpf 22°, Hardcore Vulkan 48° / Eis −18° …) ± 8° Tageszeit
+  + Wetter (Klar +2 … Sturm −6).
+- **Hitze** ab 38°: erst 0,5 HP/s, nach 20 s 3 HP/s. Tötet vorerst nicht (stoppt bei 1 HP), solange es
+  keinen Tod-/Respawn-Ablauf gibt.
+- **Kälte** ab 0°: alle 20 s eine Stufe mehr (I–III), Lauf-Tempo und Seil-Winde ×0,85 / ×0,7 / ×0,55.
+  Einziger Eingriff ins Movement: `climate_factor()` auf Ziel-Tempo am Boden und Winde.
+- Konter: Lager/SafeZone = angenehm, Wasser-Spirit auf dem Feld kühlt 12°, Feuer-Spirit wärmt 12°.
+- HUD: „Hitze II 44°“ / „Kälte I −3°“ unter den Haken, nur wenn aktiv.
+
+**Tests**
+- Neu: `tests/spirit_circles_test.gd`, `tests/squad_command_test.gd`, `tests/status_climate_test.gd`.
+- `spirit_system_test` auf Balance umgestellt.
+
 ### 2026-12-10 – Deep Dive 1: Ruinen-Basis, Aufträge, Garten, Tag/Nacht
 **Prolog & Ruinen-Homebase**
 - Start mit kurzem Erwachen-Prolog (Text blendet ein/aus, Steuerung bleibt frei). Erster Hauptauftrag

@@ -43,6 +43,7 @@
 [ext_resource type="Script" path="res://scripts/world/day_night_cycle.gd" id="23_cycle"]
 
 [ext_resource type="Script" path="res://scripts/ui/story_hud.gd" id="24_story"]
+[ext_resource type="Script" path="res://scripts/climate_component.gd" id="25_climate"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.32, 0.5, 0.78, 1)
@@ -183,6 +184,11 @@ spirits = Array[Resource]([ExtResource("8_fire"), ExtResource("9_light"), ExtRes
 
 [node name="Progress" type="Node" parent="Guardian"]
 script = ExtResource("16_progress")
+
+[node name="Climate" type="Node" parent="Guardian"]
+script = ExtResource("25_climate")
+world_map_path = NodePath("../../WorldMap")
+cycle_path = NodePath("../../DayNightCycle")
 
 [node name="SpiritEntity" parent="Guardian" instance=ExtResource("11_spirit")]
 

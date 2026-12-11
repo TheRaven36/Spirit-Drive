@@ -210,6 +210,7 @@ const ROPE_COLOR_TURBO := Color(1.0, 0.8, 0.3)
 @onready var health: HealthComponent = get_node_or_null("Health") as HealthComponent
 @onready var spirit_roster: SpiritRosterComponent = get_node_or_null("SpiritRoster") as SpiritRosterComponent
 @onready var progress: GuardianProgress = get_node_or_null("Progress") as GuardianProgress
+@onready var climate: ClimateComponent = get_node_or_null("Climate") as ClimateComponent
 
 var state: State = State.NORMAL
 ## true = Stations-Fenster offen (set_controls_locked).
@@ -451,7 +452,7 @@ func _process_normal(wish: Vector3, delta: float) -> void:
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
 
 	if on_floor:
-		var target_speed := sprint_speed if Input.is_action_pressed("sprint") else run_speed
+		var target_speed := (sprint_speed if Input.is_action_pressed("sprint") else run_speed) * climate_factor()
 		var speed := horiz.length()
 		if wish != Vector3.ZERO:
 			if speed > target_speed and horiz.dot(wish) > 0.0:
@@ -764,7 +765,12 @@ func _winch_mult(h: GrappleHook) -> float:
 		return 0.0
 	var on_enemy := h != null and (h.combat or _enemy_of(h) != null)
 	var m := combat_reel_mult if on_enemy else reel_base_mult
-	return m * (reel_turbo_mult if is_turbo() else 1.0)
+	return m * (reel_turbo_mult if is_turbo() else 1.0) * climate_factor()
+
+
+## Kaelte bremst Lauf-Tempo und Winde (ClimateComponent), ohne Klima 1.0.
+func climate_factor() -> float:
+	return climate.movement_factor() if climate else 1.0
 
 
 ## Zugkraft (m/s²) der Winde eines Seils.

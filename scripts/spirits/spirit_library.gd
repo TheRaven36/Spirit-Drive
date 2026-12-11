@@ -10,7 +10,7 @@ const PATHS := {
 	SpiritData.Element.EARTH: DIR + "earth.tres",
 	SpiritData.Element.LIGHT: DIR + "light.tres",
 	SpiritData.Element.SHADOW: DIR + "shadow.tres",
-	SpiritData.Element.GRAVITY: DIR + "gravity.tres",
+	SpiritData.Element.BALANCE: DIR + "balance.tres",
 	SpiritData.Element.LIFE: DIR + "life.tres",
 	SpiritData.Element.TIME: DIR + "time.tres",
 	SpiritData.Element.DEATH: DIR + "death.tres",
