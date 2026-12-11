@@ -12,6 +12,8 @@ shader_parameter/cell_size = 3.0
 script = ExtResource("1_tunnel")
 scene_a = "res://scenes/test_arena.tscn"
 scene_b = "res://scenes/areas/world/hq.tscn"
+cross_section = Vector2(24, 18)
+door_size = Vector2(24, 18)
 
 [node name="PathOuter" type="Path3D" parent="."]
 

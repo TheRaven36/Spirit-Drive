@@ -1,7 +1,8 @@
 class_name SlopedCaveShortcut
 extends SeamlessLoadingGate
 ## Kurze, steil abfallende Hoehlen-Abkuerzung (Drop) – meist Einbahnstrasse (one_way_from = A).
-## Elliptische CSG-Roehre (aussen minus innen) entlang der Kurve, Innenflaeche mit Collision.
+## Elliptische CSG-Roehre (aussen minus innen) entlang der Kurve, Innenflaeche mit Collision,
+## Torrahmen-Platten an beiden Enden.
 ## Anker: EntryAnchor = oberes Ende am Boden, ExitAnchor = unteres Ende am Boden (180 Grad gedreht).
 
 const POINTS := [
@@ -28,6 +29,7 @@ func _build_geometry() -> void:
 	var half := cross_section * 0.5
 	_add_ring(tube, "Outer", half + Vector2(WALL, WALL), curve, CSGShape3D.OPERATION_UNION, mat)
 	_add_ring(tube, "Inner", half, make_curve(POINTS, INNER_EXTENSION), CSGShape3D.OPERATION_SUBTRACTION, mat)
+	_add_mouth_plates(tube, tube.get_node("Inner"), mat)
 
 
 func _add_ring(tube: CSGCombiner3D, ring_name: String, radius: Vector2, c: Curve3D,

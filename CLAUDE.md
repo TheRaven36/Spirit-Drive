@@ -18,9 +18,10 @@ scenes/spirits/spirit_entity.tscn  Feld-Spirit (Greybox-Kapsel, Hitbox)
 scenes/ui/minimal_hud.tscn  Minimal-HUD (HP, Haken, Spirit-Slots, Steuerungs-Overlay auf +)
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
 scenes/areas/               Streamfaehige Areale (keine Megaszene)
-scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ mit Homebase-Prefab als Camp)
+scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ mit Homebase-Prefab als Camp;
+                            Boss-Reviere mit Retreats/ = Rueckzugs-Ausbuchtungen)
 scenes/transitions/         rock_pass_{canyon,gorge,serpentine,steep}.tscn (Pass-Varianten),
-                            sloped_cave_shortcut.tscn, long_trail_transition.tscn
+                            sloped_cave_shortcut.tscn, long_trail_transition.tscn (langer RockPass)
 scripts/
   guardian_controller.gd    Spieler: Movement, Wall-Run, Seilphysik, Kamera
   guardian_input.gd         Input-Actions zur Laufzeit (Tastatur/Maus + Xbox)
@@ -36,12 +37,14 @@ scripts/
                             Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades)
   organic_transition_tunnel.gd  Tunnel: CSG-Roehre + Felsvorspruenge (extends SeamlessLoadingGate)
-  world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren, Einbahn),
-                            RockPassTransition (Varianten per Szene), SlopedCaveShortcut,
-                            LongTrailTransition (Ziel grob frueh, Details in der Naeherungszone),
-                            WhiteboxSector (Grob-Stufe "Geometry" + Detail-Stufe "Detail"),
-                            WorldMapData/WorldSectorData/SectorLink (Graph-Daten),
-                            WorldMapManager (Uebergaenge setzen/freigeben, Sperren, Lager, Schnellreise, Loot),
+  world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren, Einbahn, Torrahmen,
+                            Ziel erst grob, Details ab detail_fraction), RockPassTransition (Varianten per
+                            Szene, hohe Waende + unsichtbare Decke), SlopedCaveShortcut,
+                            WhiteboxSector (Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
+                            hohe Randwaende, Torsturz, Decke auf BOUNDARY_LAYER, Ausbuchtungen),
+                            WorldMapData/WorldSectorData (LOOP_THEMES, SPOT_TAGS)/SectorLink (Graph-Daten,
+                            Freischalt-Bedingungen), WorldMapManager (Uebergaenge setzen/freigeben, Sperren +
+                            refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot),
                             LootPickup (Material draussen), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
   homebase/                 HomebaseOutpost, InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
@@ -85,6 +88,8 @@ tests/status_climate_test.gd  Status-Zustaende, Combos, Visuals, Hitze-/Kaelte-S
 tests/fauna_test.gd           Fauna-Katalog, neutrale Tiere, Rudel-Profile, Rudel-Alarm, Alpha-Jagd
 tests/big_monster_test.gd     Ruestungszonen/Armor-Break/Essenz, Ruf + Aura, Add-Limit, Unterbrechen, Schlag, Rueckzug
 tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedlung, monster_only-Rueckzug
+tests/world_bounds_test.gd    Schleifen-Themen, aeussere Nischen, Arena-Ausbuchtungen, Freischaltung,
+                            Pass-Formen, Strahl-Sonden (lueckenlose Weltgrenze), Decke, Absturz-Rettung
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -115,6 +120,6 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
    `godot --headless --path . --script res://tests/<suite>.gd` fuer movement_smoke_test,
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
-   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test.
+   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

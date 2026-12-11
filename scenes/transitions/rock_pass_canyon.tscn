@@ -4,16 +4,16 @@
 
 [node name="RockPass_canyon" type="Node3D"]
 script = ExtResource("1_pass")
-cross_section = Vector2(20, 14)
-door_size = Vector2(20, 14)
+cross_section = Vector2(24, 32)
+door_size = Vector2(24, 32)
 capture_radius = 24.0
-points = PackedVector3Array(0, 0, 0, 0, 0, 10, 14, 3, 40, -12, 6, 75, 8, 3, 105, 0, 0, 130, 0, 0, 140)
+points = PackedVector3Array(0, 0, 0, 0, 0, 10, 5, 1, 45, 22, 3, 95, -22, 6, 165, 18, 3, 235, 5, 1, 277, 0, 0, 310, 0, 0, 320)
 arch_spacing = 45.0
 arch_height = 0.9
 overhangs = false
 
 [node name="EntryAnchor" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -16, 0)
 
 [node name="ExitAnchor" type="Marker3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -7.0, 140)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -16, 320)

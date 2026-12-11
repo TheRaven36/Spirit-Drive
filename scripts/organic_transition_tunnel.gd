@@ -4,8 +4,8 @@ extends SeamlessLoadingGate
 ##
 ## Geometrie: S-Kurve (links/rechts UND steil hoch/runter, ~183 m), die die Sichtlinie bricht.
 ##   Elliptischer Querschnitt 24 m breit x 18 m hoch (Schwing-Raum). Roehre = CSGPolygon3D
-##   entlang Path3D (aussen) minus etwas laengere Innen-Roehre; an beiden Enden schliesst eine
-##   Platte mit Tor (DOOR_SIZE, passt zu Hoehlen- und Homebase-Tor) ab. Innenflaeche mit
+##   entlang Path3D (aussen) minus etwas laengere Innen-Roehre; an beiden Enden dichtet eine
+##   Torrahmen-Platte (SeamlessLoadingGate.mouth_size) die Tor-Luecke des Sektors rund um die Roehre ab. Innenflaeche mit
 ##   Collision (Grapple-Anker ueberall). Felsvorspruenge an den Kurven-Scheiteln (links, rechts,
 ##   Decke) als zusaetzliche Anker (ein MultiMesh, ein Body).
 ##   Kurve so weit, dass sich die breite Roehre in den Biegungen nicht selbst schneidet.
@@ -15,8 +15,6 @@ extends SeamlessLoadingGate
 ## Innen-Halbachsen der Ellipse: 24 m breit, 18 m hoch (= cross_section in der Szene).
 const RADIUS_X := 12.0
 const RADIUS_Y := 9.0
-## Tor in den End-Platten (Breite, Hoehe; ab Roehren-Boden).
-const DOOR_SIZE := Vector2(10, 10)
 ## Innen-Roehre ragt an beiden Enden so weit hinaus -> keine End-Kappen.
 const INNER_EXTENSION := 2.0
 ## Kurven-Stuetzpunkte. Das Ende (z = 140) bestimmt End-Platte B und den ExitAnchor in
@@ -44,6 +42,7 @@ func _curve_points() -> Array:
 func _build_geometry() -> void:
 	_path_outer.curve = curve
 	_path_inner.curve = make_curve(POINTS, INNER_EXTENSION)
+	_add_mouth_plates($Tube, $Tube/Inner, ($Tube/Outer as CSGPolygon3D).material)
 	_build_ledges()
 
 

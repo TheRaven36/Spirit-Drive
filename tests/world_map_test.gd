@@ -319,7 +319,10 @@ func _test_fast_travel() -> void:
 
 func _test_chain_from_center() -> void:
 	print("Kette Zentrum -> Sumpf-Dorf -> Ruinen")
-	var village := await _traverse(wm.gate_for(map.link_between(&"swamp_village", &"center_crossing")), A)
+	var coast := map.link_between(&"swamp_village", &"center_crossing")
+	_check(wm.gate_for(coast) != null and wm.gate_for(coast).is_blocked(), "Kuesten-Schleife ohne Fortschritt gesperrt")
+	wm.unlock_link(coast)
+	var village := await _traverse(wm.gate_for(coast), A)
 	_check(village != null and wm.loaded_sectors() == [&"swamp_village"], "Dorf geladen, Zentrum entladen")
 	_check(wm.gate_for(map.link_between(&"swamp_marsh", &"swamp_village")) == null, "Monster-Pfad ohne Spieler-Uebergang")
 	_check(wm.gate_for(map.link_between(&"center_crossing", &"hq")) == null, "Uebergaenge des Zentrums freigegeben")

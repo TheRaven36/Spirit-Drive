@@ -64,6 +64,8 @@ godot --headless --path . --script res://tests/fauna_test.gd
 godot --headless --path . --script res://tests/big_monster_test.gd
 # Oekosystem: 9 Bosse + Freischaltung, Essenz, Population, Besiedlung, monster_only-Rueckzug (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/ecosystem_test.gd
+# Kleeblatt-Struktur + Weltgrenzen: Themen, Nischen, Freischaltung, Pass-Formen, Strahl-Sonden, Absturz (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/world_bounds_test.gd
 ```
 
 ## Lokal starten (Windows)

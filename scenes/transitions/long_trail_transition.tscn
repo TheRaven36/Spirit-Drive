@@ -1,16 +1,21 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/world/long_trail_transition.gd" id="1_trail"]
+[ext_resource type="Script" path="res://scripts/world/rock_pass_transition.gd" id="1_pass"]
 
 [node name="LongTrailTransition" type="Node3D"]
-script = ExtResource("1_trail")
-cross_section = Vector2(16, 8)
-door_size = Vector2(16, 30)
-unload_fraction = 0.5
+script = ExtResource("1_pass")
+cross_section = Vector2(22, 30)
+door_size = Vector2(22, 30)
 capture_radius = 30.0
+unload_fraction = 0.5
+detail_fraction = 0.8
+points = PackedVector3Array(0, 0, 0, 0, 0, 10, 6, 1, 50, 30, 3, 110, -30, 8, 210, 30, 4, 310, -20, 2, 400, -4, 1, 445, 0, 0, 480, 0, 0, 490)
+arch_spacing = 60.0
+arch_height = 0.85
+overhangs = false
 
 [node name="EntryAnchor" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -15, 0)
 
 [node name="ExitAnchor" type="Marker3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -4, 350)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -15, 490)

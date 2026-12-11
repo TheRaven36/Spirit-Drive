@@ -1,15 +1,18 @@
 class_name RockPassTransition
 extends SeamlessLoadingGate
-## Offener Felspass zwischen zwei Sektoren (Loading Gate: siehe SeamlessLoadingGate).
-## Schlucht entlang der Kurve, oben offen: Boden + Felswaende als Segmente, Felsboegen bzw. einseitige
-## Ueberhaenge als Grapple-Anker – ein StaticBody3D + ein MultiMesh.
+## Felspass zwischen zwei Sektoren (Loading Gate: siehe SeamlessLoadingGate).
+## Schlucht entlang der Kurve: Boden + hohe Felswaende als Segmente, Felsboegen bzw. einseitige
+## Ueberhaenge als Grapple-Anker, Torrahmen an beiden Enden – ein StaticBody3D + ein MultiMesh.
+## Oben schliesst eine unsichtbare Decke (WhiteboxSector.BOUNDARY_LAYER) auf Wandhoehe ab: kein
+## Herausschwingen ins Leere, kein Abkuerzen ueber die Wand in ein Nachbar-Areal.
+## Auch der lange Weg (long_trail_transition.tscn) ist ein RockPass: lang gestreckt, spaete Details.
 ## Varianten sind Szenen mit eigenen Werten (scenes/transitions/rock_pass_*.tscn): Verlauf (points),
 ##   Breite/Wandhoehe (cross_section), Bogen-Abstand und -Hoehe, Ueberhaenge. SectorLink.pass_variant waehlt.
 ## Anker: EntryAnchor = Anfang am Boden, ExitAnchor = Ende am Boden (180 Grad gedreht).
 
 ## Segment-Abstand; Segmente sind laenger (OVERLAP), damit in Kurven keine Luecken entstehen.
-const SEGMENT := 6.0
-const OVERLAP := 1.5
+const SEGMENT := 4.0
+const OVERLAP := 2.0
 const ARCH_THICKNESS := Vector2(3.0, 2.0)
 const COL_ROCK := Color(0.62, 0.55, 0.47)
 const COL_ARCH := Color(1.2, 1.1, 1.0)
@@ -43,7 +46,40 @@ func _build_geometry() -> void:
 					Vector3(wall_thickness, cross_section.y, seg), Color.WHITE))
 		off += SEGMENT
 	boxes.append_array(_arch_boxes())
+	boxes.append_array(_frame_boxes())
 	WhiteboxSector.add_box_cluster(self, "Rocks", boxes, COL_ROCK)
+	WhiteboxSector.add_boundary(self, _ceiling_boxes())
+
+
+## Torrahmen je Ende: Platte (mouth_size) mit Ausschnitt in Durchgangs-Groesse (Boden bis Wandhoehe).
+func _frame_boxes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var outer := mouth_size() + Vector2(0, 1)
+	var bottom := -outer.y * 0.5
+	var side_w := (outer.x - cross_section.x) * 0.5
+	var top_h := outer.y - 1.0 - cross_section.y
+	for end in [End.A, End.B]:
+		var f := mouth_transform(end)
+		for side in [-1.0, 1.0]:
+			var x: float = side * (cross_section.x + side_w) * 0.5
+			out.append(_segment(f, Vector3(x, 0, 0), Vector3(side_w, outer.y, FRAME_THICKNESS), Color.WHITE))
+		if top_h > 0.0:
+			var y := bottom + 1.0 + cross_section.y + top_h * 0.5
+			out.append(_segment(f, Vector3(0, y, 0), Vector3(cross_section.x, top_h, FRAME_THICKNESS), Color.WHITE))
+	return out
+
+
+## Unsichtbare Decke auf Wandhoehe ueber die ganze Breite (inkl. Waende).
+func _ceiling_boxes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var full_width := cross_section.x + 2 * wall_thickness
+	var off := 0.0
+	while off <= length:
+		var f := curve.sample_baked_with_rotation(off)
+		out.append(_segment(f, Vector3(0, cross_section.y * 0.5 + 0.5, 0),
+				Vector3(full_width, 1, SEGMENT * OVERLAP), Color.WHITE))
+		off += SEGMENT
+	return out
 
 
 ## Offsets der Boegen (m ab Seite A), gleichmaessig mit arch_spacing, nicht direkt an den Enden.

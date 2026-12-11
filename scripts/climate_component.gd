@@ -76,7 +76,7 @@ func region_temperature() -> float:
 	if _map == null or _guardian == null or _map.map == null:
 		return comfort
 	var data := _map.map.sector(_map.current_sector(_guardian))
-	return REGION_TEMP.get(data.region, comfort) if data else comfort
+	return REGION_TEMP.get(data.region, comfort) + data.temperature_offset if data else comfort
 
 
 ## Gefuehlte Temperatur: SafeZone = comfort, passender Feld-Spirit puffert.

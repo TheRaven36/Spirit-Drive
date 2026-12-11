@@ -1,12 +1,13 @@
 extends SceneTree
 ## Headless-Test fuer die Uebergaenge (Phase 3G):
 ##   1. Bidirektionale Passierbarkeit: jede Spieler-Verbindung (beide Sektoren geladen) wird per
-##      Kapsel-Sweep in beide Richtungen abgefahren; Umkehr nach dem Entladen laedt die Herkunft neu;
+##      Kapsel-Sweep in beide Richtungen abgefahren (auch durch die Torrahmen); das Ziel dockt erst grob
+##      an und baut ab detail_fraction seine Details; Umkehr nach dem Entladen laedt die Herkunft neu;
 ##      ungebaute Lager haben keine unsichtbaren Waende mehr.
 ##   2. RockPass-Varianten (Canyon, Klamm, Serpentine, Steil) unterscheiden sich spuerbar und sind
 ##      ueber die Karte verteilt.
-##   3. LongTrailTransition: Ziel dockt frueh als Grob-Stufe, Details erst in der Naeherungszone,
-##      Herkunft wird spaeter entladen, kein Speicher-Leck.
+##   3. Langer Weg (RockPass-Szene): Ziel dockt frueh als Grob-Stufe, Details erst in der Naeherungszone,
+##      kein Durchblick vom Eingang ins Ziel, Herkunft wird spaeter entladen, kein Speicher-Leck.
 ## Aufruf: godot --headless --path . --script res://tests/transition_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -22,11 +23,11 @@ const CAPSULE := Vector2(0.4, 1.8)
 const WALK_LIFT := 1.3
 const STEP := 3.0
 const INSIDE := 12.0
-## Sichtlinien-Strahl muss so nah an der Landmarken-Spitze auftreffen.
-const LANDMARK_HIT_RADIUS := 10.0
-## Blickpunkte auf dem ersten Wegdrittel (Steinmaennchen duerfen einzelne verdecken), Augenhoehe ueber Boden.
+## Blickpunkte auf dem ersten Wegdrittel, Augenhoehe ueber Boden.
 const SIGHT_FRACTIONS := [0.02, 0.1, 0.2, 0.3]
 const EYE_HEIGHT := 1.7
+## Sicht-Strahlen nur gegen sichtbare Geometrie (Layer 1), nicht gegen die unsichtbare Weltgrenze.
+const VISIBLE_MASK := 1
 ## Parkplatz des Guardians zwischen den Aufbauten (Hoehlenboden, weit weg von FIXTURE_POS).
 const PARK_POS := Vector3(0, 1.2, 0)
 
@@ -120,6 +121,11 @@ func _test_link(link: SectorLink) -> void:
 	_check(fwd.is_empty() and (back.is_empty() or link.one_way), "%s: hin %s / zurueck %s frei" % [
 			label, str(fwd), "(Einbahn)" if link.one_way else str(back)])
 	_check(gate.is_barrier_open(A) and gate.is_barrier_open(B), "%s: beide Barrieren offen" % label)
+	if y is WhiteboxSector:
+		var coarse := not (y as WhiteboxSector).has_detail()
+		await _put_at(gate, gate.length * (gate.detail_fraction + 0.05))
+		_check(coarse and (y as WhiteboxSector).has_detail(), "%s: Ziel dockt grob an, Details ab %.0f %% des Wegs" % [
+				label, gate.detail_fraction * 100.0])
 	if not link.one_way:
 		await _test_turn_back(gate, label)
 	_cleanup([gate, gate.area(A), gate.area(B)])
@@ -255,16 +261,17 @@ func _test_assignment() -> void:
 
 # --- 3. Langer Weg --------------------------------------------------------------
 func _test_long_trail() -> void:
-	print("LongTrailTransition: Grob frueh, Details spaet")
+	print("Langer Weg: Grob frueh, Details spaet, kein Durchblick")
 	var orphans_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var link := map.link_between(&"center_south", &"desert_rocks")
 	_check(link.transition == TT.LONG_TRAIL, "Suedterrasse -> Felswueste ist ein langer Weg")
 	var x := _instance(map.sector(link.from_sector).scene_path)
 	await _frames(1)
-	var trail := wm.make_gate(link, link.from_sector, x) as LongTrailTransition
+	var trail := wm.make_gate(link, link.from_sector, x) as RockPassTransition
 	areas.add_child(trail)
+	trail.unlock_gate()
 	await _frames(3)
-	_check(trail.length > 300.0, "Weg %.0f m lang" % trail.length)
+	_check(trail.length > 400.0, "Weg %.0f m lang" % trail.length)
 	await _put_at(trail, 6.0)
 	var y := await _wait_area(trail, B) as WhiteboxSector
 	await _frames(3)
@@ -275,17 +282,18 @@ func _test_long_trail() -> void:
 			"Ziel nur als Grob-Stufe (Boden, Waende, Landmarken)")
 	var views := 0
 	for f in SIGHT_FRACTIONS:
-		var p := trail.to_global(trail.curve.sample_baked(trail.length * f))
-		views += int(_landmark_visible(y, p + Vector3.UP * (EYE_HEIGHT - trail.cross_section.y * 0.5)))
-	_check(views >= 1, "Landmarke im ersten Wegdrittel sichtbar (%d/%d Blickpunkte frei)" % [views, SIGHT_FRACTIONS.size()])
+		var eye := trail.to_global(trail.curve.sample_baked(trail.length * f)) \
+				+ Vector3.UP * (EYE_HEIGHT - trail.cross_section.y * 0.5)
+		views += int(_cast(eye, y.global_position + Vector3.UP * EYE_HEIGHT, VISIBLE_MASK).is_empty())
+	_check(views == 0, "kein Durchblick ins Ziel-Areal aus dem ersten Wegdrittel (%d/%d frei)" % [views, SIGHT_FRACTIONS.size()])
 	await _put_at(trail, trail.length * 0.4)
-	_check(trail.area(A) != null, "Herkunft bei 40 % noch geladen (offener Blick zurueck)")
+	_check(trail.area(A) != null, "Herkunft bei 40 % noch geladen")
 	await _put_at(trail, trail.length * 0.55)
 	await _frames(2)
 	_check(trail.area(A) == null and not is_instance_valid(x), "Herkunft ab 50 % entladen")
 	_place(g.global_position + Vector3.UP * (trail.capture_radius + 20.0))
 	await _frames(2)
-	_check(trail.travel_from == A, "Schwung aus dem Weg heraus (mitten drin): Durchgang laeuft weiter")
+	_check(trail.travel_from == A, "weit weg vom Weg (mitten drin): Durchgang laeuft weiter")
 	await _put_at(trail, trail.length * 0.75)
 	_check(trail.travel_from == A and trail.area(B) == y, "Wiedereintritt setzt den Weg fort, Ziel bleibt")
 	_check(not y.has_detail(), "bei 75 % noch keine Details")
@@ -303,24 +311,9 @@ func _test_long_trail() -> void:
 	_check(orphans <= orphans_before, "kein Speicher-Leck (verwaiste Nodes %d -> %d)" % [orphans_before, orphans])
 
 
-## Strahl von from zur Spitze der hoechsten Saeule trifft zuerst diese Saeule.
-func _landmark_visible(sector: WhiteboxSector, from: Vector3) -> bool:
-	var body := sector.get_node("Geometry") as StaticBody3D
-	var top := Vector3.ZERO
-	var best := -1.0
-	for c: CollisionShape3D in body.get_children():
-		var s := (c.shape as BoxShape3D).size
-		if s.y > best and s.y > WhiteboxSector.WALL_HEIGHT + 1.0:
-			best = s.y
-			top = c.global_position + Vector3.UP * (s.y * 0.5 - 1.0)
-	var hit := _cast(from, top)
-	return best > 0.0 and not hit.is_empty() and hit.collider == body \
-			and (hit.position as Vector3).distance_to(top) < LANDMARK_HIT_RADIUS
-
-
 func _detail_collides(detail: StaticBody3D) -> bool:
 	var c := detail.get_child(0) as CollisionShape3D
-	var hit := _cast(c.global_position + Vector3.UP * 200.0, c.global_position)
+	var hit := _cast(c.global_position + Vector3.UP * 200.0, c.global_position, VISIBLE_MASK)
 	return not c.disabled and not hit.is_empty() and hit.collider == detail
 
 
@@ -358,8 +351,8 @@ func _wait_area(gate: SeamlessLoadingGate, end: int) -> Node3D:
 	return null
 
 
-func _cast(from: Vector3, to: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [g.get_rid()])
+func _cast(from: Vector3, to: Vector3, mask := 0xFFFFFFFF) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask, [g.get_rid()])
 	return g.get_world_3d().direct_space_state.intersect_ray(q)
 
 

@@ -4,6 +4,47 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-11 – Deep Dive 4: Kleeblatt-Weltstruktur, Schwung-Übergänge, Rückzugsnischen, Weltgrenzen
+**Lückenlose Weltgrenzen (kein Herausfallen, kein Abkürzen)**
+- Sektor-Randwände sind jetzt mindestens 60 m hoch und immer 25 m höher als die höchste Säule. Über jedem
+  Tor schließt ein Sturz die Wand ab 30 m; oben liegt eine unsichtbare Decke (eigener Physik-Layer: der
+  Guardian prallt ab, der Haken greift dort nicht).
+- Jeder Übergang dichtet die Tor-Lücke mit einem **Torrahmen** ab (Felspässe: Rahmen-Boxen; Tunnel und
+  Höhlen-Drop: CSG-Platten, aus denen die Röhre ausgeschnitten wird). Die Ritzen rund um die Tunnel-Röhre
+  sind damit zu; die Tunnel-Barriere deckt jetzt den ganzen Querschnitt ab.
+- Felspässe und der lange Weg haben hohe Felswände und eine unsichtbare Decke auf Wandhöhe – man kann nicht
+  mehr nach ein paar Metern über die Kante ins Leere oder ins Nachbar-Areal schwingen.
+- **Absturz-Rettung** (WorldMapManager, für alle Guardians): Wer 40 m unter den tiefsten geladenen Boden fällt,
+  landet wieder auf seiner letzten sicheren Bodenposition (sonst am Spawn des Sektors).
+
+**Schwung-Übergänge: höher, breiter, länger, geschlängelt**
+- Canyon 24 m breit / 32 m Wände / ~350 m, Klamm 14 / 50 / ~235 m, Serpentine 18 / 36 / ~465 m mit starken
+  Schwüngen, Steilpass 18 / 38 / ~235 m (+40 m), langer Weg 22 / 30 / ~555 m. Tor-Lücken 26 × 30 m.
+- Kurven sind so weit, dass man sauber durchschwingt (Krümmungsradius ≥ halbe Breite + Wand + 2 m), und so
+  geschwungen, dass man vom Eingang nicht bis zum Ausgang durchblickt. Wandsegmente dichter (keine Ritzen
+  in den Außenkurven).
+- Der lange Weg ist jetzt ein langer, hoch umwandeter RockPass (eigenes Skript `LongTrailTransition` entfällt).
+- **Laden entlang des Übergangs:** Das Ziel wird beim Eintritt asynchron geladen und dockt bei *allen*
+  Übergängen zuerst nur als Grob-Stufe an; die Details entstehen ab der Mitte (langer Weg: ab 80 %).
+
+**Kleeblatt: Themen, Freischaltung, Nischen**
+- Jede Schleife hat ein Profil (`WorldSectorData.LOOP_THEMES`): **Wald**, **Küste** (Meer, Sumpf, Fluss –
+  Flussmündung, Fischerdorf, Brandungsgrotte), **Gipfel** (Berganstieg zum verschneiten, kälteren Gipfelgrat;
+  Vorgebirge milder, Gletscherspalte am kältesten), **Wüste/Fels**.
+- **Schrittweise Freischaltung** (`SectorLink.unlock_quest` / `unlock_essences`, geprüft bei jedem erledigten
+  Auftrag und jeder neuen Spirit-Essenz): Zu Beginn ist nur die Wald-Schleife offen. „Funken am Amboss“ räumt
+  die Felsen vor der Wüste, die 1. Essenz (Glutmutter) brennt das Gestrüpp vor der Küste und dem Verborgenen
+  Hain weg, die 2. öffnet den Berganstieg, die 3. Senke, Adlerhorst und Gletscherspalte, die 4. die Krypta.
+  Jedes Boss-Revier ist erreichbar, bevor sein Boss freigeschaltet wird.
+- Jede Schleife hat **zwei oder mehr äußere Nischen** mit Zweck (Ruhe, Rohstoffe, Futter, Anomalie). Neu:
+  Brandungsgrotte (Küste), Gletscherspalte (Gipfel), Glaskrater (Wüste).
+- **Rückzugs-Ausbuchtungen** in allen Boss-Arenen: angeschlagene Groß-Monster ziehen sich in die Ausbuchtung
+  hinter der Randwand zurück und ruhen dort, statt die Arena zu verlassen.
+
+**Tests:** neue Suite `tests/world_bounds_test.gd` (Themen, Nischen, Ausbuchtungen, Freischaltung,
+Pass-Formen/Krümmung/Sichtlinie, Strahl-Sonden aus allen Übergängen und Sektoren samt Übergängen, Decke,
+Absturz-Rettung). `transition_test` prüft zusätzlich die Grob-/Detail-Staffelung an jeder Verbindung.
+
 ### 2026-12-11 – Deep Dive 3: Lebendiges Ökosystem, Rudel, Alpha-Predatoren, 9 Spirit-Hauptbosse
 **Ökosystem (`Ecosystem`, Knoten in `world.tscn`, kein Singleton)**
 - Jeder geladene Wildnis-Sektor bekommt eine neutrale Gruppe seiner Region und (außer in Lager-Sektoren)

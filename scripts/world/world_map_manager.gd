@@ -8,6 +8,12 @@ extends Node
 ##   deren beide Seiten weder geladen sind noch laden, werden entfernt -> nur das aktive Areal
 ##   (+ seine Uebergaenge) liegt im Speicher. monster_only-Links bekommen keinen Uebergang.
 ## Sperren: Laufzeit-Zustand je Link (Start = SectorLink.block); unlock_link() oeffnet auch das Gate.
+##   Freischaltung: refresh_unlocks() oeffnet jede Sperre, deren Bedingung (SectorLink.unlock_quest erledigt,
+##   unlock_essences Spirit-Essenzen zurueckgewonnen) erfuellt ist – bei jedem erledigten Auftrag und jeder
+##   neuen Essenz. So oeffnen sich die Kleeblatt-Schleifen schrittweise.
+## Absturz-Rettung: Faellt ein Guardian FALL_MARGIN unter den tiefsten geladenen Boden (Sektor oder
+##   Uebergang), landet er wieder an seiner letzten sicheren Bodenposition (Rueckfallebene hinter den
+##   lueckenlosen Weltgrenzen).
 ## Lager: CampUnlockState je Sektor; Schnellreise nur aus einer SafeZone zu Lagern ab TIER_1
 ##   und erst mit Versorgungsweg (QuestLog-Ausbau "transport", ohne QuestLog frei).
 ## Loot: beim Laden streut der Sektor Material seiner Region (LootPickup.scatter).
@@ -41,6 +47,10 @@ const REGION_LOOT := {
 }
 ## Hoehe ueber dem Spawn-Marker bei der Schnellreise-Ankunft (Kapsel-Mitte).
 const SPAWN_LIFT := 1.0
+## So tief unter dem tiefsten geladenen Boden gilt ein Guardian als aus der Welt gefallen.
+const FALL_MARGIN := 40.0
+## Gespeicherte sichere Position muss so nah ueber Boden liegen (sonst ist ihr Areal schon entladen).
+const SAFE_GROUND_PROBE := 4.0
 
 @export var map: WorldMapData
 ## Platzhalter fuer die spaetere Hardcore-Kontrast-Map (Feuer/Vulkan vs. Eis/Blizzard), noch deaktiviert.
@@ -56,6 +66,7 @@ var _loaded := {}   # Sektor-ID -> Node3D
 var _gates := {}    # SectorLink -> SeamlessLoadingGate
 var _travel_target: StringName
 var _travel_guardian: Node3D
+var _safe := {}     # Guardian -> letzte Position auf dem Boden
 
 
 func _ready() -> void:
@@ -73,6 +84,7 @@ func _ready() -> void:
 		for e in [SeamlessLoadingGate.End.A, SeamlessLoadingGate.End.B]:
 			if c.area(e) != null:
 				_on_sector_loaded(c.sector_at(e), c.area(e))
+	_connect_progress.call_deferred()
 
 
 func loaded_sectors() -> Array:
@@ -208,6 +220,104 @@ func unlock_link(link: SectorLink) -> void:
 	if g != null:
 		g.unlock_gate()
 	link_unlocked.emit(link)
+
+
+# --- Freischaltung ------------------------------------------------------------
+## Auftraege (QuestLog) und Spirit-Essenzen (je Guardian) melden Fortschritt -> Sperren pruefen.
+## Deferred: QuestLog und Guardians sind erst nach ihrem _ready in ihren Gruppen.
+func _connect_progress() -> void:
+	var q := _quest_log()
+	if q != null:
+		q.quest_completed.connect(func(_id: String) -> void: refresh_unlocks())
+	for g in get_tree().get_nodes_in_group("guardian"):
+		var roster := g.get_node_or_null("SpiritRoster") as SpiritRosterComponent
+		if roster != null:
+			roster.essence_recovered.connect(func(_e: SpiritData.Element) -> void: refresh_unlocks())
+	refresh_unlocks()
+
+
+func _quest_log() -> QuestLog:
+	return get_tree().get_first_node_in_group("quest_log") as QuestLog
+
+
+## Meiste zurueckgewonnene Essenzen eines Guardians (Coop: der Fortschritt der Gruppe zaehlt).
+func essence_count() -> int:
+	var best := 0
+	for g in get_tree().get_nodes_in_group("guardian"):
+		var roster := g.get_node_or_null("SpiritRoster") as SpiritRosterComponent
+		if roster != null:
+			best = maxi(best, roster.essence.size())
+	return best
+
+
+## Bedingung der Sperre erfuellt? Ohne Bedingung nie (nur per unlock_link, z. B. Story-Skript).
+## Ohne QuestLog zaehlt nur die Essenz-Bedingung (wie Ecosystem bei den Bossen).
+func unlock_condition_met(link: SectorLink) -> bool:
+	if not link.has_unlock_condition():
+		return false
+	var q := _quest_log()
+	if link.unlock_quest != "" and q != null and q.state(link.unlock_quest) != QuestLog.State.DONE:
+		return false
+	return essence_count() >= link.unlock_essences
+
+
+func refresh_unlocks() -> void:
+	for l in map.links:
+		if block_of(l) != SectorLink.GateBlockType.NONE and unlock_condition_met(l):
+			unlock_link(l)
+
+
+# --- Absturz-Rettung ----------------------------------------------------------
+func _physics_process(_delta: float) -> void:
+	if _loaded.is_empty():
+		return
+	var limit := fall_limit()
+	for g in get_tree().get_nodes_in_group("guardian"):
+		var body := g as CharacterBody3D
+		if body == null:
+			continue
+		if body.global_position.y < limit:
+			rescue(body)
+		elif body.is_on_floor():
+			_safe[body] = body.global_position
+
+
+## Unterhalb dieser Hoehe ist man aus der Welt gefallen (tiefster geladener Boden - FALL_MARGIN).
+func fall_limit() -> float:
+	var low := INF
+	for id: StringName in _loaded:
+		var n := sector_node(id)
+		if n != null:
+			low = minf(low, n.global_position.y)
+	for g in gates():
+		low = minf(low, g.lowest_floor_y())
+	return low - FALL_MARGIN
+
+
+## Zurueck auf die letzte sichere Bodenposition (liegt dort kein Boden mehr: Spawn des aktuellen Sektors).
+func rescue(body: CharacterBody3D) -> void:
+	var target: Vector3 = _safe.get(body, Vector3.INF)
+	if target == Vector3.INF or not _has_ground(body, target):
+		target = _spawn_point(current_sector(body))
+	if body is GuardianController:
+		for h: GrappleHook in (body as GuardianController).hooks:
+			h.release()
+	body.velocity = Vector3.ZERO
+	body.global_position = target
+	body.reset_physics_interpolation()
+
+
+func _spawn_point(id: StringName) -> Vector3:
+	var sector := sector_node(id)
+	if sector == null:
+		sector = sector_node(_loaded.keys()[0])
+	var spawn := sector.get_node_or_null("Spawn") as Node3D
+	return (spawn.global_position if spawn != null else sector.global_position) + Vector3.UP * SPAWN_LIFT
+
+
+func _has_ground(body: CharacterBody3D, pos: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(pos, pos + Vector3.DOWN * SAFE_GROUND_PROBE, 1, [body.get_rid()])
+	return not body.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 # --- Lager (CampUnlockState) -------------------------------------------------

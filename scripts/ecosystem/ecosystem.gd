@@ -14,7 +14,9 @@ extends Node
 ##   Sieg -> Essenz fuer den zugehoerigen Spirit an jeden Guardian (SpiritRosterComponent.recover_essence).
 ## Rueckzug: Gross-Monster bekommen beim Spawnen den Weg zur naechsten Schlafnische (sleep_spot) ueber
 ##   den Monster-Graphen (monster_only erlaubt). Verlassen sie den Sektor, ruhen sie dort weiter und
-##   tauchen beim naechsten Laden des Nischen-Sektors schlafend auf.
+##   tauchen beim naechsten Laden des Nischen-Sektors schlafend auf. Hat der Sektor eine Rueckzugs-
+##   Ausbuchtung (Kampf-Arena, WhiteboxSector "Retreats/"), zieht es sich in die naechste davon zurueck
+##   und ruht dort – es verlaesst seine Arena nicht.
 
 signal boss_unlocked(id: StringName)
 signal boss_defeated(id: StringName, element: SpiritData.Element)
@@ -177,6 +179,13 @@ func retreat_path(from: StringName) -> Array[StringName]:
 
 
 func plan_retreat(m: BigMonster, id: StringName, sector: Node3D) -> void:
+	var alcoves: Array[Vector3] = []
+	if sector is WhiteboxSector:
+		alcoves = (sector as WhiteboxSector).retreat_points()
+	if not alcoves.is_empty():
+		m.retreat_point = _nearest(alcoves, m.global_position)
+		m.retreat_sector = &""
+		return
 	var path := retreat_path(id)
 	if path.size() <= 1:
 		m.retreat_point = _edge_point(sector, Vector2(0, 1))  # eigene Nische: an den Rand, dort ruhen
@@ -184,6 +193,14 @@ func plan_retreat(m: BigMonster, id: StringName, sector: Node3D) -> void:
 		return
 	m.retreat_point = exit_toward(sector, id, path[1])
 	m.retreat_sector = path[-1]
+
+
+func _nearest(points: Array[Vector3], from: Vector3) -> Vector3:
+	var best := points[0]
+	for p in points:
+		if p.distance_to(from) < best.distance_to(from):
+			best = p
+	return best
 
 
 ## Ausgang Richtung Nachbar: Exit-Marker (Spieler-Weg) oder – fuer monster_only-Wege ohne Marker –

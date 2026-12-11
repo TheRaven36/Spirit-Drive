@@ -5,7 +5,7 @@ extends Resource
 ## monster_only = Ausweich-/Fluchtweg fuer Bosse/Monster; der Spieler bekommt dafuer keinen Uebergang.
 
 ## Bauform des Uebergangs (bestimmt die Szene, die der WorldMapManager einsetzt).
-## LONG_TRAIL: langer offener Weg, Ziel grob frueh sichtbar, Details erst in der Naeherungszone.
+## LONG_TRAIL: lang gestreckter, hoch umwandeter Weg; Ziel dockt frueh grob an, Details erst spaet.
 enum TransitionType { ORGANIC_TUNNEL, ROCK_PASS, SLOPED_SHORTCUT, LONG_TRAIL }
 ## Auspraegung eines ROCK_PASS (je eine Szene scenes/transitions/rock_pass_<variante>.tscn):
 ## CANYON breit/flach, GORGE eng/hoch mit Ueberhaengen, SERPENTINE Schlangenlinie, STEEP steiler Aufstieg.
@@ -21,6 +21,17 @@ enum GateBlockType { NONE, ROCK_BLOCK, BURNABLE_GROWTH, CLASH_TREE }
 @export var block := GateBlockType.NONE
 @export var one_way := false
 @export var monster_only := false
+
+@export_group("Freischaltung")
+## Eine Sperre (block) faellt, sobald alle gesetzten Bedingungen erfuellt sind (WorldMapManager.refresh_unlocks):
+## Story-/Fortschritts-Auftrag (QuestLog-ID) erledigt ...
+@export var unlock_quest := ""
+## ... und so viele Spirit-Essenzen zurueckgewonnen (= freigeschaltete Spirits, Boss-Siege).
+@export var unlock_essences := 0
+
+
+func has_unlock_condition() -> bool:
+	return unlock_quest != "" or unlock_essences > 0
 
 
 func connects(a: StringName, b: StringName) -> bool:

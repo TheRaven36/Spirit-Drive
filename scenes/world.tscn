@@ -159,6 +159,7 @@ directional_shadow_max_distance = 150.0
 
 [node name="Guardian" type="CharacterBody3D" parent="." groups=["guardian"]]
 position = Vector3(0, 1.2, 0)
+collision_mask = 3
 floor_snap_length = 0.3
 script = ExtResource("2_guardian")
 

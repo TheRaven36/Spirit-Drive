@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="1_sector"]
+
+[node name="DesertGlassCrater" type="Node3D"]
+script = ExtResource("1_sector")
+size = Vector2(160, 160)
+theme_color = Color(0.66, 0.6, 0.52, 1)
+pillar_count = 5
+pillar_height = Vector2(14, 34)
+pillar_width = 4.0
+layout_seed = 9182
+
+[node name="Exits" type="Node3D" parent="."]
+
+[node name="desert_rocks" type="Marker3D" parent="Exits"]
+position = Vector3(0.0, 0, -80.0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(0, 0, 0.0)

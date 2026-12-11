@@ -9,7 +9,9 @@ extends Node3D
 ##      ResourceLoader.load_threaded_request im Hintergrund geladen.
 ##   2. Ab unload_fraction der Laenge (Standard BEND_FRACTION, ausser Sicht) wird das Areal an Seite X entladen (queue_free),
 ##      Barriere X schliesst (dahinter ist nichts mehr).
-##   3. Sobald THREAD_LOAD_LOADED: Szene an der Zielseite andocken, Barriere oeffnet.
+##   3. Sobald THREAD_LOAD_LOADED: Szene an der Zielseite andocken, Barriere oeffnet. Ein WhiteboxSector
+##      dockt dabei nur als Grob-Stufe an (Boden, Waende, Landmarken); die Detail-Stufe wird erst ab
+##      detail_fraction der Laenge (Naeherung, Standard: Mitte) gebaut.
 ##   Rueckweg symmetrisch. Immer nur das aktive Areal bleibt im Speicher.
 ##
 ## Andocken: Hat das Areal einen Marker "Exits/<Sektor der Gegenseite>" (Exits liegt im Ursprung),
@@ -17,6 +19,9 @@ extends Node3D
 ##   Ohne Marker landet der Areal-Ursprung auf dem Anker.
 ## Sperre (block_type != NONE): Ein Hindernis fuellt die Mitte des Durchgangs, das Gate laedt nichts.
 ##   unlock_gate() raeumt es weg (Fels/Gestruepp verschwinden, der Clash-Baum stuerzt um).
+## Torrahmen: Die Uebergaenge dichten an beiden Enden die Tor-Luecke der Sektor-Randwand ab
+##   (mouth_size/mouth_transform: Platte quer zum Weg, nur der Durchgang bleibt offen) -> keine Ritze
+##   zwischen Sektor und Uebergang, durch die man aus der Welt fallen koennte.
 ## Einbahnstrasse (one_way_from): nur wer von dieser Seite kommt, loest Laden/Entladen aus.
 ## Umkehr: Wer nach dem Entladen der Herkunft umdreht, bekommt sie neu geladen (_turn_back).
 
@@ -45,6 +50,10 @@ const BLOCK_COLORS := {
 }
 const TREE_RADIUS := 1.5
 const TREE_FALL_TIME := 1.2
+## Torrahmen: Rand um die Tor-Luecke, Plattendicke, Lage (m ab Ende, innerhalb der 2 m dicken Randwand).
+const FRAME_MARGIN := 4.0
+const FRAME_THICKNESS := 1.5
+const FRAME_OFFSET := 1.0
 
 @export var scene_a := ""
 @export var scene_b := ""
@@ -67,6 +76,8 @@ const TREE_FALL_TIME := 1.2
 @export var capture_radius := 0.0
 ## -1 = beide Richtungen, sonst nur von dieser Seite (End.A / End.B).
 @export var one_way_from := -1
+## Ab diesem Anteil des Wegs (von der Herkunft aus) baut das Ziel seine Detail-Stufe.
+@export var detail_fraction := 0.5
 
 var curve: Curve3D
 var length := 0.0
@@ -77,6 +88,8 @@ var _pass_active := false
 var _origin_unloaded := false
 ## Letzter Kurven-Offset des Guardians im Durchgang (0 = Ende A, also "am Ende").
 var _last_progress := 0.0
+## Tiefster Punkt der Mittellinie (lokal) – einmal berechnet, die Absturz-Rettung fragt jeden Frame.
+var _lowest_point := Vector3.ZERO
 
 var _areas: Array[Node3D] = [null, null]
 var _loading: Array[bool] = [false, false]
@@ -90,6 +103,9 @@ var _guardian: Node3D
 func _ready() -> void:
 	curve = make_curve(_curve_points(), 0.0)
 	length = curve.get_baked_length()
+	for p in curve.get_baked_points():
+		if p.y < _lowest_point.y:
+			_lowest_point = p
 	_guardian = get_node_or_null(guardian_path) as Node3D
 	_areas[End.A] = get_node_or_null(area_a_path) as Node3D
 	_areas[End.B] = get_node_or_null(area_b_path) as Node3D
@@ -108,6 +124,37 @@ func _curve_points() -> Array:
 ## Waende/Anker des Durchgangs – von den Uebergaengen ueberschrieben.
 func _build_geometry() -> void:
 	pass
+
+
+## Torrahmen (Breite, Hoehe): deckt die Tor-Luecke der Randwand und den ganzen Durchgang ab.
+func mouth_size() -> Vector2:
+	return Vector2(maxf(WhiteboxSector.GATE_GAP, cross_section.x) + 2 * FRAME_MARGIN,
+			maxf(WhiteboxSector.GATE_HEIGHT, cross_section.y) + FRAME_MARGIN)
+
+
+## Mitte der Rahmen-Platte am Ende end (lokal): quer zum Weg, Unterkante 1 m unter dem Boden.
+func mouth_transform(end: int) -> Transform3D:
+	var f := curve.sample_baked_with_rotation(FRAME_OFFSET if end == End.A else length - FRAME_OFFSET)
+	var y := -cross_section.y * 0.5 - 1.0 + (mouth_size().y + 1.0) * 0.5
+	return Transform3D(f.basis, f * Vector3(0, y, 0))
+
+
+## Torrahmen fuer CSG-Roehren: volle Platten (Union) vor der Innen-Roehre einhaengen -> deren
+## Subtraktion schneidet den Durchgang heraus, der Rest der Tor-Luecke bleibt dicht.
+func _add_mouth_plates(tube: CSGCombiner3D, inner: CSGShape3D, mat: Material) -> void:
+	for end in [End.A, End.B]:
+		var plate := CSGBox3D.new()
+		plate.name = "Mouth" + ("A" if end == End.A else "B")
+		plate.size = Vector3(mouth_size().x, mouth_size().y + 1.0, FRAME_THICKNESS)
+		plate.transform = mouth_transform(end)
+		plate.material = mat
+		tube.add_child(plate)
+		tube.move_child(plate, inner.get_index())
+
+
+## Tiefster Boden des Durchgangs (global) – fuer die Absturz-Rettung des WorldMapManagers.
+func lowest_floor_y() -> float:
+	return to_global(_lowest_point).y - cross_section.y * 0.5
 
 
 ## Glatte Kurve durch pts (Bezier-Griffe nach Catmull-Rom). ext verlaengert beide Enden.
@@ -253,6 +300,7 @@ func progress_of(world_pos: Vector3) -> float:
 func _physics_process(_delta: float) -> void:
 	if not is_instance_valid(_guardian) or is_blocked():
 		return
+	_update_details()
 	var p := progress_of(_guardian.global_position)
 	if p < 0.0:
 		# An einem Ende verlassen (oder weit weg, z. B. Reset/Teleport) beendet den Durchgang; wer
@@ -336,9 +384,31 @@ func _poll(end: int) -> void:
 	area_loaded.emit(end, node)
 
 
-## Vor dem Andocken (vor _ready des Areals) – z. B. LongTrailTransition: erst nur Grob-Stufe bauen.
-func _prepare_area(_node: Node3D, _end: int) -> void:
-	pass
+## Vor dem Andocken (vor _ready des Areals): weit entfernte Sektoren zuerst nur grob aufbauen.
+func _prepare_area(node: Node3D, end: int) -> void:
+	if node is WhiteboxSector and not _in_detail_zone(end):
+		(node as WhiteboxSector).build_detail_on_ready = false
+
+
+func _update_details() -> void:
+	for e in [End.A, End.B]:
+		var sector := area(e) as WhiteboxSector
+		if sector != null and not sector.has_detail() and _in_detail_zone(e):
+			sector.build_detail()
+
+
+## Guardian ist nah genug an Seite end. Kurz herausgeschwungen zaehlt die letzte Position im Weg;
+## ganz ausserhalb eines Durchgangs -> volle Details.
+func _in_detail_zone(end: int) -> bool:
+	if not is_instance_valid(_guardian):
+		return true
+	var p := progress_of(_guardian.global_position)
+	if p < 0.0 and travel_from != -1:
+		p = _last_progress
+	if p < 0.0:
+		return true
+	var to_end := p if end == End.A else length - p
+	return to_end <= length * (1.0 - detail_fraction)
 
 
 ## Marker "Exits/<Gegenseite>" des Areals auf den Anker legen (siehe Doc oben).
