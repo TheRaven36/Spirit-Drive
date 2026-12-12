@@ -1,6 +1,7 @@
 class_name CombatFX
 extends Node3D
-## Kampf- und Tempo-Effekte des Guardians (nur Optik, keine Spiel-Logik):
+## Kampf-, Bewegungs- und Tempo-Effekte des Guardians (nur Optik, keine Spiel-Logik):
+##   Landen/Springen  Staub-Ring (staerker bei hohem Fall-Tempo, harte Landung = Wackeln), Wall-Run = Staubspur
 ##   Hakenflug ...... sichtbarer Hakenkopf an der Seilspitze (GrappleHook.shot / visual_tip)
 ##   Einrasten ...... Funken am Anker; am Gegner groesser + FOV-Kick + kurzes Wackeln
 ##   Anflug-Spur .... leuchtendes Band hinter dem Guardian bei hohem Tempo / im Combat-Anflug
@@ -34,6 +35,10 @@ const ARC_SPAN := 3.6
 const ARC_INNER := 0.45
 const ARC_SEGMENTS := 28
 const HITSTOP_SCALE := 0.06
+## Staub beim Landen ab diesem Fall-Tempo (m/s), Kamera-Wackeln ab einer harten Landung.
+const LAND_DUST_MIN := 6.0
+const HARD_LANDING := 22.0
+const DUST_COLOR := Color(0.85, 0.87, 0.9, 0.4)
 
 var guardian: GuardianController
 var _heads: Array[MeshInstance3D] = []
@@ -46,6 +51,9 @@ var _trail_mat: StandardMaterial3D
 var _arc_mesh: ArrayMesh
 ## Echtzeit-Ende des Hit-Stops (Time.get_ticks_msec), 0 = keiner.
 var _hitstop_until := 0
+var _was_floor := true
+var _fall_speed := 0.0
+var _wall_dust_t := 0.0
 static var _headless := DisplayServer.get_name() == "headless"
 
 
@@ -74,6 +82,27 @@ func _process(delta: float) -> void:
 	_speed_mat.set_shader_parameter("strength", lerpf(cur, goal, 1.0 - exp(-8.0 * delta)))
 	_speed_mat.set_shader_parameter("tint", Color.WHITE.lerp(guardian.knife.trail_color, 0.35) if dash else Color.WHITE)
 	_update_trail(delta, dash or k > 0.05)
+	_update_ground_fx(delta)
+
+
+## Landung, Absprung und Wall-Run-Staub (Zustandswechsel des Guardians).
+func _update_ground_fx(delta: float) -> void:
+	var on_floor := guardian.is_on_floor()
+	var feet := guardian.global_position + Vector3.DOWN * 0.85
+	if not on_floor:
+		_fall_speed = maxf(-guardian.velocity.y, 0.0)
+	elif not _was_floor and _fall_speed > LAND_DUST_MIN:
+		var k := clampf(_fall_speed / 40.0, 0.0, 1.0)
+		dust(feet, int(lerpf(8, 36, k)), lerpf(3.0, 11.0, k))
+		if _fall_speed > HARD_LANDING and not _headless:
+			guardian.add_camera_shake(lerpf(0.03, 0.12, k))
+	if _was_floor and not on_floor and guardian.velocity.y > 1.0:
+		dust(feet, 6, 2.5)
+	_was_floor = on_floor
+	_wall_dust_t -= delta
+	if guardian.state == GuardianController.State.WALLRUN and _wall_dust_t <= 0.0:
+		_wall_dust_t = 0.06
+		dust(feet - guardian.wall_normal() * 0.3, 3, 1.5)
 
 
 ## 0..1 zwischen fx_speed_min und fx_speed_max.
@@ -200,25 +229,29 @@ func _on_slash_started(combo: int) -> void:
 	var speed := guardian.knife.swing_speed()
 	var k := clampf(speed / fx_speed_max, 0.0, 1.0)
 	var fwd := guardian.aim_forward()
-	var right := guardian.camera.global_basis.x
 	var arc := MeshInstance3D.new()
 	arc.mesh = _arc_mesh
 	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = ARC_SHADER
 	mat.set_shader_parameter("color", guardian.knife.trail_color)
-	mat.set_shader_parameter("intensity", 1.6 + 3.0 * k)
+	mat.set_shader_parameter("intensity", 1.2 + 1.5 * k)
 	arc.material_override = mat
 	# Am Guardian (ohne eigene Rotation) -> der Bogen fliegt im Anflug mit.
 	guardian.add_child(arc)
-	# Bogen-Ebene je Combo: 0/1 quer (leicht gekippt, gespiegelt), 2 senkrecht von oben.
-	var b := Basis.looking_at(fwd, Vector3.UP if absf(fwd.y) < 0.95 else right.cross(fwd))
+	# Bogen liegt quer zum Blick (sonst sieht man ihn aus der Verfolger-Kamera nur als Linie):
+	# lokale Y = zur Kamera, -Z = Bildschirm-oben, X = rechts. Je Combo gedreht/gespiegelt:
+	# 0 Vorhand rechts -> links (schraeg), 1 Rueckhand links -> rechts, 2 Ueberkopf oben -> unten.
+	var cb := guardian.camera.global_basis
+	var b := Basis(cb.x, cb.z, -cb.y)
 	match combo % 3:
-		0: b = b * Basis(Vector3.FORWARD, 0.35)
-		1: b = b * Basis(Vector3.FORWARD, -0.35) * Basis.from_scale(Vector3(-1, 1, 1))
-		2: b = b * Basis(Vector3.FORWARD, PI * 0.5)
-	var size := lerpf(1.7, 5.0, k)
-	arc.transform = Transform3D(b.scaled(Vector3.ONE * size), Vector3.UP * 0.25 + fwd * 0.3)
+		0: b = b * Basis(Vector3.UP, 0.4)
+		1: b = b * Basis(Vector3.UP, -0.4) * Basis.from_scale(Vector3(-1, 1, 1))
+		2: b = b * Basis(Vector3.UP, -PI * 0.5)
+	var size := lerpf(1.6, 4.2, k)
+	# Kreismitte unter den Guardian versetzen -> die Sichel laeuft auf Brust-/Schulterhoehe vor ihm durch.
+	var center := b * Vector3.BACK * size * 0.7 + cb.z * 0.6 + Vector3.UP * 0.3
+	arc.transform = Transform3D(b.scaled(Vector3.ONE * size), center)
 	var dur := lerpf(0.2, 0.32, k)
 	var tw := arc.create_tween()
 	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("head", v), 0.0, 1.6, dur)
@@ -348,6 +381,49 @@ func burst(pos: Vector3, col: Color, amount: int, speed: float) -> void:
 	p.finished.connect(p.queue_free)
 
 
+## Staub-Ring am Boden: flach nach aussen, waechst und blendet aus.
+func dust(pos: Vector3, amount: int, speed: float) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = maxi(amount, 1)
+	p.lifetime = 0.6
+	# Flacher Ring: alle Richtungen, aber ohne Y-Anteil (flatness = 1)
+	p.direction = Vector3.RIGHT
+	p.spread = 180.0
+	p.flatness = 1.0
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, 1.5, 0)
+	p.damping_min = speed * 1.2
+	p.damping_max = speed * 2.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(1, 1.6))
+	p.scale_amount_curve = curve
+	var grad := Gradient.new()
+	grad.set_color(0, DUST_COLOR)
+	grad.set_color(1, Color(DUST_COLOR, 0.0))
+	p.color_ramp = grad
+	var m := SphereMesh.new()
+	m.radius = 0.13
+	m.height = 0.26
+	m.radial_segments = 6
+	m.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	m.material = mat
+	p.mesh = m
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
 ## Kurzer Licht-Blitz (Kugel, waechst und blendet aus).
 func flash(pos: Vector3, col: Color, radius: float, dur: float) -> void:
 	var mi := MeshInstance3D.new()
@@ -368,11 +444,10 @@ func flash(pos: Vector3, col: Color, radius: float, dur: float) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-## Additives, unbeleuchtetes Leucht-Material.
+## Unbeleuchtetes Leucht-Material (Alpha-Mischung: auch vor hellem Nebel sichtbar, Werte > 1 = Bloom).
 static func _glow_mat(col: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.albedo_color = Color(col.r * energy, col.g * energy, col.b * energy, col.a)
 	return m

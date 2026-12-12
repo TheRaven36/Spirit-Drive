@@ -38,7 +38,11 @@ Neueste Einträge immer oben.
   **Hit-Stop** (30–110 ms) und Kamera-Wackeln, skaliert mit dem Tempo.
 - **Speedlines** am Bildrand ab ~26 m/s (Shader `speed_lines.gdshader`), im Combat-Anflug stärker und eingefärbt;
   leuchtende Bewegungsspur hinter dem Guardian.
+- **Landen/Springen:** Staub-Ring am Boden (stärker bei hohem Fall-Tempo), harte Landung = kurzes Kamera-Wackeln;
+  beim Wall-Run zieht eine Staubspur an der Wand mit.
+- Slash-Bogen liegt quer zum Blick (aus der Verfolger-Kamera gut sichtbar) und läuft auf Brusthöhe vor dem Guardian durch.
 - Max. FOV bei Tempo von 102° auf 96° gesenkt, damit der Charakter im Bild bleibt.
+- Licht: AgX-Tonemapping, SSAO, dezenter Bloom, etwas mehr Kontrast/Sättigung, wärmere Sonne, kräftigerer Himmel.
 
 **HUD aufgeräumt**
 - Große Uhr in der Mitte entfernt → kompakte Uhr **oben rechts**, darunter der Auftrag als rechtsbündiger Ziel-Tracker.
