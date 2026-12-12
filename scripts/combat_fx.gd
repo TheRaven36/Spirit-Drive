@@ -1,0 +1,378 @@
+class_name CombatFX
+extends Node3D
+## Kampf- und Tempo-Effekte des Guardians (nur Optik, keine Spiel-Logik):
+##   Hakenflug ...... sichtbarer Hakenkopf an der Seilspitze (GrappleHook.shot / visual_tip)
+##   Einrasten ...... Funken am Anker; am Gegner groesser + FOV-Kick + kurzes Wackeln
+##   Anflug-Spur .... leuchtendes Band hinter dem Guardian bei hohem Tempo / im Combat-Anflug
+##   Speedlines ..... Bildschirm-Streifen, Staerke = Tempo (Shader assets/shaders/speed_lines.gdshader)
+##   Slash-Bogen .... Sichel in Klingenfarbe, Groesse + Helligkeit wachsen mit dem Anflug-Tempo
+##   Treffer ........ Funken, Licht-Blitz, Kreuz-Schnitt (ab hohem Tempo), Hit-Stop + Kamera-Wackeln
+## Haengt als Kind "CombatFX" am Guardian und hoert nur auf dessen Signale.
+
+@export_group("Tempo")
+## Ab diesem Tempo (m/s) beginnen Speedlines und Spur ...
+@export var fx_speed_min := 26.0
+## ... volle Staerke bei diesem Tempo.
+@export var fx_speed_max := 80.0
+@export_group("Treffer")
+## Hit-Stop (s Echtzeit) bei langsamen ... und bei Top-Tempo-Treffern.
+@export var hitstop_min := 0.03
+@export var hitstop_max := 0.11
+## Kamera-Wackeln (m) bei langsamen ... und bei Top-Tempo-Treffern.
+@export var shake_min := 0.03
+@export var shake_max := 0.2
+## Ab diesem Tempo-Anteil (0..1) kommt der Kreuz-Schnitt dazu.
+@export var cross_slash_from := 0.35
+
+const ARC_SHADER := preload("res://assets/shaders/slash_arc.gdshader")
+const SPEED_SHADER := preload("res://assets/shaders/speed_lines.gdshader")
+const TRAIL_POINTS := 24
+const TRAIL_WIDTH := 0.07
+const TRAIL_TIME := 0.2
+## Bogen-Mesh: Oeffnungswinkel (rad), Innen-/Aussenradius (Einheitsgroesse, skaliert per Node).
+const ARC_SPAN := 3.6
+const ARC_INNER := 0.45
+const ARC_SEGMENTS := 28
+const HITSTOP_SCALE := 0.06
+
+var guardian: GuardianController
+var _heads: Array[MeshInstance3D] = []
+var _speed_mat: ShaderMaterial
+var _speed_layer: CanvasLayer
+var _trail: MeshInstance3D
+var _trail_mesh: ImmediateMesh
+var _trail_pts: Array = []  # [pos, alter]
+var _trail_mat: StandardMaterial3D
+var _arc_mesh: ArrayMesh
+## Echtzeit-Ende des Hit-Stops (Time.get_ticks_msec), 0 = keiner.
+var _hitstop_until := 0
+static var _headless := DisplayServer.get_name() == "headless"
+
+
+func _ready() -> void:
+	guardian = get_parent() as GuardianController
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	_arc_mesh = _build_arc_mesh()
+	_build_hook_heads()
+	_build_speed_lines()
+	_build_trail()
+	guardian.hook_latched.connect(_on_hook_latched)
+	# Kinder sind vor dem Guardian bereit -> Messer direkt holen (guardian.knife ist noch leer).
+	var knife := guardian.get_node("Knife") as KnifeCombat
+	knife.slash_started.connect(_on_slash_started)
+	knife.hit_landed.connect(_on_hit)
+
+
+func _process(delta: float) -> void:
+	_tick_hitstop()
+	_update_hook_heads()
+	var dash := guardian.combat_hook() != null
+	var k := speed_factor()
+	var goal := clampf(k + (0.35 if dash else 0.0), 0.0, 1.0)
+	var cur: float = _speed_mat.get_shader_parameter("strength")
+	_speed_mat.set_shader_parameter("strength", lerpf(cur, goal, 1.0 - exp(-8.0 * delta)))
+	_speed_mat.set_shader_parameter("tint", Color.WHITE.lerp(guardian.knife.trail_color, 0.35) if dash else Color.WHITE)
+	_update_trail(delta, dash or k > 0.05)
+
+
+## 0..1 zwischen fx_speed_min und fx_speed_max.
+func speed_factor() -> float:
+	return clampf((guardian.velocity.length() - fx_speed_min) / (fx_speed_max - fx_speed_min), 0.0, 1.0)
+
+
+# --- Hakenkopf ------------------------------------------------------------
+func _build_hook_heads() -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.0
+	mesh.bottom_radius = 0.09
+	mesh.height = 0.32
+	mesh.radial_segments = 6
+	mesh.rings = 1
+	for i in 2:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = _glow_mat(GuardianController.ROPE_COLOR, 2.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		add_child(mi)
+		_heads.append(mi)
+
+
+func _update_hook_heads() -> void:
+	for i in guardian.hooks.size():
+		var h := guardian.hooks[i]
+		var head := _heads[i]
+		head.visible = h.active and not guardian.first_person
+		if not head.visible:
+			continue
+		var dir := h.visual_tip - guardian.global_position
+		if dir.length() < 0.05:
+			continue
+		head.global_transform = Transform3D(_basis_along(dir.normalized()), h.visual_tip)
+		var col := GuardianController.ROPE_COLOR_COMBAT if h.combat else GuardianController.ROPE_COLOR
+		(head.material_override as StandardMaterial3D).albedo_color = col * 2.0
+
+
+## Basis, deren Y-Achse entlang `dir` zeigt (Zylinder/Kegel ausrichten).
+static func _basis_along(dir: Vector3) -> Basis:
+	var x := dir.cross(Vector3.UP)
+	if x.length() < 0.01:
+		x = dir.cross(Vector3.RIGHT)
+	x = x.normalized()
+	return Basis(x, dir, x.cross(dir))
+
+
+func _on_hook_latched(h: GrappleHook) -> void:
+	var on_enemy := h.combat or GuardianController.hit_receiver_of(h.target) != null
+	var col := GuardianController.ROPE_COLOR_COMBAT if h.combat else GuardianController.ROPE_COLOR
+	burst(h.anchor_world(), col, 26 if on_enemy else 12, 9.0 if on_enemy else 5.0)
+	flash(h.anchor_world(), col, 0.6 if on_enemy else 0.25, 0.12)
+	if on_enemy and not _headless:
+		guardian.add_fov_kick(4.0)
+		guardian.add_camera_shake(0.06)
+
+
+# --- Speedlines + Spur ----------------------------------------------------
+func _build_speed_lines() -> void:
+	_speed_layer = CanvasLayer.new()
+	_speed_layer.layer = 1
+	add_child(_speed_layer)
+	var rect := ColorRect.new()
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_mat = ShaderMaterial.new()
+	_speed_mat.shader = SPEED_SHADER
+	_speed_mat.set_shader_parameter("strength", 0.0)
+	rect.material = _speed_mat
+	_speed_layer.add_child(rect)
+
+
+func _build_trail() -> void:
+	_trail_mesh = ImmediateMesh.new()
+	_trail = MeshInstance3D.new()
+	_trail.mesh = _trail_mesh
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trail_mat = _glow_mat(Color.WHITE, 1.0)
+	_trail_mat.vertex_color_use_as_albedo = true
+	_trail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_trail.material_override = _trail_mat
+	add_child(_trail)
+
+
+## Band hinter dem Guardian: Punkte altern, Breite und Deckkraft nehmen nach hinten ab.
+func _update_trail(delta: float, emit: bool) -> void:
+	for p: Array in _trail_pts:
+		p[1] += delta
+	while not _trail_pts.is_empty() and _trail_pts[0][1] > TRAIL_TIME:
+		_trail_pts.pop_front()
+	if emit:
+		_trail_pts.append([guardian.get_global_transform_interpolated().origin, 0.0])
+		if _trail_pts.size() > TRAIL_POINTS:
+			_trail_pts.pop_front()
+	_trail_mesh.clear_surfaces()
+	if _trail_pts.size() < 2:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var col := guardian.knife.trail_color if guardian.combat_hook() else Color(0.75, 0.92, 1.0)
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in _trail_pts.size():
+		var p: Vector3 = _trail_pts[i][0]
+		var nxt: Vector3 = _trail_pts[mini(i + 1, _trail_pts.size() - 1)][0]
+		var prv: Vector3 = _trail_pts[maxi(i - 1, 0)][0]
+		var along := (nxt - prv).normalized()
+		var side := along.cross(cam.global_position - p).normalized()
+		var life := 1.0 - (_trail_pts[i][1] as float) / TRAIL_TIME
+		var w := TRAIL_WIDTH * life
+		# Nahe der Kamera ausblenden: die Spur liegt in der Verfolger-Kamera sonst quer im Bild.
+		var a := 0.4 * life * life * smoothstep(4.0, 10.0, cam.global_position.distance_to(p))
+		_trail_mesh.surface_set_color(Color(col, a))
+		_trail_mesh.surface_add_vertex(p + side * w)
+		_trail_mesh.surface_set_color(Color(col, a))
+		_trail_mesh.surface_add_vertex(p - side * w)
+	_trail_mesh.surface_end()
+
+
+# --- Slash ----------------------------------------------------------------
+func _on_slash_started(combo: int) -> void:
+	var speed := guardian.knife.swing_speed()
+	var k := clampf(speed / fx_speed_max, 0.0, 1.0)
+	var fwd := guardian.aim_forward()
+	var right := guardian.camera.global_basis.x
+	var arc := MeshInstance3D.new()
+	arc.mesh = _arc_mesh
+	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = ARC_SHADER
+	mat.set_shader_parameter("color", guardian.knife.trail_color)
+	mat.set_shader_parameter("intensity", 1.6 + 3.0 * k)
+	arc.material_override = mat
+	# Am Guardian (ohne eigene Rotation) -> der Bogen fliegt im Anflug mit.
+	guardian.add_child(arc)
+	# Bogen-Ebene je Combo: 0/1 quer (leicht gekippt, gespiegelt), 2 senkrecht von oben.
+	var b := Basis.looking_at(fwd, Vector3.UP if absf(fwd.y) < 0.95 else right.cross(fwd))
+	match combo % 3:
+		0: b = b * Basis(Vector3.FORWARD, 0.35)
+		1: b = b * Basis(Vector3.FORWARD, -0.35) * Basis.from_scale(Vector3(-1, 1, 1))
+		2: b = b * Basis(Vector3.FORWARD, PI * 0.5)
+	var size := lerpf(1.7, 5.0, k)
+	arc.transform = Transform3D(b.scaled(Vector3.ONE * size), Vector3.UP * 0.25 + fwd * 0.3)
+	var dur := lerpf(0.2, 0.32, k)
+	var tw := arc.create_tween()
+	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("head", v), 0.0, 1.6, dur)
+	tw.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("fade", v), 1.0, 0.0, dur) \
+			.set_delay(dur * 0.35)
+	tw.tween_callback(arc.queue_free)
+
+
+## Sichel im lokalen XZ-Raum um -Z (vorne), uv.x entlang des Bogens (rechts -> links),
+## uv.y = innen 0 .. aussen 1. Die Enden laufen spitz zu.
+func _build_arc_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev_in := Vector3.ZERO
+	var prev_out := Vector3.ZERO
+	for i in ARC_SEGMENTS + 1:
+		var u := float(i) / ARC_SEGMENTS
+		var ang := -ARC_SPAN * 0.5 + ARC_SPAN * u
+		var dir := Vector3(-sin(ang), 0.0, -cos(ang))
+		var taper := sin(PI * u)
+		var p_out := dir
+		var p_in := dir * lerpf(1.0, ARC_INNER, taper)
+		if i > 0:
+			var u0 := float(i - 1) / ARC_SEGMENTS
+			_arc_vert(st, prev_in, Vector2(u0, 0))
+			_arc_vert(st, prev_out, Vector2(u0, 1))
+			_arc_vert(st, p_out, Vector2(u, 1))
+			_arc_vert(st, prev_in, Vector2(u0, 0))
+			_arc_vert(st, p_out, Vector2(u, 1))
+			_arc_vert(st, p_in, Vector2(u, 0))
+		prev_in = p_in
+		prev_out = p_out
+	return st.commit()
+
+
+static func _arc_vert(st: SurfaceTool, p: Vector3, uv: Vector2) -> void:
+	st.set_uv(uv)
+	st.set_normal(Vector3.UP)
+	st.add_vertex(p)
+
+
+# --- Treffer --------------------------------------------------------------
+func _on_hit(_target: Node, _damage: float, info: Dictionary) -> void:
+	var pos: Vector3 = info.get("hit_position", guardian.global_position)
+	var col := guardian.knife.trail_color
+	if info.get("pierce", false):
+		burst(pos, col, 8, 5.0)  # Splash-Treffer an Nebenteilen: nur Funken
+		return
+	var k := clampf(float(info.get("speed", 0.0)) / fx_speed_max, 0.0, 1.0)
+	if info.get("is_plunge", false):
+		k = minf(k + 0.3, 1.0)
+	burst(pos, col, int(lerpf(14, 60, k)), lerpf(6.0, 16.0, k))
+	burst(pos, Color.WHITE, int(lerpf(6, 24, k)), lerpf(8.0, 22.0, k))
+	flash(pos, col.lerp(Color.WHITE, 0.4), lerpf(0.35, 1.0, k), lerpf(0.08, 0.14, k))
+	if k >= cross_slash_from:
+		cross_slash(pos, col, k)
+	if _headless:
+		return  # Tests: keine Zeitlupe, keine Kamera-Wackler
+	hitstop(lerpf(hitstop_min, hitstop_max, k))
+	guardian.add_camera_shake(lerpf(shake_min, shake_max, k))
+	guardian.add_fov_kick(lerpf(1.0, 4.0, k))
+
+
+## Kurzer Treffer-Stopp: Zeit laeuft fuer `duration` Echtzeit-Sekunden fast still.
+## Gemessen in Echtzeit, weil time_scale auch die Physik-Ticks verlangsamt.
+func hitstop(duration: float) -> void:
+	_hitstop_until = maxi(_hitstop_until, Time.get_ticks_msec() + int(duration * 1000.0))
+	Engine.time_scale = HITSTOP_SCALE
+
+
+func _tick_hitstop() -> void:
+	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
+		_hitstop_until = 0
+		Engine.time_scale = 1.0
+
+
+func _exit_tree() -> void:
+	if _hitstop_until > 0:
+		Engine.time_scale = 1.0
+
+
+## Zwei gekreuzte Lichtstreifen quer zum Blick – der "Schnitt durch die Luft" bei Top-Tempo.
+func cross_slash(pos: Vector3, col: Color, k: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var length := lerpf(2.5, 8.0, k)
+	for a: float in [0.6, -0.9]:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(length, 0.035, 0.035)
+		mi.mesh = box
+		mi.material_override = _glow_mat(col.lerp(Color.WHITE, 0.5), 2.5)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.global_transform = Transform3D(cam.global_basis * Basis(Vector3.BACK, a), pos)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "scale", Vector3(1.0, 2.0, 2.0), 0.05).from(Vector3(0.2, 1.0, 1.0))
+		tw.tween_property(mi, "scale", Vector3(1.15, 0.0, 0.0), 0.28).set_ease(Tween.EASE_IN)
+		tw.tween_callback(mi.queue_free)
+
+
+## Funken-Explosion (Einmal-Partikel, raeumt sich selbst auf).
+func burst(pos: Vector3, col: Color, amount: int, speed: float) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = maxi(amount, 1)
+	p.lifetime = 0.45
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -14, 0)
+	p.damping_min = 2.0
+	p.damping_max = 5.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var m := BoxMesh.new()
+	m.size = Vector3(0.04, 0.22, 0.04)
+	m.material = _glow_mat(col, 3.0)
+	p.mesh = m
+	p.particle_flag_align_y = true
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## Kurzer Licht-Blitz (Kugel, waechst und blendet aus).
+func flash(pos: Vector3, col: Color, radius: float, dur: float) -> void:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.5
+	s.height = 1.0
+	s.radial_segments = 12
+	s.rings = 6
+	mi.mesh = s
+	var mat := _glow_mat(col, 1.6)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = pos
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * radius * 2.0, dur).from(Vector3.ONE * radius * 0.4)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, dur).from(0.55)
+	tw.tween_callback(mi.queue_free)
+
+
+## Additives, unbeleuchtetes Leucht-Material.
+static func _glow_mat(col: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(col.r * energy, col.g * energy, col.b * energy, col.a)
+	return m

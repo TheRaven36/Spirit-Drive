@@ -1,10 +1,12 @@
 class_name MinimalHUD
 extends CanvasLayer
-## Minimal-HUD: so viel wie noetig, so wenig wie moeglich – keine Erklaertexte.
-##   Oben links ... HP-Balken, darunter Haken-Indikatoren L / R (Cooldown-Fill)
-##   Unten links .. 3 Spirit-Slots (Feld = Glow-Rahmen, Waffe = Kern + Klinge), darueber der Spirit-Befehl
-##   Unter den Haken: Klima-Stufe (nur bei Hitze/Kaelte sichtbar)
-##   "+" .......... halbtransparentes Steuerungs-Overlay ein/aus (Standard: aus)
+## Minimal-HUD: nur was im Spiel zaehlt – keine Erklaertexte, keine Debug-Werte.
+##   Fadenkreuz ..... Haken-Klammern L / R links und rechts davon (Cooldown-Fill, Seil/Combat-Farbe)
+##   Unten Mitte .... Tempo (m/s) ueber dem HP-Balken (pulsiert bei wenig Leben)
+##   Unten links .... 3 Spirit-Slots (Feld = Glow-Rahmen, Waffe = Kern + Klinge), darueber der Spirit-Befehl
+##   Oben links ..... Klima-Stufe (nur bei Hitze/Kaelte sichtbar)
+##   Tab / "+" ...... Uebersicht ein/aus: komplette Tastenbelegung + Status + Live-Werte (Tempo, Zustand,
+##                    letzter Treffer, Kamera, FPS) – alles, was vorher als Debug-Block rechts oben stand.
 ##
 ## Bindet sich nur ueber NodePaths/Signale an EINEN Guardian -> fuer Coop einfach
 ## pro Spieler eine Instanz (eigener Viewport/Split-Screen) mit eigenem Pfad.
@@ -18,15 +20,15 @@ extends CanvasLayer
 const CONTROLS := [
 	["Laufen", "move_forward", "move_left", "move_back", "move_right"],
 	["Sprint", "sprint"], ["Sprung", "jump"],
-	["Seil (Doppel-Tap = 2. Haken)", "grapple"],
-	["Angriff / Gegner greifen (Doppelklick = 2 Seile)", "attack"],
-	["Ziel waehlen", "hard_lock"], ["Trefferpunkt wechseln", "lock_next", "lock_prev"],
+	["Seil (Doppel-Tap = 2. Haken, W = Turbo, S = starr)", "grapple"],
+	["Angriff / Gegner greifen – halten = Anflug + Auto-Schlag", "attack"],
+	["Ziel wählen (halten = lösen)", "hard_lock"], ["Trefferpunkt wechseln", "lock_next", "lock_prev"],
 	["Spirit aufs Feld", "field_spirit_1", "field_spirit_2", "field_spirit_3"],
 	["Waffen-Spirit wechseln", "cycle_weapon_spirit_prev", "cycle_weapon_spirit_next"],
 	["Spirit-Befehl wechseln", "spirit_command_next"],
-	["Kamera", "toggle_camera"], ["Reset", "reset"], ["Station benutzen", "interact"],
+	["Kamera (1st / 3rd Person)", "toggle_camera"], ["Reset", "reset"], ["Station benutzen", "interact"],
 	["Karte", "toggle_map"],
-	["Steuerung ein/aus", "toggle_controls_overlay"],
+	["Übersicht ein/aus", "toggle_controls_overlay"],
 ]
 
 @onready var hp_bar: ProgressBar = %HPBar
@@ -35,6 +37,17 @@ const CONTROLS := [
 @onready var slots: Array[SpiritSlot] = [%Slot1, %Slot2, %Slot3]
 @onready var controls_overlay: Control = %ControlsOverlay
 @onready var _controls_grid: GridContainer = %ControlsGrid
+@onready var _speed_value: Label = %SpeedValue
+@onready var _info_grid: GridContainer = %InfoGrid
+@onready var _status_grid: GridContainer = %StatusGrid
+
+## Tempo-Anzeige: ab hier faerbt sich die Zahl (m/s) ...
+const SPEED_HOT := 40.0
+const COL_SPEED := Color(1, 1, 1, 0.9)
+const COL_SPEED_HOT := Color(1.0, 0.72, 0.3)
+## ... HP-Balken pulsiert unter diesem Anteil.
+const LOW_HP := 0.3
+const COL_HP := Color(0.95, 0.32, 0.3, 0.95)
 
 var guardian: GuardianController
 var roster: SpiritRosterComponent
@@ -66,6 +79,7 @@ func _ready() -> void:
 		guardian.hook_released.connect(_on_hook_event)
 	_build_controls()
 	_build_squad_and_climate()
+	(%Hint as Label).text = "[%s] schließen" % key_text(&"toggle_controls_overlay")
 
 
 func _resolve(path: NodePath, child_name: String) -> Node:
@@ -88,6 +102,57 @@ func _process(_delta: float) -> void:
 	if guardian:
 		_sync_hook(hook_left_ind, guardian.hook_left)
 		_sync_hook(hook_right_ind, guardian.hook_right)
+		_update_speed()
+	_update_low_hp()
+	if controls_overlay.visible:
+		_refresh_overlay()
+
+
+func _update_speed() -> void:
+	var v := guardian.velocity.length()
+	_speed_value.text = "%d" % roundi(v)
+	var hot := clampf((v - SPEED_HOT) / SPEED_HOT, 0.0, 1.0)
+	_speed_value.modulate = COL_SPEED.lerp(COL_SPEED_HOT, hot)
+	_speed_value.modulate.a = 0.45 if v < 1.0 else 0.95
+
+
+func _update_low_hp() -> void:
+	if health == null:
+		return
+	var fill := hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	var low := health.hp / maxf(health.max_hp, 1.0) < LOW_HP
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012) if low else 1.0
+	fill.bg_color = COL_HP.lerp(Color(1, 0.85, 0.8), (1.0 - pulse) * 0.6)
+
+
+## Uebersicht: Status (Spirits, Befehl, Klima) + Live-Werte des Combat-HUDs.
+func _refresh_overlay() -> void:
+	_fill_grid(_info_grid, DebugHUD.info_rows(guardian) if guardian else [])
+	var rows: Array = []
+	if roster:
+		var field := roster.get_spirit(roster.active_field_spirit_index)
+		var weapon := roster.get_spirit(roster.weapon_socket_spirit_index)
+		rows.append(["Feld-Spirit", field.spirit_name if field else "-"])
+		rows.append(["Waffe", weapon.spirit_name if weapon else "Reiner Stahl"])
+	if _spirit_entity:
+		rows.append(["Befehl", _spirit_entity.command_name()])
+	if health:
+		rows.append(["Leben", "%d / %d" % [roundi(health.hp), roundi(health.max_hp)]])
+	if guardian and guardian.climate and guardian.climate.status_text() != "":
+		rows.append(["Klima", guardian.climate.status_text()])
+	_fill_grid(_status_grid, rows)
+
+
+## Zweispaltiges Raster [Name, Wert] – Labels werden wiederverwendet, nicht jeden Frame neu gebaut.
+func _fill_grid(grid: GridContainer, rows: Array) -> void:
+	while grid.get_child_count() < rows.size() * 2:
+		var dim := grid.get_child_count() % 2 == 0
+		grid.add_child(_label("", Color(1, 1, 1, 0.55) if dim else Color.WHITE))
+	for i in grid.get_child_count():
+		var l := grid.get_child(i) as Label
+		l.visible = i < rows.size() * 2
+		if l.visible:
+			l.text = str(rows[i / 2][i % 2])
 
 
 # --- Bindings -------------------------------------------------------------

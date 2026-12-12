@@ -32,6 +32,11 @@ var slack := false
 var bends: Array[Vector3] = []
 var rope_length := 0.0      # freie Laenge vom Pivot zum Spieler
 var pull := Vector3.ZERO    # Zugkraft dieser Winde im letzten Frame (m/s²)
+## Sichtbarer Hakenflug 0..1 (nur Optik): 0 = gerade abgefeuert, 1 = eingerastet.
+## Die Physik haengt sofort; das Seil wird bis dahin nur bis zur Hakenspitze gezeichnet.
+var shot := 1.0
+## Aktuelle Hakenspitze in der Welt (fuer Hakenkopf-Mesh und FX).
+var visual_tip := Vector3.ZERO
 ## Nachlade-Zeit des Werfers nach dem Einholen (s) – setzt der GuardianController.
 var cooldown_time := 0.0
 var cooldown_left := 0.0
@@ -54,6 +59,8 @@ func attach(point: Vector3, hit_target: Node3D, player_pos: Vector3, is_combat :
 	target_offset = hit_target.global_transform.affine_inverse() * point if hit_target else Vector3.ZERO
 	_clear_bends()
 	rope_length = player_pos.distance_to(point)
+	shot = 0.0
+	visual_tip = player_pos
 	fired.emit(self)
 
 

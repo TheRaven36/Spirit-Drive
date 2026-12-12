@@ -20,7 +20,7 @@ extends RefCounted
 ##   R / Menu ........... reset
 ##   1 / 2 / 3 .......... field_spirit_1..3  (Spirit aus dem Roster aufs Feld)
 ##   Q / LB, E / RB ..... cycle_weapon_spirit_prev / _next (Waffen-Sockel wechseln)
-##   + / Num+ ........... toggle_controls_overlay (Tastenbelegung ein/aus)
+##   Tab / + / Num+ ..... toggle_controls_overlay (Uebersicht: Tastenbelegung + Status + Live-Werte)
 ##   F / Y .............. interact (Homebase-Stationen oeffnen/schliessen)
 ##   M / D-Pad hoch ..... toggle_map (ganze Karte ein/aus; Minimap unten rechts ist immer da)
 ##   C / D-Pad runter ... spirit_command_next (Befehlsrat: Unterstuetzen -> Adds -> Defensiv -> Frei)
@@ -52,7 +52,7 @@ const BINDINGS := {
 	"cycle_weapon_spirit_prev": [["key", KEY_Q], ["joy", JOY_BUTTON_LEFT_SHOULDER]],
 	"cycle_weapon_spirit_next": [["key", KEY_E], ["joy", JOY_BUTTON_RIGHT_SHOULDER]],
 	# "+" ueber das Tasten-Label (Layout-unabhaengig: DE-Plus-Taste) + Ziffernblock.
-	"toggle_controls_overlay": [["label", KEY_PLUS], ["key", KEY_KP_ADD]],
+	"toggle_controls_overlay": [["key", KEY_TAB], ["label", KEY_PLUS], ["key", KEY_KP_ADD]],
 	"interact": [["key", KEY_F], ["joy", JOY_BUTTON_Y]],
 	"toggle_map": [["key", KEY_M], ["joy", JOY_BUTTON_DPAD_UP]],
 	"spirit_command_next": [["key", KEY_C], ["joy", JOY_BUTTON_DPAD_DOWN]],

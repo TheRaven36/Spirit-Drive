@@ -5,29 +5,33 @@
 [ext_resource type="Script" path="res://scripts/ui/spirit_slot.gd" id="3_slot"]
 
 [sub_resource type="StyleBoxFlat" id="HPBack"]
-bg_color = Color(0, 0, 0, 0.5)
+bg_color = Color(0, 0, 0, 0.45)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(1, 1, 1, 0.25)
+border_color = Color(1, 1, 1, 0.22)
+skew = Vector2(0.6, 0)
 
 [sub_resource type="StyleBoxFlat" id="HPFill"]
-bg_color = Color(0.92, 0.3, 0.3, 0.95)
+bg_color = Color(0.95, 0.32, 0.3, 0.95)
+skew = Vector2(0.6, 0)
 
 [sub_resource type="StyleBoxFlat" id="OverlayPanel"]
-bg_color = Color(0.03, 0.04, 0.06, 0.72)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-content_margin_left = 20.0
-content_margin_top = 16.0
-content_margin_right = 20.0
-content_margin_bottom = 16.0
+bg_color = Color(0.03, 0.04, 0.07, 0.86)
+border_width_top = 2
+border_color = Color(0.2, 0.8, 1, 0.8)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 28.0
+content_margin_top = 20.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
 
 [node name="MinimalHUD" type="CanvasLayer"]
-layer = 2
+layer = 4
 script = ExtResource("1_hud")
 
 [node name="Root" type="Control" parent="."]
@@ -41,42 +45,93 @@ mouse_filter = 2
 
 [node name="TopLeft" type="VBoxContainer" parent="Root"]
 layout_mode = 0
-offset_left = 16.0
+offset_left = 20.0
 offset_top = 16.0
-offset_right = 196.0
+offset_right = 260.0
 offset_bottom = 52.0
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="HPBar" type="ProgressBar" parent="Root/TopLeft"]
+[node name="CrossHooks" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -46.0
+offset_top = -18.0
+offset_right = 46.0
+offset_bottom = 18.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 56
+alignment = 1
+
+[node name="HookLeft" type="Control" parent="Root/CrossHooks"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 10)
+custom_minimum_size = Vector2(18, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_hook")
+
+[node name="HookRight" type="Control" parent="Root/CrossHooks"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 36)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_hook")
+mirrored = true
+
+[node name="BottomCenter" type="VBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -170.0
+offset_top = -84.0
+offset_right = 170.0
+offset_bottom = -22.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 2
+
+[node name="SpeedRow" type="HBoxContainer" parent="Root/BottomCenter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="SpeedValue" type="Label" parent="Root/BottomCenter/SpeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 28
+text = "0"
+horizontal_alignment = 2
+
+[node name="SpeedUnit" type="Label" parent="Root/BottomCenter/SpeedRow"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(1, 1, 1, 0.55)
+theme_override_font_sizes/font_size = 13
+text = "m/s"
+
+[node name="HPBar" type="ProgressBar" parent="Root/BottomCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 10)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/background = SubResource("HPBack")
 theme_override_styles/fill = SubResource("HPFill")
 value = 100.0
 show_percentage = false
-
-[node name="Hooks" type="HBoxContainer" parent="Root/TopLeft"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="HookLeft" type="Control" parent="Root/TopLeft/Hooks"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(20, 20)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("2_hook")
-
-[node name="HookRight" type="Control" parent="Root/TopLeft/Hooks"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(20, 20)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("2_hook")
-mirrored = true
 
 [node name="SpiritSlots" type="HBoxContainer" parent="Root"]
 layout_mode = 1
@@ -126,10 +181,88 @@ grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("OverlayPanel")
 
-[node name="ControlsGrid" type="GridContainer" parent="Root/ControlsOverlay"]
+[node name="Layout" type="VBoxContainer" parent="Root/ControlsOverlay"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="HBoxContainer" parent="Root/ControlsOverlay/Layout"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="Root/ControlsOverlay/Layout/Title"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 22
+text = "ÜBERSICHT"
+
+[node name="Hint" type="Label" parent="Root/ControlsOverlay/Layout/Title"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 0.5)
+theme_override_font_sizes/font_size = 13
+text = "[Tab] schließen"
+
+[node name="Line" type="HSeparator" parent="Root/ControlsOverlay/Layout"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Columns" type="HBoxContainer" parent="Root/ControlsOverlay/Layout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 40
+
+[node name="Controls" type="VBoxContainer" parent="Root/ControlsOverlay/Layout/Columns"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ControlsHeader" type="Label" parent="Root/ControlsOverlay/Layout/Columns/Controls"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.45)
+theme_override_font_sizes/font_size = 12
+text = "STEUERUNG"
+
+[node name="ControlsGrid" type="GridContainer" parent="Root/ControlsOverlay/Layout/Columns/Controls"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/h_separation = 24
+theme_override_constants/h_separation = 22
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="Info" type="VBoxContainer" parent="Root/ControlsOverlay/Layout/Columns"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="StatusHeader" type="Label" parent="Root/ControlsOverlay/Layout/Columns/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.45)
+theme_override_font_sizes/font_size = 12
+text = "STATUS"
+
+[node name="StatusGrid" type="GridContainer" parent="Root/ControlsOverlay/Layout/Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="LiveHeader" type="Label" parent="Root/ControlsOverlay/Layout/Columns/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.45)
+theme_override_font_sizes/font_size = 12
+text = "LIVE-WERTE"
+
+[node name="InfoGrid" type="GridContainer" parent="Root/ControlsOverlay/Layout/Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 18
 theme_override_constants/v_separation = 4
 columns = 2

@@ -43,6 +43,8 @@ signal camera_mode_changed(first_person: bool)
 ## Ein Hueft-Haken wurde abgefeuert / eingeholt (HUD-Indikatoren, FX).
 signal hook_fired(hook: GrappleHook)
 signal hook_released(hook: GrappleHook)
+## Sichtbarer Haken hat den Anker erreicht (nur Optik, siehe GrappleHook.shot) – Einrast-FX.
+signal hook_latched(hook: GrappleHook)
 ## Hard-Lock gesetzt, gewechselt (Mausrad) oder geloest (null) – Befehl an den Feld-Spirit.
 signal hard_lock_changed(target: Node3D)
 
@@ -119,6 +121,15 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var momentum_memory := 0.12
 ## Unter dieser Distanz zum Ziel feuert LMB kein Seil, sondern schlaegt direkt (Messer-Reichweite).
 @export var auto_grab_min_dist := 4.5
+## LMB gehalten bis zum Ziel: der Schlag startet automatisch, sobald das Ziel samt Ausholzeit in
+## Schlag-Reichweite liegt -> der Treffer landet mit vollem Anflug-Tempo, statt am Gegner zu zerschellen.
+## Erneutes Greifen erst nach Loslassen von LMB.
+@export var auto_slash_on_arrival := true
+## Treffer im schnellen Anflug: so lange (s) fliegt der Guardian durch den getroffenen Gegner
+## hindurch, statt an ihm zu zerschellen – der Schwung bleibt erhalten ...
+@export var slash_pass_time := 0.3
+## ... ab diesem Schlag-Tempo (m/s).
+@export var slash_pass_min_speed := 25.0
 
 # --- Gegner-Anflug: Carving statt Snap ---------------------------------
 @export_group("Enemy Dash")
@@ -181,10 +192,12 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var tp_height := 0.7
 @export var fp_height := 0.65
 @export var base_fov := 75.0
-@export var max_fov := 102.0
+@export var max_fov := 96.0
 @export var base_fov_fp := 85.0
 @export var max_fov_fp := 108.0
 @export var fov_speed_ref := 45.0
+## Fluggeschwindigkeit des sichtbaren Hakens (m/s) – nur Optik, die Physik haengt sofort.
+@export var hook_shot_speed := 600.0
 
 const RESPAWN_Y := -40.0
 const MAX_ROPE_SEGMENTS := 32
@@ -196,13 +209,15 @@ const PITCH_MAX := 1.35
 const ROPE_COLOR := Color(0.55, 0.95, 1.0)
 const ROPE_COLOR_COMBAT := Color(1.0, 0.45, 0.25)
 const ROPE_COLOR_TURBO := Color(1.0, 0.8, 0.3)
+## Abklingen von Kamera-Wackeln (Einheiten/s) und FOV-Kick (1/s).
+const SHAKE_DECAY := 3.5
+const FOV_KICK_DECAY := 7.0
 
 @onready var cam_rig: Node3D = $CameraRig
 @onready var cam_pitch: Node3D = $CameraRig/Pitch
 @onready var spring_arm: SpringArm3D = $CameraRig/Pitch/SpringArm3D
 @onready var camera: Camera3D = $CameraRig/Pitch/SpringArm3D/Camera3D
 @onready var visual: Node3D = $Visual
-@onready var body_mesh: GeometryInstance3D = $Visual/Body
 @onready var knife: KnifeCombat = $Knife
 @onready var knife_tp: Node3D = $Visual/KnifePivot
 @onready var knife_fp: Node3D = $CameraRig/Pitch/SpringArm3D/Camera3D/ViewKnife
@@ -273,6 +288,11 @@ var _lock_press_at := -INF
 ## LMB-Doppelklick: Haltedauer seit dem letzten Druck, Fenster nach einem kurzen Klick (-1 = aus).
 var _attack_held_t := 0.0
 var _combat_tap_t := -1.0
+## Auto-Schlag in diesem LMB-Druck schon ausgeloest -> kein erneutes Greifen bis zum Loslassen.
+var _auto_slashed := false
+## Kamera-Feedback (nur Optik): Wackeln (m) und FOV-Kick (Grad), klingen von selbst ab.
+var _shake := 0.0
+var _fov_kick := 0.0
 
 
 func _ready() -> void:
@@ -291,6 +311,7 @@ func _ready() -> void:
 		h.cooldown_time = hook_cooldown
 		h.fired.connect(hook_fired.emit)
 		h.released.connect(hook_released.emit)
+	knife.hit_landed.connect(_on_knife_hit)
 	if spirit_roster:
 		spirit_roster.weapon_spirit_changed.connect(knife.set_weapon_spirit)
 		knife.set_weapon_spirit(spirit_roster.weapon_spirit())
@@ -550,6 +571,11 @@ func _post_move(wish: Vector3, delta: float) -> void:
 					_set_state(State.NORMAL)
 
 
+## Normale der Wand beim Wall-Run (Animation).
+func wall_normal() -> Vector3:
+	return _wall_normal
+
+
 func _check_wallrun_start(wish: Vector3) -> void:
 	if is_on_floor() or not is_on_wall() or _wallrun_lockout > 0.0 or wish == Vector3.ZERO:
 		return
@@ -615,6 +641,7 @@ func _handle_attack_input(delta: float) -> void:
 			_release_combat_slash()
 	if Input.is_action_just_pressed("attack"):
 		_attack_held_t = 0.0
+		_auto_slashed = false
 		if _combat_tap_t >= 0.0 and combat_hook() != null:
 			_combat_tap_t = -1.0
 			_fire_combat_hook(combat_hook().target)
@@ -625,8 +652,40 @@ func _handle_attack_input(delta: float) -> void:
 			_combat_tap_t = 0.0
 		else:
 			_release_combat_slash()
-	elif Input.is_action_pressed("attack") and combat_hook() == null:
-		_try_combat_grab()
+	elif Input.is_action_pressed("attack"):
+		if combat_hook() == null:
+			if not _auto_slashed:
+				_try_combat_grab()
+		elif auto_slash_on_arrival and _arrived_for_slash():
+			_auto_slashed = true
+			_release_combat_slash()
+
+
+## Schneller Treffer: kurz durch den Gegner hindurchfliegen (Durchschnitt statt Aufprall).
+func _on_knife_hit(target: Node, _damage: float, info: Dictionary) -> void:
+	if info.get("pierce", false) or knife.swing_speed() < slash_pass_min_speed:
+		return
+	var body := target as PhysicsBody3D
+	if body == null or body == self:
+		return
+	add_collision_exception_with(body)
+	get_tree().create_timer(slash_pass_time, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(body):
+			remove_collision_exception_with(body))
+
+
+## Combat-Anflug: liegt das Ziel (inkl. Ausholzeit des Messers) in Schlag-Reichweite?
+func _arrived_for_slash() -> bool:
+	var ch := combat_hook()
+	if ch == null or not is_instance_valid(ch.target) or _combat_tap_t >= 0.0:
+		return false
+	var to := enemy_goal() - global_position
+	if to == Vector3.INF or velocity.dot(to) <= 0.0:
+		return false
+	var speed := velocity.length()
+	var reach := knife.lock_strike_reach + minf(speed * knife.speed_reach_time, knife.speed_reach_max) \
+			+ speed * knife.slash_windup
+	return to.length() <= reach
 
 
 ## Combat-Seile loesen und den Momentum-Schlag auf ihr Ziel ausfuehren.
@@ -1356,7 +1415,8 @@ func _process(delta: float) -> void:
 	var speed := velocity.length()
 	var k := clampf(speed / fov_speed_ref, 0.0, 1.0)
 	var target_fov := lerpf(lerpf(base_fov, base_fov_fp, b), lerpf(max_fov, max_fov_fp, b), k)
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-6.0 * delta))
+	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-6.0 * delta)) + _fov_kick
+	_update_camera_juice(delta)
 
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
 	var target_yaw := visual.rotation.y
@@ -1367,7 +1427,36 @@ func _process(delta: float) -> void:
 	visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, 1.0 - exp(-12.0 * delta))
 
 	_animate_knife()
+	_advance_hook_shots(delta)
 	_update_ropes(t.origin, b)
+
+
+## Kamera-Wackeln (Treffer, Einrasten) – Staerke in Metern Versatz.
+func add_camera_shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+## Kurzer FOV-Stoss (Grad), z. B. beim Einrasten am Gegner.
+func add_fov_kick(deg: float) -> void:
+	_fov_kick = maxf(_fov_kick, deg)
+
+
+func _update_camera_juice(delta: float) -> void:
+	_shake = move_toward(_shake, 0.0, SHAKE_DECAY * delta)
+	_fov_kick = lerpf(_fov_kick, 0.0, 1.0 - exp(-FOV_KICK_DECAY * delta))
+	camera.h_offset = randf_range(-1.0, 1.0) * _shake
+	camera.v_offset = randf_range(-1.0, 1.0) * _shake
+
+
+## Sichtbarer Hakenflug: Spitze wandert mit hook_shot_speed zum Anker, dann Einrast-Signal.
+func _advance_hook_shots(delta: float) -> void:
+	for h in hooks:
+		if not h.active or h.shot >= 1.0:
+			continue
+		var dist := maxf(global_position.distance_to(h.anchor_world()), 0.5)
+		h.shot = minf(h.shot + delta * hook_shot_speed / dist, 1.0)
+		if h.shot >= 1.0:
+			hook_latched.emit(h)
 
 
 ## Kamera-Snap: blendet Yaw/Pitch in snap_duration auf das (ggf. bewegte) Ziel –
@@ -1411,22 +1500,22 @@ func _apply_camera_blend(b: float) -> void:
 	spring_arm.spring_length = lerpf(tp_distance, 0.0, b)
 	spring_arm.position = Vector3(lerpf(tp_shoulder, 0.0, b), 0.0, 0.0)
 	var fp := b > 0.6
-	body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if fp \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for c in visual.get_children():
-		if c is GeometryInstance3D and c != body_mesh:
-			(c as GeometryInstance3D).visible = not fp
+	# First-Person: Koerper wirft weiter Schatten, ist aber unsichtbar (kein Mesh vor der Kamera).
+	for c in visual.find_children("*", "GeometryInstance3D", true, false):
+		if not knife_tp.is_ancestor_of(c):
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
+					if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	knife_tp.visible = not fp
 	knife_fp.visible = fp
 
 
+## First-Person-Klinge; die Third-Person-Klinge fuehrt der GuardianAnimator in der Hand.
 func _animate_knife() -> void:
 	var p := knife.swing_progress
 	var side := 1.0 if knife.combo_index % 2 == 0 else -1.0
 	var angle := 0.0
 	if p >= 0.0:
 		angle = lerpf(-1.3, 1.3, smoothstep(0.0, 0.55, p)) * side
-	knife_tp.rotation = Vector3(0.0, angle, 0.0)
 	knife_fp.rotation = Vector3(0.0, angle * 0.8, -angle * 0.4)
 
 
@@ -1465,7 +1554,8 @@ func _update_ropes(origin: Vector3, b: float) -> void:
 		if not h.active:
 			continue
 		var color := _rope_color(h)
-		var pts := h.render_points(origin + Vector3.UP * hip_up + right * _hip_side(h))
+		var pts := _clip_rope(h.render_points(origin + Vector3.UP * hip_up + right * _hip_side(h)), h.shot)
+		h.visual_tip = pts[-1]
 		for i in pts.size() - 1:
 			var seg := pts[i + 1] - pts[i]
 			if n >= MAX_ROPE_SEGMENTS or seg.length() < 0.01:
@@ -1474,6 +1564,25 @@ func _update_ropes(origin: Vector3, b: float) -> void:
 			_rope_mm.set_instance_color(n, color)
 			n += 1
 	_rope_mm.visible_instance_count = n
+
+
+## Seil-Punktkette nur bis zum Anteil `frac` der Gesamtlaenge (Hakenflug).
+static func _clip_rope(pts: PackedVector3Array, frac: float) -> PackedVector3Array:
+	if frac >= 1.0:
+		return pts
+	var total := 0.0
+	for i in pts.size() - 1:
+		total += pts[i].distance_to(pts[i + 1])
+	var left := total * frac
+	var out := PackedVector3Array([pts[0]])
+	for i in pts.size() - 1:
+		var seg := pts[i].distance_to(pts[i + 1])
+		if seg >= left:
+			out.append(pts[i].lerp(pts[i + 1], left / maxf(seg, 0.0001)))
+			return out
+		left -= seg
+		out.append(pts[i + 1])
+	return out
 
 
 func _rope_color(h: GrappleHook) -> Color:

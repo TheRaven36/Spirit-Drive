@@ -4,6 +4,51 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-12 – Guardian als Mensch mit Skelett, prozedurale Animationen, Grapple-Slash-Effekte, aufgeräumtes HUD
+**Guardian-Modell (statt Kapsel)**
+- Neues Low-Poly-Modell `assets/models/guardian.glb`: gepanzerter Mensch (Helm mit Visier, Schulter-/Knie-Panzer,
+  leuchtende Akzente, Hüft-Werfer, Schal) mit **Skelett und Skinning** – 25 Knochen nach Godots
+  `SkeletonProfileHumanoid` (Hips, Spine, Chest, … LeftUpperArm …, plus 3 Schal-Knochen). Die Datei lässt sich direkt
+  in **Blender** öffnen (Armature + Vertex-Gewichte); Namen passen fürs spätere Retargeting (z. B. Mixamo).
+- Erzeugt wird das Modell reproduzierbar von `tools/build_guardian_model.gd`
+  (`godot --headless --path . --script res://tools/build_guardian_model.gd`).
+- Die Kollisions-Kapsel bleibt unverändert – Movement und Hitboxen sind dieselben.
+
+**Prozedurale Animationen (`GuardianAnimator`)**
+- Idle-Atmen, Lauf-/Sprint-Zyklus (Schrittlänge wächst mit dem Tempo, beim Sprint „Ninja-Run“ mit Armen nach hinten),
+  Neigung in Kurven, Lande-Federn je nach Fallhöhe.
+- Sprung (Knie angezogen) → Fall (Arme aus), Wall-Run (Hand an der Wand, Körper kippt weg).
+- Am Seil greift die Hand der jeweiligen Hüfte das Seil Richtung Anker, die Beine pendeln nach, der Körper kippt mit dem Schwung.
+- Combat-Anflug: gestreckter Sturzflug wie ein Pfeil, linke Hand am Seil, Klinge weit zurückgezogen.
+- Drei Slash-Varianten passend zur Combo (Vorhand, Rückhand, Überkopf); ab 28 m/s Anflug-Tempo dreht sich der ganze
+  Körper als **Korkenzieher** durch den Schlag. Die Third-Person-Klinge sitzt jetzt in der rechten Hand.
+- Der Schal weht mit der Geschwindigkeit nach hinten und flattert.
+
+**Grapple-Slash**
+- **Auto-Schlag beim Anflug:** LMB gehalten bis zum Ziel → der Schlag startet automatisch, sobald das Ziel (inkl. Ausholzeit)
+  in Schlag-Reichweite ist – der Treffer landet mit vollem Anflug-Tempo, statt dass man am Gegner zerschellt.
+  Loslassen vorher schlägt wie bisher sofort. Neu greifen erst nach erneutem Drücken (`auto_slash_on_arrival`).
+- **Durchschnitt:** Schnelle Treffer (ab 25 m/s) lassen den Guardian 0,3 s durch den Gegner hindurchfliegen – der Schwung bleibt.
+- Sichtbarer **Hakenflug**: Der Haken fliegt sichtbar zum Ziel (600 m/s, nur Optik), das Seil wächst mit; beim Einrasten
+  Funken + Licht-Blitz, am Gegner zusätzlich FOV-Kick und kurzes Kamera-Wackeln.
+
+**Effekte (`CombatFX`)**
+- **Slash-Bogen** in Klingenfarbe (Shader `slash_arc.gdshader`), Größe und Helligkeit wachsen mit dem Anflug-Tempo.
+- **Treffer:** Funken in Element-Farbe + weiß, Licht-Blitz, ab hohem Tempo ein **Kreuz-Schnitt** durch die Luft,
+  **Hit-Stop** (30–110 ms) und Kamera-Wackeln, skaliert mit dem Tempo.
+- **Speedlines** am Bildrand ab ~26 m/s (Shader `speed_lines.gdshader`), im Combat-Anflug stärker und eingefärbt;
+  leuchtende Bewegungsspur hinter dem Guardian.
+- Max. FOV bei Tempo von 102° auf 96° gesenkt, damit der Charakter im Bild bleibt.
+
+**HUD aufgeräumt**
+- Große Uhr in der Mitte entfernt → kompakte Uhr **oben rechts**, darunter der Auftrag als rechtsbündiger Ziel-Tracker.
+- Debug-Block rechts oben entfernt; diese Werte (Tempo, Zustand, letzter Treffer, Kamera, FPS) stehen jetzt in der
+  **Übersicht auf Tab** (auch `+` / `Num+`): komplette Tastenbelegung + Status (Spirits, Befehl, Leben, Klima) + Live-Werte.
+- Neues gezeichnetes Fadenkreuz (spreizt sich mit dem Tempo, dreht sich über einem greifbaren Gegner zum orangen X).
+- Haken-Anzeigen als Klammern links/rechts ums Fadenkreuz (Seil = cyan, Combat = orange, Cooldown füllt sich auf).
+- Unten Mitte: Tempo-Anzeige (m/s, wird ab 40 m/s orange) über einem schrägen HP-Balken (pulsiert bei < 30 %).
+- Erzähl-Zeilen des Prologs stehen über dem Fadenkreuz statt darauf.
+
 ### 2026-12-12 – Lebensbalken statt HP-Zahl an allen Gegnern
 - Trainings-Dummy, Trainings-Riesen, Alphas/Bosse (`BigMonster`) und die Fauna (Rudel, Flieger, neutrale Tiere)
   zeigen ihr Leben jetzt als **Lebensbalken** über dem Kopf statt als Zahl (`HealthBar3D`, Billboard-Shader

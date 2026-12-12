@@ -581,6 +581,11 @@ func _marker(p: Vector3, col: Color, r: float) -> void:
 	_guardian.get_tree().create_timer(debug_marker_time).timeout.connect(mi.queue_free)
 
 
+## Anflug-Tempo des aktuellen/letzten Schlags (m/s) – Animation + FX skalieren damit.
+func swing_speed() -> float:
+	return _swing_velocity.length()
+
+
 ## Reichweite des Lock-Schlags beim aktuellen Schlag-Momentum.
 func strike_reach() -> float:
 	return lock_strike_reach + minf(_swing_velocity.length() * speed_reach_time, speed_reach_max)

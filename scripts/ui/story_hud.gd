@@ -1,7 +1,7 @@
 class_name StoryHUD
 extends CanvasLayer
-## Welt-HUD oben mittig: Tag-/Nacht-Uhr (DayClock), darunter der aktuelle Auftrag – solange das
-## Prolog-Areal (Gruppe "prologue") laeuft, dessen aktuelles Ziel.
+## Welt-HUD oben rechts: kompakte Tag-/Nacht-Uhr (DayClock), darunter der aktuelle Auftrag (rechtsbuendig,
+## wie ein Ziel-Tracker) – solange das Prolog-Areal (Gruppe "prologue") laeuft, dessen aktuelles Ziel.
 ## Beim Start laeuft einmal der Prolog (Erwachen): ein paar Zeilen blenden nacheinander ein und aus.
 ## Sperrt keine Steuerung und schluckt keine Eingaben.
 
@@ -13,6 +13,11 @@ const PROLOG := [
 const LINE_FADE := 0.8
 const LINE_HOLD := 2.6
 const TRACKER_COLOR := Color(1, 1, 1, 0.85)
+## Abstand zum Bildrand oben rechts und Breite des Auftrags-Trackers (px).
+const MARGIN := 16.0
+const TRACKER_WIDTH := 380.0
+## Erzaehl-Zeilen sitzen so weit ueber der Bildmitte (px).
+const PROLOG_RAISE := 150.0
 
 @export var quest_log_path: NodePath
 @export var cycle_path: NodePath
@@ -30,18 +35,25 @@ func _ready() -> void:
 	layer = 2
 	clock = DayClock.new()
 	clock.cycle = get_node_or_null(cycle_path) as DayNightCycle
-	clock.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	clock.position = Vector2(-DayClock.SIZE.x * 0.5, 8)
+	clock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	clock.position = Vector2(-DayClock.SIZE.x - MARGIN, MARGIN)
 	add_child(clock)
-	tracker = _label(16, TRACKER_COLOR)
-	tracker.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tracker.position = Vector2(-300, DayClock.SIZE.y + 12)
-	tracker.size = Vector2(600, 24)
+	tracker = _label(14, TRACKER_COLOR)
+	tracker.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tracker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tracker.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	tracker.add_theme_constant_override("outline_size", 4)
+	tracker.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tracker.position = Vector2(-TRACKER_WIDTH - MARGIN, MARGIN + DayClock.SIZE.y + 8)
+	tracker.size = Vector2(TRACKER_WIDTH, 24)
 	add_child(tracker)
 	prolog_label = _label(26, Color.WHITE)
 	prolog_label.modulate.a = 0.0
 	prolog_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	prolog_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	prolog_label.position.y -= PROLOG_RAISE  # ueber dem Fadenkreuz, nicht darauf
+	prolog_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+	prolog_label.add_theme_constant_override("outline_size", 6)
 	add_child(prolog_label)
 	if _quests != null:
 		_quests.quest_changed.connect(_refresh_tracker.unbind(2))

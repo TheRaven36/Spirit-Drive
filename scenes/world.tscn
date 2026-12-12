@@ -47,6 +47,9 @@
 [ext_resource type="Script" path="res://scripts/ecosystem/ecosystem.gd" id="26_ecosystem"]
 [ext_resource type="Resource" path="res://data/ecosystem/fauna_catalog.tres" id="27_fauna"]
 [ext_resource type="PackedScene" path="res://scenes/areas/prologue.tscn" id="28_prologue"]
+[ext_resource type="PackedScene" path="res://assets/models/guardian.glb" id="29_model"]
+[ext_resource type="Script" path="res://scripts/guardian_animator.gd" id="30_animator"]
+[ext_resource type="Script" path="res://scripts/combat_fx.gd" id="31_fx"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.32, 0.5, 0.78, 1)
@@ -71,33 +74,15 @@ fog_density = 0.0025
 radius = 0.4
 height = 1.8
 
-[sub_resource type="StandardMaterial3D" id="GuardianMat"]
-albedo_color = Color(0.2, 0.7, 1, 1)
-emission_enabled = true
-emission = Color(0.05, 0.3, 0.5, 1)
-
-[sub_resource type="CapsuleMesh" id="GuardianMesh"]
-material = SubResource("GuardianMat")
-radius = 0.4
-height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="VisorMat"]
-albedo_color = Color(1, 0.85, 0.3, 1)
-emission_enabled = true
-emission = Color(1, 0.7, 0.2, 1)
-
-[sub_resource type="BoxMesh" id="VisorMesh"]
-material = SubResource("VisorMat")
-size = Vector3(0.5, 0.15, 0.2)
-
 [sub_resource type="StandardMaterial3D" id="BladeMat"]
 albedo_color = Color(0.85, 0.88, 0.92, 1)
 metallic = 0.9
 roughness = 0.25
 
-[sub_resource type="BoxMesh" id="BladeMesh"]
+[sub_resource type="PrismMesh" id="BladeMesh"]
 material = SubResource("BladeMat")
-size = Vector3(0.05, 0.12, 0.6)
+left_to_right = 1.0
+size = Vector3(0.09, 0.55, 0.025)
 
 [sub_resource type="BoxMesh" id="ViewBladeMesh"]
 material = SubResource("BladeMat")
@@ -172,19 +157,24 @@ shape = SubResource("GuardianShape")
 
 [node name="Visual" type="Node3D" parent="Guardian"]
 
-[node name="Body" type="MeshInstance3D" parent="Guardian/Visual"]
-mesh = SubResource("GuardianMesh")
+[node name="Rig" type="Node3D" parent="Guardian/Visual"]
 
-[node name="Visor" type="MeshInstance3D" parent="Guardian/Visual"]
-position = Vector3(0, 0.5, -0.35)
-mesh = SubResource("VisorMesh")
+[node name="Model" parent="Guardian/Visual/Rig" instance=ExtResource("29_model")]
+position = Vector3(0, -0.9, 0)
 
 [node name="KnifePivot" type="Node3D" parent="Guardian/Visual"]
-position = Vector3(0, 0.15, 0)
+position = Vector3(0.22, 0, -0.1)
 
 [node name="Blade" type="MeshInstance3D" parent="Guardian/Visual/KnifePivot"]
-position = Vector3(0.45, 0, -0.55)
+position = Vector3(0, 0, -0.3)
+rotation = Vector3(-1.5707964, 0, 0)
 mesh = SubResource("BladeMesh")
+
+[node name="Animator" type="Node" parent="Guardian"]
+script = ExtResource("30_animator")
+
+[node name="CombatFX" type="Node3D" parent="Guardian"]
+script = ExtResource("31_fx")
 
 [node name="Knife" type="Node" parent="Guardian"]
 script = ExtResource("5_knife")
