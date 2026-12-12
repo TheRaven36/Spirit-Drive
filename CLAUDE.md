@@ -29,7 +29,7 @@ scripts/
                             Auto-Schlag beim Anflug, Durchschnitt, Seil-Optik (Hakenflug, Welle, Durchhang)
   guardian_animator.gd      Prozedurale Animation des Guardian-Modells (Knochen je Zustand, Slash, Salto, Schal)
   combat_fx.gd              Kampf-/Bewegungs-FX: Hakenkopf, Einrasten, Slash-Bogen, Treffer + Hit-Stop,
-                            Speedlines, Spur, Nachbilder, Staub
+                            Speedlines, Spur, Nachbilder, Staub, Sounds + Fahrtwind
   guardian_input.gd         Input-Actions zur Laufzeit (Tastatur/Maus + Xbox)
   grapple_hook.gd           Ein Seil: Anker, Ziel, Knickpunkte (Bending)
   knife_combat.gd           Jagdmesser: Combo, Treffer, Momentum-Schaden
@@ -82,7 +82,9 @@ data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 3 Flieger, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/shaders              health_bar, proto_grid, slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines)
+assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
+tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
 tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)

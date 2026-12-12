@@ -1,6 +1,8 @@
 class_name CombatFX
 extends Node3D
 ## Kampf-, Bewegungs- und Tempo-Effekte des Guardians (nur Optik, keine Spiel-Logik):
+##   Sounds ......... Haken (Abschuss/Einrasten), Slash, Treffer (schwer ab hohem Tempo), Landung, Fahrtwind
+##                    (synthetisiert von tools/build_sfx.gd, assets/audio/)
 ##   Landen/Springen  Staub-Ring (staerker bei hohem Fall-Tempo, harte Landung = Wackeln), Wall-Run = Staubspur
 ##   Hakenflug ...... sichtbarer Hakenkopf an der Seilspitze (GrappleHook.shot / visual_tip)
 ##   Einrasten ...... Funken am Anker; am Gegner groesser + FOV-Kick + kurzes Wackeln
@@ -26,6 +28,18 @@ extends Node3D
 ## Ab diesem Tempo-Anteil (0..1) kommt der Kreuz-Schnitt dazu.
 @export var cross_slash_from := 0.35
 
+const SFX := {
+	"hook_fire": preload("res://assets/audio/hook_fire.wav"),
+	"hook_latch": preload("res://assets/audio/hook_latch.wav"),
+	"slash": preload("res://assets/audio/slash.wav"),
+	"hit": preload("res://assets/audio/hit.wav"),
+	"hit_heavy": preload("res://assets/audio/hit_heavy.wav"),
+	"land": preload("res://assets/audio/land.wav"),
+}
+const WIND := preload("res://assets/audio/wind_loop.wav")
+## Fahrtwind: leise bis voll (dB) ueber speed_factor.
+const WIND_DB_MIN := -40.0
+const WIND_DB_MAX := -6.0
 const ARC_SHADER := preload("res://assets/shaders/slash_arc.gdshader")
 const SPEED_SHADER := preload("res://assets/shaders/speed_lines.gdshader")
 const TRAIL_POINTS := 24
@@ -60,6 +74,7 @@ var _fall_speed := 0.0
 var _wall_dust_t := 0.0
 var _ghost_t := 0.0
 var _body: MeshInstance3D
+var _wind: AudioStreamPlayer
 static var _headless := DisplayServer.get_name() == "headless"
 
 
@@ -73,7 +88,9 @@ func _ready() -> void:
 	_build_hook_heads()
 	_build_speed_lines()
 	_build_trail()
+	_build_wind()
 	guardian.hook_latched.connect(_on_hook_latched)
+	guardian.hook_fired.connect(func(_h: GrappleHook) -> void: sfx("hook_fire", -6.0, randf_range(0.95, 1.1)))
 	# Kinder sind vor dem Guardian bereit -> Messer direkt holen (guardian.knife ist noch leer).
 	var knife := guardian.get_node("Knife") as KnifeCombat
 	knife.slash_started.connect(_on_slash_started)
@@ -91,6 +108,9 @@ func _process(delta: float) -> void:
 	_speed_mat.set_shader_parameter("tint", Color.WHITE.lerp(guardian.knife.trail_color, 0.35) if dash else Color.WHITE)
 	_update_trail(delta, dash or k > 0.05)
 	_update_ground_fx(delta)
+	var wind_k := clampf(guardian.velocity.length() / fx_speed_max, 0.0, 1.0)
+	_wind.volume_db = lerpf(WIND_DB_MIN, WIND_DB_MAX, sqrt(wind_k))
+	_wind.pitch_scale = lerpf(0.8, 1.5, wind_k)
 	var fast_slash := guardian.knife.swing_progress >= 0.0 and guardian.knife.swing_speed() > fx_speed_min
 	_update_ghosts(delta, dash or fast_slash)
 
@@ -125,6 +145,7 @@ func _update_ground_fx(delta: float) -> void:
 	elif not _was_floor and _fall_speed > LAND_DUST_MIN:
 		var k := clampf(_fall_speed / 40.0, 0.0, 1.0)
 		dust(feet, int(lerpf(8, 36, k)), lerpf(3.0, 11.0, k))
+		sfx("land", lerpf(-14.0, -2.0, k), randf_range(0.9, 1.1))
 		if _fall_speed > HARD_LANDING and not _headless:
 			guardian.add_camera_shake(lerpf(0.03, 0.12, k))
 	if _was_floor and not on_floor and guardian.velocity.y > 1.0:
@@ -188,9 +209,30 @@ func _on_hook_latched(h: GrappleHook) -> void:
 	var col := GuardianController.ROPE_COLOR_COMBAT if h.combat else GuardianController.ROPE_COLOR
 	burst(h.anchor_world(), col, 26 if on_enemy else 12, 9.0 if on_enemy else 5.0)
 	flash(h.anchor_world(), col, 0.6 if on_enemy else 0.25, 0.12)
+	sfx("hook_latch", -4.0 if on_enemy else -10.0, randf_range(0.9, 1.1) * (0.85 if on_enemy else 1.0))
 	if on_enemy and not _headless:
 		guardian.add_fov_kick(4.0)
 		guardian.add_camera_shake(0.06)
+
+
+# --- Sound ----------------------------------------------------------------
+## Einmal-Sound (nicht positionell – alles passiert direkt am Spieler), raeumt sich selbst auf.
+func sfx(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = SFX[sound]
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
+
+func _build_wind() -> void:
+	_wind = AudioStreamPlayer.new()
+	_wind.stream = WIND  # Schleife per Import-Einstellung (wind_loop.wav.import: loop_mode Forward)
+	_wind.volume_db = WIND_DB_MIN
+	add_child(_wind)
+	_wind.play()
 
 
 # --- Speedlines + Spur ----------------------------------------------------
@@ -259,6 +301,7 @@ func _update_trail(delta: float, emit: bool) -> void:
 func _on_slash_started(combo: int) -> void:
 	var speed := guardian.knife.swing_speed()
 	var k := clampf(speed / fx_speed_max, 0.0, 1.0)
+	sfx("slash", lerpf(-8.0, 0.0, k), lerpf(1.15, 0.85, k) * randf_range(0.95, 1.05))
 	var fwd := guardian.aim_forward()
 	var arc := MeshInstance3D.new()
 	arc.mesh = _arc_mesh
@@ -282,6 +325,8 @@ func _on_slash_started(combo: int) -> void:
 	var size := lerpf(1.6, 4.2, k)
 	# Kreismitte unter den Guardian versetzen -> die Sichel laeuft auf Brust-/Schulterhoehe vor ihm durch.
 	var center := b * Vector3.BACK * size * 0.7 + cb.z * 0.6 + Vector3.UP * 0.3
+	if guardian.first_person:
+		center = b * Vector3.BACK * size * 0.7 - cb.z * 1.8 + Vector3.UP * 0.5  # vor der Kamera
 	arc.transform = Transform3D(b.scaled(Vector3.ONE * size), center)
 	var dur := lerpf(0.2, 0.32, k)
 	var tw := arc.create_tween()
@@ -334,6 +379,7 @@ func _on_hit(_target: Node, _damage: float, info: Dictionary) -> void:
 	var k := clampf(float(info.get("speed", 0.0)) / fx_speed_max, 0.0, 1.0)
 	if info.get("is_plunge", false):
 		k = minf(k + 0.3, 1.0)
+	sfx("hit_heavy" if k > 0.5 else "hit", lerpf(-4.0, 2.0, k), randf_range(0.92, 1.08))
 	burst(pos, col, int(lerpf(14, 60, k)), lerpf(6.0, 16.0, k))
 	burst(pos, Color.WHITE, int(lerpf(6, 24, k)), lerpf(8.0, 22.0, k))
 	flash(pos, col.lerp(Color.WHITE, 0.4), lerpf(0.35, 1.0, k), lerpf(0.08, 0.14, k))

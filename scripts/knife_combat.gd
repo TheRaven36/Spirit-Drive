@@ -224,7 +224,7 @@ func _build_trail() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = trail_color
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.06, 0.06, 0.06)
+	mesh.size = Vector3(0.035, 0.035, 0.035)
 	mesh.material = mat
 	_trail_mm = MultiMesh.new()
 	_trail_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -256,7 +256,8 @@ func _process(delta: float) -> void:
 	while not _trail_age.is_empty() and (_trail_age[0] > TRAIL_LIFETIME or _trail_age.size() > TRAIL_POINTS):
 		_trail_age.remove_at(0)
 		_trail_pos.remove_at(0)
-	_trail_mm.visible_instance_count = _trail_pos.size()
+	# First-Person: die Punkte saessen direkt vor der Linse – dort zeigt CombatFX den Slash-Bogen.
+	_trail_mm.visible_instance_count = 0 if _guardian.first_person else _trail_pos.size()
 	for i in _trail_pos.size():
 		var k := 1.0 - _trail_age[i] / TRAIL_LIFETIME
 		_trail_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.4 + k)), _trail_pos[i]))

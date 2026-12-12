@@ -102,6 +102,9 @@ func _process(_delta: float) -> void:
 	if guardian:
 		_sync_hook(hook_left_ind, guardian.hook_left)
 		_sync_hook(hook_right_ind, guardian.hook_right)
+		# Prolog: ohne Haken am Geschirr keine Haken-Klammern
+		hook_left_ind.visible = guardian.has_tool("hook")
+		hook_right_ind.visible = hook_left_ind.visible
 		_update_speed()
 	_update_low_hp()
 	if controls_overlay.visible:
@@ -175,7 +178,10 @@ func _build_squad_and_climate() -> void:
 
 
 func _on_command_changed() -> void:
+	if command_label == null:
+		return
 	command_label.text = "Befehl: " + _spirit_entity.command_name() if _spirit_entity else ""
+	command_label.visible = roster == null or roster.spirits.size() > 0
 
 
 func _on_climate_changed() -> void:
@@ -202,6 +208,7 @@ func _sync_hook(ind: HookIndicator, hook: GrappleHook) -> void:
 
 func _on_spirit_state_changed() -> void:
 	refresh_spirits()
+	_on_command_changed()
 
 
 func refresh_spirits() -> void:

@@ -46,8 +46,16 @@ Neueste Einträge immer oben.
 - **Nachbilder:** Im Combat-Anflug und bei schnellen Schlägen bleiben halbtransparente Abbilder der Pose in Klingenfarbe zurück.
 - Dunkle Rand-Vignette bei hohem Tempo (Tunnelblick), leichte Kamera-Schräglage in Querbewegungen in der Luft.
 
+**Sound (neu)**
+- Synthetisierte Effekt-Sounds (`assets/audio/`, erzeugt von `tools/build_sfx.gd`): Haken-Abschuss („Zip“),
+  Einrasten (metallisches Klink, am Gegner lauter), Slash-Schwung (tiefer + lauter bei Tempo), Treffer
+  (ab hohem Tempo schwerer Treffer), Landung (je nach Fallhöhe).
+- **Fahrtwind** als Schleife: Lautstärke und Tonhöhe steigen mit dem Tempo.
+
 **Schwingen**
 - Seil schwingt nach dem Einrasten sichtbar nach und hängt im Doppel-Tap-Fenster durch (nur Optik).
+- Prolog ohne Haken: keine Haken-Klammern am Fadenkreuz; ohne Spirits kein „Befehl“-Text.
+- First-Person: Slash-Bogen erscheint vor der Kamera, die alten Trail-Würfel werden dort ausgeblendet.
 - Seil in voller Fahrt (ab 18 m/s) in der Luft losgelassen → **Salto vorwärts** mit angezogenen Knien
   (bricht ab, sobald ein neues Seil greift, man landet oder schlägt).
 
