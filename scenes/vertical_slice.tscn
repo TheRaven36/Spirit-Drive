@@ -1,0 +1,359 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/slice/vertical_slice.gd" id="1_slice"]
+[ext_resource type="Script" path="res://scripts/slice/slice_terrain.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://scripts/slice/campfire_station.gd" id="3_campfire"]
+[ext_resource type="Script" path="res://scripts/slice/blacksmith_station.gd" id="4_smith"]
+[ext_resource type="Script" path="res://scripts/homebase/station_window.gd" id="5_window"]
+[ext_resource type="Script" path="res://scripts/slice/fire_statue.gd" id="6_statue"]
+[ext_resource type="Script" path="res://scripts/slice/shade_enemy.gd" id="7_enemy"]
+[ext_resource type="Script" path="res://scripts/slice/resource_pickup.gd" id="8_pickup"]
+[ext_resource type="Script" path="res://scripts/guardian_controller.gd" id="9_guardian"]
+[ext_resource type="Script" path="res://scripts/knife_combat.gd" id="10_knife"]
+[ext_resource type="Script" path="res://scripts/health_component.gd" id="11_health"]
+[ext_resource type="Script" path="res://scripts/guardian_progress.gd" id="12_progress"]
+[ext_resource type="Script" path="res://scripts/slice/fire_spirit_companion.gd" id="13_fire"]
+[ext_resource type="Script" path="res://scripts/debug_hud.gd" id="14_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/minimal_hud.tscn" id="15_minhud"]
+[ext_resource type="Script" path="res://scripts/ui/damage_number_manager.gd" id="16_dmgnum"]
+[ext_resource type="Script" path="res://scripts/ui/resource_overlay.gd" id="17_overlay"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="18_pause"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.04, 0.05, 0.08, 1)
+sky_horizon_color = Color(0.15, 0.18, 0.23, 1)
+ground_horizon_color = Color(0.15, 0.18, 0.23, 1)
+ground_bottom_color = Color(0.02, 0.025, 0.035, 1)
+sun_angle_max = 10.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.27, 0.28, 0.32, 1)
+ambient_light_energy = 0.8
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.08
+fog_enabled = true
+fog_light_color = Color(0.16, 0.19, 0.24, 1)
+fog_density = 0.009
+fog_sky_affect = 0.7
+fog_height = -3.0
+fog_height_density = 0.12
+
+[sub_resource type="SphereShape3D" id="CampfireTrigger"]
+radius = 3.0
+
+[sub_resource type="BoxShape3D" id="SmithTrigger"]
+size = Vector3(6, 4, 6)
+
+[sub_resource type="BoxShape3D" id="StatueTrigger"]
+size = Vector3(13, 6, 13)
+
+[sub_resource type="CapsuleShape3D" id="GuardianShape"]
+radius = 0.4
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="GuardianMat"]
+albedo_color = Color(0.78, 0.74, 0.66, 1)
+roughness = 0.8
+rim_enabled = true
+rim = 0.5
+
+[sub_resource type="CapsuleMesh" id="GuardianMesh"]
+material = SubResource("GuardianMat")
+radius = 0.4
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="VisorMat"]
+albedo_color = Color(0.9, 0.92, 1, 1)
+emission_enabled = true
+emission = Color(0.9, 0.92, 1, 1)
+emission_energy_multiplier = 0.6
+
+[sub_resource type="BoxMesh" id="VisorMesh"]
+material = SubResource("VisorMat")
+size = Vector3(0.5, 0.15, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="BladeMat"]
+albedo_color = Color(0.55, 0.57, 0.6, 1)
+metallic = 0.6
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="BladeMesh"]
+material = SubResource("BladeMat")
+size = Vector3(0.05, 0.12, 0.6)
+
+[sub_resource type="BoxMesh" id="ViewBladeMesh"]
+material = SubResource("BladeMat")
+size = Vector3(0.025, 0.06, 0.32)
+
+[sub_resource type="SphereShape3D" id="CamProbe"]
+radius = 0.25
+
+[node name="VerticalSlice" type="Node3D"]
+script = ExtResource("1_slice")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-1.15, 0.35, 0)
+light_color = Color(0.7, 0.75, 0.88, 1)
+light_energy = 0.7
+shadow_enabled = true
+directional_shadow_max_distance = 120.0
+
+[node name="Terrain" type="Node3D" parent="."]
+script = ExtResource("2_terrain")
+
+[node name="Base" type="Node3D" parent="."]
+
+[node name="Campfire" type="Area3D" parent="Base"]
+position = Vector3(0, 0, 3)
+script = ExtResource("3_campfire")
+title = "Lagerfeuer"
+
+[node name="Shape" type="CollisionShape3D" parent="Base/Campfire"]
+position = Vector3(0, 1, 0)
+shape = SubResource("CampfireTrigger")
+
+[node name="Blacksmith" type="Area3D" parent="Base"]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -9, 0, -8)
+script = ExtResource("4_smith")
+title = "Schmiede"
+
+[node name="Shape" type="CollisionShape3D" parent="Base/Blacksmith"]
+position = Vector3(0, 2, 0)
+shape = SubResource("SmithTrigger")
+
+[node name="StationWindow" type="CanvasLayer" parent="Base"]
+script = ExtResource("5_window")
+
+[node name="Statue" type="Area3D" parent="."]
+position = Vector3(0, 14, -108)
+script = ExtResource("6_statue")
+title = "Statue des Feuer-Spirits"
+window_path = NodePath("../Base/StationWindow")
+
+[node name="Shape" type="CollisionShape3D" parent="Statue"]
+position = Vector3(0, 3, 0)
+shape = SubResource("StatueTrigger")
+
+[node name="Field" type="Node3D" parent="."]
+
+[node name="Hunter1" type="CharacterBody3D" parent="Field"]
+position = Vector3(-8, 0, -68)
+script = ExtResource("7_enemy")
+leash_range = 10.0
+drops = {"altes_holz": 1, "erz_splitter": 1}
+
+[node name="Hunter2" type="CharacterBody3D" parent="Field"]
+position = Vector3(10, 0, -72)
+script = ExtResource("7_enemy")
+leash_range = 12.0
+drops = {"altes_holz": 1, "erz_splitter": 1}
+
+[node name="Hunter3" type="CharacterBody3D" parent="Field"]
+position = Vector3(0, 0, -80)
+script = ExtResource("7_enemy")
+leash_range = 14.0
+drops = {"altes_holz": 1, "erz_splitter": 1}
+
+[node name="Brute" type="CharacterBody3D" parent="Field"]
+position = Vector3(16, 0, -84)
+script = ExtResource("7_enemy")
+leash_range = 10.0
+drops = {"erz_splitter": 2, "glut_essenz": 1}
+
+display_name = "Schatten-Brecher"
+attack_style = 1
+size = 1.6
+accent = Color(0.66, 0.33, 0.97, 1)
+max_hp = 140.0
+move_speed = 3.5
+attack_range = 3.2
+telegraph_time = 1.0
+attack_damage = 25.0
+recover_time = 1.6
+
+[node name="Pickups" type="Node3D" parent="Field"]
+
+[node name="Holz01" type="Area3D" parent="Field/Pickups"]
+position = Vector3(5, 0, -22)
+script = ExtResource("8_pickup")
+material_id = "altes_holz"
+amount = 2
+node_id = "holz01"
+
+[node name="Erz01" type="Area3D" parent="Field/Pickups"]
+position = Vector3(-14, 0, -28)
+script = ExtResource("8_pickup")
+material_id = "erz_splitter"
+amount = 2
+node_id = "erz01"
+
+[node name="Erz02" type="Area3D" parent="Field/Pickups"]
+position = Vector3(3, 11.25, -46)
+script = ExtResource("8_pickup")
+material_id = "erz_splitter"
+amount = 2
+node_id = "erz02"
+
+[node name="Holz02" type="Area3D" parent="Field/Pickups"]
+position = Vector3(-22, 0, -60)
+script = ExtResource("8_pickup")
+material_id = "altes_holz"
+amount = 2
+node_id = "holz02"
+
+[node name="Erz03" type="Area3D" parent="Field/Pickups"]
+position = Vector3(-4, 0, -72)
+script = ExtResource("8_pickup")
+material_id = "erz_splitter"
+amount = 2
+node_id = "erz03"
+
+[node name="Erz04" type="Area3D" parent="Field/Pickups"]
+position = Vector3(-16, 14, -70)
+script = ExtResource("8_pickup")
+material_id = "erz_splitter"
+amount = 3
+node_id = "erz04"
+
+[node name="Erz05" type="Area3D" parent="Field/Pickups"]
+position = Vector3(20, 0, -66)
+script = ExtResource("8_pickup")
+material_id = "erz_splitter"
+amount = 2
+node_id = "erz05"
+
+[node name="Holz03" type="Area3D" parent="Field/Pickups"]
+position = Vector3(6, 0, -89)
+script = ExtResource("8_pickup")
+material_id = "altes_holz"
+amount = 2
+node_id = "holz03"
+
+[node name="Holz04" type="Area3D" parent="Field/Pickups"]
+position = Vector3(-24, 0, -88)
+script = ExtResource("8_pickup")
+material_id = "altes_holz"
+amount = 2
+node_id = "holz04"
+
+[node name="Holz05" type="Area3D" parent="Field/Pickups"]
+position = Vector3(22, 0, -60)
+script = ExtResource("8_pickup")
+material_id = "altes_holz"
+amount = 2
+node_id = "holz05"
+
+[node name="Erz06" type="Area3D" parent="Field/Pickups"]
+position = Vector3(12, 14, -100)
+script = ExtResource("8_pickup")
+material_id = "erz_splitter"
+amount = 2
+node_id = "erz06"
+
+[node name="Glut01" type="Area3D" parent="Field/Pickups"]
+position = Vector3(-6, 14, -104)
+script = ExtResource("8_pickup")
+material_id = "glut_essenz"
+amount = 1
+node_id = "glut01"
+
+[node name="Glut02" type="Area3D" parent="Field/Pickups"]
+position = Vector3(7, 14, -113)
+script = ExtResource("8_pickup")
+material_id = "glut_essenz"
+amount = 1
+node_id = "glut02"
+
+[node name="Guardian" type="CharacterBody3D" parent="."]
+position = Vector3(0, 1.2, 13)
+floor_snap_length = 0.3
+script = ExtResource("9_guardian")
+
+[node name="Collision" type="CollisionShape3D" parent="Guardian"]
+shape = SubResource("GuardianShape")
+
+[node name="Visual" type="Node3D" parent="Guardian"]
+
+[node name="Body" type="MeshInstance3D" parent="Guardian/Visual"]
+mesh = SubResource("GuardianMesh")
+
+[node name="Visor" type="MeshInstance3D" parent="Guardian/Visual"]
+position = Vector3(0, 0.5, -0.35)
+mesh = SubResource("VisorMesh")
+
+[node name="KnifePivot" type="Node3D" parent="Guardian/Visual"]
+position = Vector3(0, 0.15, 0)
+
+[node name="Blade" type="MeshInstance3D" parent="Guardian/Visual/KnifePivot"]
+position = Vector3(0.45, 0, -0.55)
+mesh = SubResource("BladeMesh")
+
+[node name="Knife" type="Node" parent="Guardian"]
+script = ExtResource("10_knife")
+debug_hits = false
+
+[node name="Health" type="Node" parent="Guardian"]
+script = ExtResource("11_health")
+
+[node name="Progress" type="Node" parent="Guardian"]
+script = ExtResource("12_progress")
+start_gold = 0
+
+[node name="FireSpirit" type="Node3D" parent="Guardian"]
+script = ExtResource("13_fire")
+
+[node name="CameraRig" type="Node3D" parent="Guardian"]
+
+[node name="Pitch" type="Node3D" parent="Guardian/CameraRig"]
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Guardian/CameraRig/Pitch"]
+position = Vector3(0.6, 0, 0)
+shape = SubResource("CamProbe")
+spring_length = 4.5
+margin = 0.1
+
+[node name="Camera3D" type="Camera3D" parent="Guardian/CameraRig/Pitch/SpringArm3D"]
+current = true
+fov = 75.0
+far = 600.0
+
+[node name="ViewKnife" type="Node3D" parent="Guardian/CameraRig/Pitch/SpringArm3D/Camera3D"]
+position = Vector3(0.28, -0.3, -0.45)
+
+[node name="Blade" type="MeshInstance3D" parent="Guardian/CameraRig/Pitch/SpringArm3D/Camera3D/ViewKnife"]
+position = Vector3(0, 0, -0.2)
+cast_shadow = 0
+mesh = SubResource("ViewBladeMesh")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("14_hud")
+guardian_path = NodePath("../Guardian")
+show_debug_info = false
+
+[node name="MinimalHUD" parent="." instance=ExtResource("15_minhud")]
+guardian_path = NodePath("../Guardian")
+
+[node name="DamageNumbers" type="CanvasLayer" parent="."]
+layer = 3
+script = ExtResource("16_dmgnum")
+guardian_path = NodePath("../Guardian")
+
+[node name="ResourceOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("17_overlay")
+guardian_path = NodePath("../Guardian")
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("18_pause")
+slice_path = NodePath("..")
+guardian_path = NodePath("../Guardian")

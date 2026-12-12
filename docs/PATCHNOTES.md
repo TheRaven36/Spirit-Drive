@@ -2,6 +2,63 @@
 
 Neueste Einträge immer oben.
 
+## Unreleased
+
+### 2026-12-12 – Vertical Slice v1: erster geschlossener Spiel-Faden
+**Neue Hauptszene `scenes/vertical_slice.tscn`** (F5). Die Technik-Sandbox `world.tscn` (Höhle, Tunnel,
+Riesen, 9 Spirits, Homebase-Prefab) bleibt unverändert und ist per F6 im Editor startbar.
+- Ablauf: Start direkt steuerbar am Rand der Basis-Ruine → Vorfeld → Abgrund (schmale Brücke mit 4,5-m-
+  Sprunglücke oder Säulen/Bogen mit Ankern) → Kampffeld → 14-m-Klippe (Anker oder Rampe) → Statuen-Plateau.
+  Zurück über Brücke/Rampe. Seitlich und hinten hohe Felswände.
+- Look: Schiefergrau (#2A2E35–#434954), Mondlicht + Distanz-/Höhennebel (Abgrund im Dunst), Grapple-Anker
+  und Wege-Leisten in Cyan (#38BDF8, Emission), Feuer/Schmiede/Lagerfeuer in Glut-Orange/Gold, Gegner als
+  dunkle Silhouetten mit Rot/Violett-Akzent. Gelände: 3 MultiMeshes, ein StaticBody3D.
+- Feuer-Statue als Landmark: vom Start aus sichtbar (124 m), Glut pulsiert, Halo ohne Nebel.
+
+**Ausrüstung Stufe 0 → 1** (`GuardianProgress.GEAR_STATS`, nur über `apply_gear()` – Sandbox unberührt)
+- Messer 10 → 18 Schaden (Standschaden, Momentum skaliert weiter), Slash-Radius 1,4 → 1,7 m, glühende Gravur.
+- Haken 18 → 26 m Reichweite, Einzug 18 → 22,5 m/s (+25 %), Cooldown 0,8 → 0,64 s (−20 %).
+- Rüstung 100 → 140 HP, 0 → 15 % Schadensreduktion (`HealthComponent.damage_reduction`).
+- Ausgebaute Schmiede (Stufe 2): +20 % auf alle Gear-Werte.
+
+**Gegner (`ShadeEnemy`)**: Schatten-Hetzer (40 HP, roter Akzent, Akzent glüht 0,6 s auf → Sprung-Stoß 12 DMG)
+und Schatten-Brecher (140 HP, violett, roter Boden-Ring 1,0 s → Flächenschlag 25 DMG). Treffer: Aufblitzen,
+Knockback, Stagger (bricht das Telegraph ab). Loot: Hetzer 1 Erz + 1 Holz, Brecher 2 Erz + 1 Glut-Essenz.
+Leine um die Heimat (fallen nicht in den Abgrund). Rast am Lagerfeuer holt besiegte Gegner zurück.
+
+**Materialien**: `erz_splitter`, `altes_holz`, `glut_essenz` – 13 feste Knotenpunkte (zwei als Belohnung auf
+Turm/Bogen, Glut-Essenz an der Statue) + Loot. Sammeln: Aufleuchten + „+2 Altes Holz“-Einblendung,
+Zähler unten rechts (`ResourceOverlay`).
+
+**Feuer-Spirit** (`FireStatue`, `FireSpiritCompanion`): [F] an der Statue → Licht-/Partikel-Impuls, Begleiter
+schwebt über der linken Schulter. Feuer-Infusion +5 Schaden je Messer-Treffer (`KnifeCombat.set_infusion`),
+Glut-Trail + Funken. Glut-Burst auf **G / RT** (neue Action `spirit_burst`): 6 m AoE, 12 Schaden, Stoß,
+Brennen 4/s für 3 s, 8 s Cooldown.
+- Hinweis: Interaktion bleibt auf **F** (E ist der Waffen-Spirit-Wechsel), Q war belegt → Burst auf G.
+
+**Basis**: Lagerfeuer (5 Holz, 3 Erz) – warmes Licht, [F] = Ausruhen (volle Heilung, Checkpoint, Gegner
+zurück), Respawn nach dem Tod dort. Schmiede: Ruine → Wiederaufbau (6 Erz, 4 Holz) mit Amboss/Esse/Licht →
+Schmiede-Menü (Messer 4 Erz + 1 Glut, Haken 4 Erz + 2 Holz, Rüstung 5 Erz + 1 Glut) → Ausbau Stufe 2
+(10 Erz, 6 Holz, 3 Glut). Fenster = bestehendes `StationWindow`.
+
+**Speichern/Laden** (`SaveManager`, statisch statt Autoload – Headless-Tests kennen Autoload-Namen nicht):
+3 Slots `user://saves/slot_1..3.json` im vorgegebenen JSON-Format (save_version, timestamp, player, gear,
+spirits, inventory, base, world_flags). Laden lädt die Szene frisch und wendet den Stand an (Position,
+Blickrichtung, HP, Gear, Spirit, Basis, Statue, eingesammelte Knoten, Checkpoint).
+- ESC-Menü (`PauseMenu`): Weiterspielen · Speichern (Slots mit Zeitstempel, Schmied-Stufe, Feuer-Spirit,
+  Vorrat + „Spielstand gespeichert“) · Laden · Neuer Versuch (Reset auf Prolog-Ende) · Beenden.
+  Pausiert den Baum, Maus frei. Ist ein Stations-Fenster offen, schließt ESC zuerst das Fenster.
+
+**Kleinere Änderungen**
+- `GuardianController`: Gruppe `guardian`, Tod → Respawn, `set_spawn_point`, `teleport`, `view_yaw`,
+  `set_hook_cooldown`. `HealthComponent.set_hp`. `DebugHUD.show_debug_info` (im Slice aus).
+  MinimalHUD blendet Spirit-Slots ohne Roster aus, Steuerung listet Glut-Burst + Pause.
+
+**Tests**: Neu `tests/vertical_slice_test.gd` (64 Checks: Stufe-0-Werte, Landmark-Sicht, Sammeln, Telegraph/
+Treffer/Knockback/Loot, Statue + Infusion + Burst, Lagerfeuer, Schmiede inkl. Kosten/Reduktion/+20 %,
+Respawn, JSON-Struktur, Laden per Szenen-Reload, Pause-Menü, Neuer Versuch). Schreibt in
+`user://test_saves/`, nicht in die echten Spielstände.
+
 ## v0.10 – Release 2026-11-18
 
 ### 2026-11-18 – Phase 3B: Damage-Number-Entzerrung, großer Tunnel, Elementar-Riesen

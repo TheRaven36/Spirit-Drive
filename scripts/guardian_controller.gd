@@ -276,6 +276,7 @@ var _combat_tap_t := -1.0
 
 func _ready() -> void:
 	GuardianInput.ensure_actions()
+	add_to_group("guardian")  # Gegner/Pickups finden ihr Ziel ohne festen Pfad
 	_spawn = global_position
 	cam_rig.top_level = true
 	cam_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -293,6 +294,8 @@ func _ready() -> void:
 	if spirit_roster:
 		spirit_roster.weapon_spirit_changed.connect(knife.set_weapon_spirit)
 		knife.set_weapon_spirit(spirit_roster.weapon_spirit())
+	if health:
+		health.died.connect(_respawn)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -1295,6 +1298,35 @@ func _set_state(new_state: State) -> void:
 		return
 	state = new_state
 	state_changed.emit(state)
+
+
+## Respawn-/Checkpoint-Punkt (z. B. entzuendetes Lagerfeuer).
+func set_spawn_point(p: Vector3) -> void:
+	_spawn = p
+
+
+## Blickrichtung (Yaw) der Kamera – fuer Spielstaende.
+func view_yaw() -> float:
+	return _yaw
+
+
+## Sofort versetzen (Spielstand laden): Seile weg, Tempo null, keine Interpolations-Schliere.
+func teleport(p: Vector3, yaw: float) -> void:
+	_release_all_hooks()
+	release_hard_lock()
+	global_position = p
+	velocity = Vector3.ZERO
+	_vel_history.clear()
+	_yaw = yaw
+	_set_state(State.NORMAL)
+	reset_physics_interpolation()
+
+
+## Nachlade-Zeit beider Hueft-Werfer (Ausruestungs-Stufe des Hakens).
+func set_hook_cooldown(t: float) -> void:
+	hook_cooldown = t
+	for h in hooks:
+		h.cooldown_time = t
 
 
 func _respawn() -> void:

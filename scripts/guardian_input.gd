@@ -22,6 +22,8 @@ extends RefCounted
 ##   Q / LB, E / RB ..... cycle_weapon_spirit_prev / _next (Waffen-Sockel wechseln)
 ##   + / Num+ ........... toggle_controls_overlay (Tastenbelegung ein/aus)
 ##   F / Y .............. interact (Homebase-Stationen oeffnen/schliessen)
+##   G / RT ............. spirit_burst (Glut-Burst des Feuer-Spirits, Vertical Slice)
+##   ESC ................ ui_cancel (Pause-Menue bzw. Stations-Fenster schliessen)
 
 const DEADZONE := 0.2
 
@@ -52,6 +54,7 @@ const BINDINGS := {
 	# "+" ueber das Tasten-Label (Layout-unabhaengig: DE-Plus-Taste) + Ziffernblock.
 	"toggle_controls_overlay": [["label", KEY_PLUS], ["key", KEY_KP_ADD]],
 	"interact": [["key", KEY_F], ["joy", JOY_BUTTON_Y]],
+	"spirit_burst": [["key", KEY_G], ["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]],
 }
 
 

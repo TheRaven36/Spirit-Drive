@@ -9,6 +9,8 @@ extends CanvasLayer
 ## grau = ausserhalb. Ab 3x Reichweite verschwindet die Auswahl samt Rahmen.
 
 @export var guardian_path: NodePath
+## Debug-Werte oben rechts (im Vertical Slice aus, nur Fadenkreuz + Lock-Rahmen).
+@export var show_debug_info := true
 
 const STATE_NAMES := ["NORMAL", "HOOKED", "WALLRUN"]
 const COL_POINT := Color(0.3, 1.0, 0.5, 0.9)
@@ -42,6 +44,7 @@ func _ready() -> void:
 	_info.offset_left = -300.0
 	_info.offset_top = 12.0
 	_info.offset_right = -16.0
+	_info.visible = show_debug_info
 
 
 func _make_label(text: String, size: int) -> Label:

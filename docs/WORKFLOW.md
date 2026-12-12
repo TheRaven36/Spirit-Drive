@@ -40,6 +40,8 @@ godot --headless --path . --script res://tests/spirit_entity_test.gd
 # Homebase-Stationen + Tunnel-Loading-Gate (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/homebase_test.gd
 godot --headless --path . --script res://tests/tunnel_test.gd
+# Vertical Slice: Loop, Gear-Stufen, Speichern/Laden, Pause-Menue (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/vertical_slice_test.gd
 ```
 
 ## Lokal starten (Windows)

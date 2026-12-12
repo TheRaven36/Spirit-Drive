@@ -52,6 +52,8 @@ extends Node
 ##   Ziel eine Saeule hat (Methode get_spirit_pillar() -> SpiritData.Pillar).
 ##   Leere Waffe (null, reiner Stahl): Silber-Trail, kein Saeulen-Faktor, dafuer
 ##   +steel_momentum_bonus bei High-Speed-Treffern (Schlag-Tempo >= steel_bonus_min_speed).
+## INFUSION (set_infusion, z. B. Feuer-Spirit-Begleiter im Vertical Slice): flacher Bonus-Schaden
+##   je Treffer (vor Multiplikatoren und Deckel) + Klingen-/Trail-Farbe, ohne den Sockel zu belegen.
 ## RUESTUNG (Ziel mit is_armored()): Elementar-Faktoren prallen ab (gesockelt = 1.0x),
 ##   reiner Stahl bricht sie mit armor_break_multiplier. Gebrochen -> Saeulen-Faktor wieder voll.
 
@@ -156,6 +158,11 @@ var _pierce_done: Dictionary = {}   # shape instance id -> true
 var last_pierce: Array = []
 ## Aktuell gesockelter Spirit (null = blanke Klinge).
 var weapon_spirit: SpiritData = null
+## Flacher Bonus-Schaden je Treffer (Infusion) und ihre Farbe.
+var infusion_damage := 0.0
+var infusion_color := Color.WHITE
+## Zusaetzliche Leuchtkraft der Klinge (geschmiedete Gravur, Ausruestungs-Stufe).
+var blade_glow := 0.0
 ## Farbe fuer Klingen-Glow und Slash-Trail (leere Waffe = Silber).
 const STEEL_COLOR := Color(0.88, 0.9, 0.95)
 var trail_color := STEEL_COLOR
@@ -178,7 +185,21 @@ func _ready() -> void:
 ## Waffen-Sockel setzen: Klingen-Glow, Trail-Farbe, Element-Tag.
 func set_weapon_spirit(spirit: SpiritData) -> void:
 	weapon_spirit = spirit
-	trail_color = spirit.theme_color if spirit else STEEL_COLOR
+	refresh_blade()
+
+
+## Infusion setzen (0 = aus): Bonus-Schaden + Farbe, solange kein Spirit gesockelt ist.
+func set_infusion(damage: float, color: Color) -> void:
+	infusion_damage = damage
+	infusion_color = color
+	refresh_blade()
+
+
+## Klingen-Glow + Trail-Farbe aus Sockel, Infusion und Gravur.
+func refresh_blade() -> void:
+	var spirit := weapon_spirit
+	var lit := spirit != null or infusion_damage > 0.0
+	trail_color = spirit.theme_color if spirit else (infusion_color if lit else STEEL_COLOR)
 	if _guardian == null:
 		return
 	if _blade_mat == null:
@@ -192,7 +213,7 @@ func set_weapon_spirit(spirit: SpiritData) -> void:
 				blade.material_override = _blade_mat
 	_blade_mat.albedo_color = trail_color.lerp(Color(0.85, 0.88, 0.92), 0.4)
 	_blade_mat.emission = trail_color
-	_blade_mat.emission_energy_multiplier = 1.5 if spirit else 0.4  # Stahl: dezentes Silber
+	_blade_mat.emission_energy_multiplier = (1.5 if lit else 0.4) + blade_glow  # Stahl: dezentes Silber
 	if _trail_mm:
 		(_trail_mm.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = trail_color
 
@@ -627,7 +648,8 @@ func _deal(target: Node, mult: float, dir: Vector3, hit_pos: Vector3, point: Nod
 	var lp := point as LockPoint
 	var point_mult := lp.damage_mult if lp else 1.0
 	var elem_mult := element_multiplier(target)
-	info["raw_damage"] = info.damage * point_mult * elem_mult
+	info["raw_damage"] = (info.damage + infusion_damage) * point_mult * elem_mult
+	info["infusion"] = infusion_damage
 	info["element_mult"] = elem_mult
 	info["element"] = weapon_spirit.element_name() if weapon_spirit else ""
 	info["effect_tag"] = weapon_spirit.special_effect_tag if weapon_spirit else ""

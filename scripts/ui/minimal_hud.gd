@@ -22,7 +22,9 @@ const CONTROLS := [
 	["Ziel waehlen", "hard_lock"], ["Trefferpunkt wechseln", "lock_next", "lock_prev"],
 	["Spirit aufs Feld", "field_spirit_1", "field_spirit_2", "field_spirit_3"],
 	["Waffen-Spirit wechseln", "cycle_weapon_spirit_prev", "cycle_weapon_spirit_next"],
+	["Glut-Burst (Feuer-Spirit)", "spirit_burst"],
 	["Kamera", "toggle_camera"], ["Reset", "reset"], ["Station benutzen", "interact"],
+	["Pause / Speichern", "ui_cancel"],
 	["Steuerung ein/aus", "toggle_controls_overlay"],
 ]
 
@@ -53,6 +55,7 @@ func _ready() -> void:
 		roster.weapon_spirit_changed.connect(_on_spirit_state_changed.unbind(1))
 		roster.roster_changed.connect(_on_spirit_state_changed.unbind(1))
 	refresh_spirits()
+	slots[0].get_parent().visible = roster != null  # ohne Roster (Vertical Slice) keine leeren Slots
 	if guardian:
 		guardian.hook_fired.connect(_on_hook_event)
 		guardian.hook_released.connect(_on_hook_event)
