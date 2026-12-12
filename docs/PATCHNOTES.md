@@ -4,6 +4,48 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-12 – Deep Dive 5: Prolog (Portal-Schlüssel, Ruinen-Altar, Guardian-Geschirr, Spirit-Statuen) + fliegende Gegner
+**Neuer Einstieg: Prolog-Areal (`scenes/areas/prologue.tscn`, `Prologue`)**
+- F5 startet jetzt `scenes/main.tscn` = `world.tscn` mit aktivem Prolog. `world.tscn` selbst startet wie bisher
+  direkt in der Kathedralen-Höhle (Prolog dort inaktiv, entfernt sich sofort) – alle bisherigen Tests bleiben gültig.
+- Man beginnt orientierungslos im Prolog-Feld: **ohne Geschirr, ohne Haken, ohne Klinge, ohne Spirits**.
+  Reset (R) führt während des Prologs an dessen Start.
+- Nähert man sich der Wiese vor der Ruine, **blitzt ganz kurz ein helles Portal auf** und ein **Portal-Schlüssel**
+  fällt vor einem zu Boden (Rückbezug für das spätere Zeit-Paradoxon).
+- Der Schlüssel öffnet das Süd-Tor der **Ruine** (wird verbraucht). Die Ruine ist der einzige Durchgang durch eine
+  wandhohe Querwand – der Außenbereich im Norden ist nur durch sie erreichbar.
+- Auf drei Sockeln liegen das **Guardian-Geschirr**, das **Alte Jagdmesser** (Grundschaden ×0,7) und die
+  **Alten Hüft-Haken** (Seil-Reichweite ×0,8). Erst mit allen dreien öffnet sich das Nord-Tor.
+- Draußen stehen drei **Spirit-Statuen** (Feuer, Wasser, Terra). Mit angelegtem Geschirr leuchten sie auf und lassen
+  sich mit **[F]** aktivieren: Der Spirit ist frei (sofort auf dem Feld) und eine kurze Konfrontation beginnt –
+  1. Befreiung: Boden-Adds (Nahkampf, Ausweichen), 2.: Boden-Adds + Luft-Schützen, 3.: Boden-Schützen,
+  Sturzflieger und Luft-Schütze. Die nächste Statue erst nach der Konfrontation; Reihenfolge frei.
+- Dreier-Set komplett → **Lichtimpuls**, der Chronist findet den Weg in die Basis (QuestLog-Infrastruktur
+  `chronicler`), im Norden öffnet sich das Portal zurück an den Weltstart; das Prolog-Areal wird danach entladen.
+- Das Story-HUD zeigt während des Prologs dessen aktuelles Ziel (inkl. „Wehre die Angreifer ab (n übrig)“).
+
+**Fliegende Gegner (Luft-Adds, neue Fauna-Sorte `FLYER`)**
+- **Aschenfalke** (Feuer, Sturzflug), **Grathabicht** (Terra, Sturzflug), **Nebelschwinge** (Wasser, Luft-Beschuss).
+  Keine Schwerkraft: sie kreisen im Luftraum über ihrem Heimpunkt bzw. über dem Guardian – auch wenn er schwingt.
+- **Sturzflug:** kreist 12 m über dem Ziel, leuchtet kurz auf und stürzt auf einer festen Bahn auf den
+  vorausberechneten Punkt (Treffer = Schaden + Stoß, in der Luft auch Momentum-Verlust). Wer ausweicht, lässt ihn
+  in den Boden krachen; ein Treffer im Sturz holt ihn herunter – beides betäubt ihn kurz am Boden (Konter-Fenster).
+- **Luft-Beschuss:** hält 10 m Höhe und ~14 m Abstand und stört mit Momentum-Schüssen (wie die Fernkampf-Rudel).
+- **Riskantes Grapple-Ziel:** Flieger sind anvisierbar und greifbar; hängt ein Seil an ihnen, greifen sie sofort an.
+- Ökosystem: offene oder vertikale Wildnis-Sektoren (Wiese, Dünen, Küste, Gipfel, Fels, Monolithe …) bekommen einen
+  kleinen Schwarm in Flughöhe (zählt zum Dichte-Deckel, Lager bleiben friedlich). Beute: **Feder**.
+
+**Kontrollierte Eingriffe in Bestehendes**
+- `GuardianProgress`: Slot `harness`, optionale Werkzeug-Stärke `power` (relativ umgerechnet, Schmiede-Upgrades bleiben),
+  `has_tool()`, `strip_tools()`. `GuardianController`: Seil/Messer nur mit Werkzeug am Geschirr (`has_tool`),
+  `set_spawn_point()`. Standard-Ausrüstung hat das Geschirr – ohne Prolog ändert sich nichts.
+- `SpiritRosterComponent`: `clear_spirits()`, `add_spirit()` (Roster wächst Spirit für Spirit).
+- `Creature`: Zielverlust-Prüfung als `_target_lost()`, Vorhalt als `_lead_point()` (auch vom Fernkampf genutzt).
+
+**Tests:** neue Suites `tests/prologue_test.gd` (kompletter Prolog-Ablauf in der echten Hauptszene) und
+`tests/flying_enemy_test.gd` (Katalog/Verbreitung, Schweben, Luft-Positionierung, Luft-Schuss, Sturzflug-Treffer,
+Ausweichen/Absturz, Konter, Grapple-Reaktion). `ecosystem_test` prüft Luft-Adds in einem echten Gipfel-Sektor.
+
 ### 2026-12-12 – Fix: Absturz, wenn der eingehakte Gegner stirbt
 - Crash „Left operand of 'is' is a previously freed instance“ behoben: Hing ein Seil an einem Gegner, der dann
   starb (z. B. ein gerufenes Add im Groß-Monster-Kampf), prüfte `GrappleHook.update_bends` jeden Frame

@@ -16,6 +16,7 @@ const COLORS := {
 	"dung": Color(0.35, 0.25, 0.12), "riesen_splitter": Color(0.6, 0.85, 1.0),
 	"fell": Color(0.7, 0.6, 0.45), "chitin": Color(0.25, 0.35, 0.3),
 	"alpha_fell": Color(0.9, 0.55, 0.3), "alpha_horn": Color(0.95, 0.9, 0.75), "alpha_kern": Color(1.0, 0.3, 0.6),
+	"feder": Color(0.95, 0.9, 0.8),
 }
 
 @export var item := "holz"

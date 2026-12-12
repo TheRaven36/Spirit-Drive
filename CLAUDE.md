@@ -6,7 +6,8 @@ Ablauf, Branches, Release und Checks: [docs/WORKFLOW.md](docs/WORKFLOW.md) – g
 
 ## Projektstruktur
 ```
-scenes/world.tscn           Hauptszene (F5): Guardian, HUDs, Licht, Areas (Hoehle, Tunnel), WorldMap,
+scenes/main.tscn            Hauptszene (F5): world.tscn mit aktivem Prolog (Areas/Prologue.start_active)
+scenes/world.tscn           Welt: Guardian, HUDs, Licht, Areas (Hoehle, Tunnel, Prolog inaktiv), WorldMap,
                             Map (MiniMap unten rechts + FullMap-Overlay auf M), QuestLog, Garden,
                             DayNightCycle, StoryHUD (Uhr + Auftrag + Prolog), Ecosystem
 scenes/test_arena.tscn      Hoehlen-Arena (Areal, wird vom Tunnel ent-/geladen)
@@ -17,7 +18,7 @@ scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn)
 scenes/spirits/spirit_entity.tscn  Feld-Spirit (Greybox-Kapsel, Hitbox)
 scenes/ui/minimal_hud.tscn  Minimal-HUD (HP, Haken, Spirit-Slots, Steuerungs-Overlay auf +)
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
-scenes/areas/               Streamfaehige Areale (keine Megaszene)
+scenes/areas/               Streamfaehige Areale (keine Megaszene); prologue.tscn = Prolog-Areal
 scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ mit Homebase-Prefab als Camp;
                             Boss-Reviere mit Retreats/ = Rueckzugs-Ausbuchtungen)
 scenes/transitions/         rock_pass_{canyon,gorge,serpentine,steep}.tscn (Pass-Varianten),
@@ -57,8 +58,11 @@ scripts/
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
                             StoryHUD + DayClock (Tag/Nacht-Uhr, Auftrag, Prolog)
+  prologue/                 Prologue (Portal-Schluessel, Ruine, Guardian-Geschirr, Statuen + Konfrontationen,
+                            Lichtimpuls, Ausgang), SpiritStatue (leuchtet mit Geschirr, [F] aktivieren)
   ecosystem/                CreatureData + FaunaCatalog (Arten-Daten), Creature (neutrale Fauna + Rudel:
-                            RANGED/WALL_CLING/DEFENSIVE, Bedraengen, Rudel-Alarm), MomentumShot (Fernkampf-
+                            RANGED/WALL_CLING/DEFENSIVE, Bedraengen, Rudel-Alarm; Flieger: DIVE/AIR_RANGED,
+                            Sturzflug, Luft-Beschuss, Konter, Grapple-Reaktion), MomentumShot (Fernkampf-
                             Projektil, nimmt Momentum), BigMonster (extends TrainingGiant: Alpha/Boss mit
                             Ruestungszonen, Ruf + Aura, Jagd, Schlag, Rueckzug/Ruhe), Ecosystem (Welt-Zustand:
                             Population, Besiedlung je Sektor, Boss-Freischaltung, Essenz, ruhende Monster)
@@ -69,7 +73,7 @@ scripts/
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
 data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
-data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, Alphas, 9 Spirit-Hauptbosse)
+data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 3 Flieger, Alphas, 9 Spirit-Hauptbosse)
 assets/shaders|models|textures
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
 tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
@@ -90,6 +94,8 @@ tests/big_monster_test.gd     Ruestungszonen/Armor-Break/Essenz, Ruf + Aura, Add
 tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedlung, monster_only-Rueckzug
 tests/world_bounds_test.gd    Schleifen-Themen, aeussere Nischen, Arena-Ausbuchtungen, Freischaltung,
                             Pass-Formen, Strahl-Sonden (lueckenlose Weltgrenze), Decke, Absturz-Rettung
+tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
+tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -120,6 +126,7 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
    `godot --headless --path . --script res://tests/<suite>.gd` fuer movement_smoke_test,
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
-   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test.
+   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test,
+   prologue_test, flying_enemy_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

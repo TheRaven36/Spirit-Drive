@@ -5,8 +5,9 @@ extends Node
 ##
 ## Besiedlung: Laedt der WorldMapManager einen Sektor, bekommt er eine neutrale Gruppe seiner Region
 ##   und (ausser in Lager-Sektoren) ein Rudel sowie ggf. ein Gross-Monster – bewusst wenige Tiere
-##   (MAX_PER_SECTOR). Regionen ohne Wildnis (HQ, Kathedrale) bleiben leer. Entladen = Tiere weg,
-##   ihre Population bleibt.
+##   (MAX_PER_SECTOR). Offene oder vertikale Sektoren (AIR_TAGS) bekommen zusaetzlich einen Schwarm
+##   Luft-Adds ihrer Region in Flughoehe. Regionen ohne Wildnis (HQ, Kathedrale) bleiben leer.
+##   Entladen = Tiere weg, ihre Population bleibt.
 ## Population: je Art; Erlegen senkt sie, je Spieltag waechst sie nach (DayNightCycle.ticked), sie
 ##   faellt nie unter population_min – auch nach dem Boss-Sieg bleibt seine Art Teil der Welt.
 ##   Gruppengroesse = Datenbereich x Populationsanteil x Spawn-Faktor der Tageszeit/des Wetters.
@@ -27,6 +28,9 @@ enum BossState { LOCKED, AVAILABLE, DEFEATED }
 const NEUTRAL_OFFSET := Vector3(12, 0, 8)
 const PACK_OFFSET := Vector3(-12, 0, -6)
 const BIG_OFFSET := Vector3(0, 0, -16)
+const AIR_OFFSET := Vector3(0, 0, 14)
+## Sektoren mit diesen Tags sind offen oder vertikal genug fuer Luft-Adds (Wiese, Duenen, Fels, Gipfel ...).
+const AIR_TAGS := ["flying_grapple_minions", "meadow", "dunes", "sea", "hub", "mountain", "rock", "monolith_anchors"]
 const GROUP_SPREAD := 3.0
 const MAX_PER_SECTOR := 10
 ## Rueckzugspunkt so weit innerhalb des Sektor-Rands.
@@ -94,11 +98,18 @@ func populate(id: StringName, node: Node3D) -> void:
 			node, base + NEUTRAL_OFFSET, budget, rng)
 	if sector.camp != WorldSectorData.CampKind.NONE:
 		return  # Lager bleiben friedlich (nur neutrale Tiere)
-	_spawn_group(_pick(catalog.in_region(CreatureData.Kind.PACK, sector.region), rng),
+	budget -= _spawn_group(_pick(catalog.in_region(CreatureData.Kind.PACK, sector.region), rng),
 			node, base + PACK_OFFSET, budget, rng)
+	if has_airspace(sector):
+		_spawn_group(_pick(catalog.in_region(CreatureData.Kind.FLYER, sector.region), rng),
+				node, base + AIR_OFFSET + Vector3.UP * Creature.FLY_HEIGHT, budget, rng)
 	var big := big_monster_for(id)
 	if big != null:
 		_spawn_big(big, node, id, base + BIG_OFFSET)
+
+
+static func has_airspace(sector: WorldSectorData) -> bool:
+	return AIR_TAGS.any(func(t: String) -> bool: return sector.tags.has(t))
 
 
 func _anchor(node: Node3D) -> Vector3:

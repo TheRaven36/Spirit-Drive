@@ -1,13 +1,14 @@
 class_name StoryHUD
 extends CanvasLayer
-## Welt-HUD oben mittig: Tag-/Nacht-Uhr (DayClock), darunter der aktuelle Auftrag.
+## Welt-HUD oben mittig: Tag-/Nacht-Uhr (DayClock), darunter der aktuelle Auftrag – solange das
+## Prolog-Areal (Gruppe "prologue") laeuft, dessen aktuelles Ziel.
 ## Beim Start laeuft einmal der Prolog (Erwachen): ein paar Zeilen blenden nacheinander ein und aus.
 ## Sperrt keine Steuerung und schluckt keine Eingaben.
 
 const PROLOG := [
-	"... Stille. Nur das Tropfen von Wasser auf Stein.",
-	"Die Spirits an deiner Seite sind schwach – kaum mehr als Glut.",
-	"Hinter dem Tunnel liegt, was von der Basis uebrig ist.",
+	"... Stille. Nur Wind ueber Gras und Stein.",
+	"Du weisst nicht, wie du hierher gekommen bist.",
+	"Irgendwo im Norden ragt eine alte Ruine auf.",
 ]
 const LINE_FADE := 0.8
 const LINE_HOLD := 2.6
@@ -19,6 +20,8 @@ const TRACKER_COLOR := Color(1, 1, 1, 0.85)
 var clock: DayClock
 var tracker: Label
 var prolog_label: Label
+
+var _prologue: Prologue
 
 @onready var _quests := get_node_or_null(quest_log_path) as QuestLog
 
@@ -42,6 +45,10 @@ func _ready() -> void:
 	add_child(prolog_label)
 	if _quests != null:
 		_quests.quest_changed.connect(_refresh_tracker.unbind(2))
+	_prologue = get_tree().get_first_node_in_group("prologue") as Prologue
+	if _prologue != null:
+		_prologue.step_changed.connect(_refresh_tracker.unbind(1))
+		_prologue.tree_exited.connect(_refresh_tracker)
 	_refresh_tracker()
 	_play_prolog()
 
@@ -49,6 +56,9 @@ func _ready() -> void:
 ## Aktiver Auftrag (Hauptauftrag zuerst).
 func _refresh_tracker() -> void:
 	tracker.text = ""
+	if is_instance_valid(_prologue) and _prologue.is_inside_tree():
+		tracker.text = "Prolog: " + _prologue.objective()
+		return
 	if _quests == null:
 		return
 	var active := _quests.active_quests()

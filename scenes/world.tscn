@@ -46,6 +46,7 @@
 [ext_resource type="Script" path="res://scripts/climate_component.gd" id="25_climate"]
 [ext_resource type="Script" path="res://scripts/ecosystem/ecosystem.gd" id="26_ecosystem"]
 [ext_resource type="Resource" path="res://data/ecosystem/fauna_catalog.tres" id="27_fauna"]
+[ext_resource type="PackedScene" path="res://scenes/areas/prologue.tscn" id="28_prologue"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.32, 0.5, 0.78, 1)
@@ -117,6 +118,9 @@ sector_a = &"cathedral_cave"
 sector_b = &"hq"
 area_a_path = NodePath("../TestArena")
 guardian_path = NodePath("../../Guardian")
+
+[node name="Prologue" parent="Areas" instance=ExtResource("28_prologue")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2000, 0, 0)
 
 [node name="WorldMap" type="Node" parent="."]
 script = ExtResource("17_worldmap")

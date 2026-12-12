@@ -13,12 +13,19 @@ extends CharacterBody3D
 ##               Wand und wartet; sobald das Monster kaempft, springt es ab und greift gezielt ein.
 ##   DEFENSIVE   haelt die Stellung (Heimpunkt bzw. beim Gross-Monster) und greift erst an, wenn das
 ##               Monster kaempft, der Guardian die Stellung betritt oder das Rudel angegriffen wird.
+## FLYER (Luft-Add, keine Schwerkraft) kreist im Luftraum ueber seinem Heimpunkt bzw. ueber dem Guardian.
+##   DIVE        kreist hoch ueber dem Ziel, leuchtet auf und stuerzt auf einer festen Bahn auf den
+##               vorausberechneten Punkt: Treffer = Schaden + Stoss. Ausweichen laesst es in den Boden
+##               krachen, ein Treffer im Sturz holt es herunter -> kurz betaeubt am Boden (Konter-Fenster).
+##   AIR_RANGED  haelt Hoehe und Abstand (AIR_HEIGHT/AIR_ORBIT) und stoert aus der Luft mit Momentum-Schuessen.
+##   Haengt ein Guardian-Seil am Flieger (riskantes Grapple-Ziel), greift er sofort an.
 ## Schaden am Guardian toetet vorerst nicht (stoppt bei 1 HP, wie das Klima – es gibt noch keinen Tod).
 
 signal died(creature: Creature, killer: Node)
 signal shot_fired(target: Node3D)
+signal dive_started(target: Node3D)
 
-enum State { IDLE, FLEE, HARASS, ENGAGE, CLING, HOLD }
+enum State { IDLE, FLEE, HARASS, ENGAGE, CLING, HOLD, DIVE }
 
 const GRAVITY := 25.0
 const WANDER_RADIUS := 10.0
@@ -54,6 +61,23 @@ const CLIMB_SPEED := 4.0
 ## Defensiv: Stellungs-Radius; Gross-Monster im Umkreis von GUARD_LINK_RADIUS werden bewacht.
 const DEFEND_RADIUS := 9.0
 const GUARD_LINK_RADIUS := 45.0
+## Flieger: Flughoehe ueber dem Heimpunkt (Spawn), Lenk-Traegheit, Kreis-Tempo um das Ziel (rad/s).
+const FLY_HEIGHT := 9.0
+const AIR_ACCEL := 4.0
+const ORBIT_SPEED := 0.6
+## Sturzflug: Kreis ueber dem Ziel (Hoehe, Radius), Takt, Telegraph, Tempo, Dauer, Treffer, Stoss, Betaeubung.
+const DIVE_HEIGHT := 12.0
+const DIVE_ORBIT := 7.0
+const DIVE_INTERVAL := 3.5
+const DIVE_TELEGRAPH := 0.5
+const DIVE_SPEED := 30.0
+const DIVE_MAX_TIME := 1.2
+const DIVE_HIT_RADIUS := 2.0
+const DIVE_KNOCKBACK := 12.0
+const DIVE_STUN := 1.5
+## Luft-Beschuss: Hoehe ueber dem Ziel und Kreis-Radius (liegt im RANGED_BAND).
+const AIR_HEIGHT := 10.0
+const AIR_ORBIT := 14.0
 
 @export var data: CreatureData
 
@@ -76,6 +100,11 @@ var _flash := 0.0
 var _wall_point := Vector3.ZERO
 var _wall_normal := Vector3.ZERO
 var _climbing := false
+var _orbit := 0.0
+var _dive_cd := DIVE_INTERVAL * 0.5
+var _dive_left := 0.0
+var _dive_dir := Vector3.ZERO
+var _stun_t := 0.0
 var _mat: StandardMaterial3D
 var _visual: MeshInstance3D
 
@@ -117,6 +146,10 @@ func _build_body() -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(s * 0.8, s * 0.7, s * 1.3)
 		mesh = box
+	elif is_flying():
+		var wings := BoxMesh.new()
+		wings.size = Vector3(s * 1.8, s * 0.25, s * 0.8)
+		mesh = wings
 	else:
 		var ball := SphereMesh.new()
 		ball.radius = s * 0.5
@@ -159,6 +192,8 @@ func get_spirit_pillar() -> SpiritData.Pillar:
 func take_hit(damage: float, dir: Vector3, source: Node) -> void:
 	if not is_alive():
 		return
+	if is_diving():
+		_end_dive(DIVE_STUN)  # im Sturz erwischt -> abgefangen
 	hp -= damage
 	_flash = FLASH_TIME
 	velocity += Vector3(dir.x, 0.0, dir.z).normalized() * KNOCKBACK
@@ -183,6 +218,7 @@ func engage() -> void:
 	target = g
 	_climbing = false
 	state = State.ENGAGE
+	_orbit = atan2(global_position.z - g.global_position.z, global_position.x - g.global_position.x)
 
 
 func _die(killer: Node) -> void:
@@ -209,6 +245,8 @@ func _physics_process(delta: float) -> void:
 	_tick(delta)
 	if is_neutral():
 		_think_neutral(delta)
+	elif is_flying():
+		_think_air(delta)
 	else:
 		_think_pack(delta)
 	_move(delta)
@@ -216,6 +254,7 @@ func _physics_process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	_melee_t = maxf(_melee_t - delta, 0.0)
+	_stun_t = maxf(_stun_t - delta, 0.0)
 	_wander_t -= delta
 	if data.drop_interval > 0.0 and drops_left > 0:
 		_drop_t -= delta
@@ -226,9 +265,11 @@ func _tick(delta: float) -> void:
 
 
 func _move(delta: float) -> void:
-	if not is_clinging():
+	if not is_clinging() and (not is_flying() or is_stunned()):
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	if is_diving() and get_slide_collision_count() > 0:
+		_dive_collided(get_slide_collision(0).get_collider())
 
 
 func _process(delta: float) -> void:
@@ -312,9 +353,7 @@ func _nearest_neutral(radius: float) -> Creature:
 
 ## Kampf gegen target; Abbruch, wenn es weg ist oder der Heimpunkt zu weit entfernt liegt.
 func _fight(delta: float) -> void:
-	if target == null or not is_instance_valid(target) or home.distance_to(target.global_position) > LEASH_RADIUS:
-		target = null
-		state = State.IDLE
+	if _target_lost():
 		return
 	if data.behavior == CreatureData.Behavior.RANGED:
 		_fight_ranged(delta)
@@ -360,9 +399,7 @@ func _tick_shot(delta: float) -> void:
 ## Schuss auf den vorausberechneten Punkt (treffsicher auch gegen schwingende Guardians).
 func fire_at(t: Node3D) -> void:
 	var from := global_position + Vector3.UP * data.body_size
-	var aim := t.global_position
-	if t is CharacterBody3D:
-		aim += (t as CharacterBody3D).velocity * from.distance_to(aim) / SHOT_SPEED
+	var aim := _lead_point(t, from, SHOT_SPEED)
 	if not _line_free(from, aim, t):
 		return
 	var shot := MomentumShot.new()
@@ -374,6 +411,14 @@ func fire_at(t: Node3D) -> void:
 	get_parent().add_child(shot)
 	shot.global_position = from
 	shot_fired.emit(t)
+
+
+## Punkt, an dem t sein wird, wenn etwas mit speed von from aus ankommt (Vorhalt).
+static func _lead_point(t: Node3D, from: Vector3, speed: float) -> Vector3:
+	var aim := t.global_position
+	if t is CharacterBody3D:
+		aim += (t as CharacterBody3D).velocity * from.distance_to(aim) / speed
+	return aim
 
 
 func _line_free(from: Vector3, to: Vector3, t: Node3D) -> bool:
@@ -454,7 +499,141 @@ func _think_defensive(delta: float) -> bool:
 	return true
 
 
+# --- Flieger ------------------------------------------------------------------------------
+func is_flying() -> bool:
+	return data.kind == CreatureData.Kind.FLYER
+
+
+func is_diving() -> bool:
+	return state == State.DIVE
+
+
+func is_stunned() -> bool:
+	return _stun_t > 0.0
+
+
+func _think_air(delta: float) -> void:
+	if is_stunned():
+		_brake(delta)
+		return
+	if is_diving():
+		_dive_step(delta)
+		return
+	if state != State.ENGAGE:
+		if nearest_guardian(AGGRO_RADIUS * sight_mult) != null or is_hooked():
+			engage()
+		else:
+			_wander_air(delta)
+		return
+	if _target_lost():
+		return
+	if is_hooked():
+		# Riskantes Grapple-Ziel: wer sich anhaengt, provoziert den naechsten Angriff sofort.
+		_dive_cd = minf(_dive_cd, 0.0)
+		_shot_t = minf(_shot_t, 0.0)
+	if data.behavior == CreatureData.Behavior.DIVE:
+		_fight_dive(delta)
+	else:
+		_fly_to(_orbit_point(AIR_HEIGHT, AIR_ORBIT, delta), data.move_speed, delta)
+		_tick_shot(delta)
+
+
+## Haengt gerade ein Guardian-Seil an diesem Tier?
+func is_hooked() -> bool:
+	for g in get_tree().get_nodes_in_group("guardian"):
+		var hooks: Array = g.get("hooks") if g.get("hooks") is Array else []
+		for h in hooks:
+			if h.active and h.target == self:
+				return true
+	return false
+
+
+func _wander_air(delta: float) -> void:
+	state = State.IDLE
+	if _wander_t <= 0.0:
+		_wander_t = randf_range(WANDER_PAUSE.x, WANDER_PAUSE.y)
+		_wander_to = home + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * WANDER_RADIUS
+	_fly_to(_wander_to, data.move_speed * 0.4, delta)
+
+
+## Kreisbahn um das Ziel in height Metern Hoehe (folgt dem Guardian auch in die Vertikale).
+func _orbit_point(height: float, radius: float, delta: float) -> Vector3:
+	_orbit += ORBIT_SPEED * delta
+	return target.global_position + Vector3(cos(_orbit) * radius, height, sin(_orbit) * radius)
+
+
+## Frei im Raum lenken; bremst kurz vor dem Ziel ab (Geschwindigkeit <= Restweg pro Sekunde).
+func _fly_to(p: Vector3, speed: float, delta: float) -> void:
+	velocity = velocity.move_toward((p - global_position).limit_length(speed), speed * AIR_ACCEL * delta)
+
+
+func _fight_dive(delta: float) -> void:
+	if _telegraph_t >= 0.0:
+		velocity = velocity.move_toward(Vector3.ZERO, data.move_speed * AIR_ACCEL * delta)
+		_telegraph_t -= delta
+		if _telegraph_t < 0.0:
+			start_dive()
+		return
+	_fly_to(_orbit_point(DIVE_HEIGHT, DIVE_ORBIT, delta), data.move_speed, delta)
+	_dive_cd -= delta
+	if _dive_cd <= 0.0 and _line_free(_center(), target.global_position, target):
+		_dive_cd = DIVE_INTERVAL
+		_telegraph_t = DIVE_TELEGRAPH
+
+
+## Sturzflug auf den vorausberechneten Punkt – die Bahn steht fest, Ausweichen lohnt sich.
+func start_dive() -> void:
+	_dive_dir = (_lead_point(target, _center(), DIVE_SPEED) - _center()).normalized()
+	_dive_left = DIVE_MAX_TIME
+	velocity = _dive_dir * DIVE_SPEED
+	state = State.DIVE
+	dive_started.emit(target)
+
+
+func _dive_step(delta: float) -> void:
+	_dive_left -= delta
+	velocity = _dive_dir * DIVE_SPEED
+	if is_instance_valid(target) and _center().distance_to(target.global_position) <= DIVE_HIT_RADIUS:
+		_dive_hit()
+	elif _dive_left <= 0.0:
+		_end_dive(0.0)
+
+
+## Kollision im Sturz: das Ziel = Treffer, alles andere (Boden, Saeule) = Absturz mit Betaeubung.
+func _dive_collided(collider: Object) -> void:
+	if collider == target:
+		_dive_hit()
+	else:
+		_end_dive(DIVE_STUN)
+
+
+func _dive_hit() -> void:
+	disrupt_momentum(target, data.attack_damage)
+	if target is CharacterBody3D:
+		(target as CharacterBody3D).velocity += _dive_dir * DIVE_KNOCKBACK
+	_end_dive(0.0)
+
+
+func _end_dive(stun: float) -> void:
+	state = State.ENGAGE if is_instance_valid(target) else State.IDLE
+	_stun_t = stun
+	velocity = Vector3.ZERO if stun > 0.0 else Vector3.UP * data.move_speed
+
+
+func _center() -> Vector3:
+	return global_position + Vector3.UP * data.body_size * 0.5
+
+
 # --- Hilfen --------------------------------------------------------------------------------
+## Ziel weg oder zu weit vom Heimpunkt -> Kampf abbrechen (true).
+func _target_lost() -> bool:
+	if target != null and is_instance_valid(target) and home.distance_to(target.global_position) <= LEASH_RADIUS:
+		return false
+	target = null
+	state = State.IDLE
+	return true
+
+
 func nearest_guardian(radius: float) -> Node3D:
 	var best: Node3D = null
 	for g in get_tree().get_nodes_in_group("guardian"):

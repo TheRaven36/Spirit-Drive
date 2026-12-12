@@ -6,10 +6,12 @@ extends Resource
 ##   PACK         Kleines spirit-gepraegtes Rudel mit GENAU einem Verhaltensprofil (behavior).
 ##   ALPHA        Grosses Jagd-Monster: jagt neutrale Tiere, hochwertiger Material-Loot.
 ##   SPIRIT_BOSS  Hauptboss mit abgespaltener Spirit-Essenz ("Muttertier" seines Spirits).
+##   FLYER        Luft-Add: bewegt sich frei im Luftraum (Profil DIVE oder AIR_RANGED), riskantes Grapple-Ziel.
 
-enum Kind { NEUTRAL, PACK, ALPHA, SPIRIT_BOSS }
-## Rudel-Profil (nur PACK): Fernkampf mit Momentum-Stoerung, Wandklammern, defensives Eingreifen.
-enum Behavior { NONE, RANGED, WALL_CLING, DEFENSIVE }
+enum Kind { NEUTRAL, PACK, ALPHA, SPIRIT_BOSS, FLYER }
+## Profil eines Klein-Tiers. PACK: Fernkampf mit Momentum-Stoerung, Wandklammern, defensives Eingreifen.
+## FLYER: Sturzflug aus der Hoehe (DIVE) oder Stoer-Beschuss aus der Luft (AIR_RANGED).
+enum Behavior { NONE, RANGED, WALL_CLING, DEFENSIVE, DIVE, AIR_RANGED }
 ## Telegraph beim Verstaerkung-Rufen: Schrei oder meditatives In-sich-Gehen (beides mit Aura).
 enum CallStyle { ROAR, MEDITATE }
 

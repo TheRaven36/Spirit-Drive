@@ -106,12 +106,35 @@ func set_roster(new_spirits: Array[SpiritData]) -> bool:
 	if not is_valid_roster(new_spirits):
 		return false
 	spirits = new_spirits.duplicate()
+	_reset_slots()
+	return true
+
+
+## Prolog: Die Start-Spirits sind noch in ihren Statuen gebunden – Roster leer.
+func clear_spirits() -> void:
+	spirits.clear()
+	_reset_slots()
+
+
+## Befreiten Spirit dazunehmen (Prolog-Statuen). false = Roster voll oder Spirit schon dabei.
+## Der erste Spirit geht aufs Feld und in die Waffe; weitere warten in ihrem Slot.
+func add_spirit(s: SpiritData) -> bool:
+	if s == null or spirits.has(s) or spirits.size() >= ROSTER_SIZE:
+		return false
+	spirits.append(s)
+	if spirits.size() == 1:
+		_reset_slots()
+	else:
+		roster_changed.emit(spirits)
+	return true
+
+
+func _reset_slots() -> void:
 	active_field_spirit_index = 0
 	weapon_socket_spirit_index = 0
 	roster_changed.emit(spirits)
 	field_spirit_changed.emit(field_spirit())
 	weapon_spirit_changed.emit(weapon_spirit())
-	return true
 
 
 ## Genau ROSTER_SIZE verschiedene Spirits – sonst frei kombinierbar (alle Saeulen/Elemente).

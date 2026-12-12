@@ -364,6 +364,16 @@ func _process_locked(delta: float) -> void:
 	move_and_slide()
 
 
+## Werkzeug am Geschirr (GuardianProgress.has_tool); ohne Progress-Komponente immer da.
+func has_tool(slot: String) -> bool:
+	return progress == null or progress.has_tool(slot)
+
+
+## Rueckkehrpunkt fuer Reset (R), z. B. waehrend des Prologs dessen Startpunkt.
+func set_spawn_point(p: Vector3) -> void:
+	_spawn = p
+
+
 ## Mindestens ein gespanntes Seil (lockere Seile im Doppel-Tap-Fenster zaehlen nicht).
 func any_hook_active() -> bool:
 	return hooks.any(func(h: GrappleHook) -> bool: return h.active and not h.slack)
@@ -559,6 +569,8 @@ func _check_wallrun_start(wish: Vector3) -> void:
 # Seile
 # =========================================================================
 func _handle_hook_input(delta: float) -> void:
+	if not has_tool("hook"):
+		return  # Prolog: Haken haengen erst am Guardian-Geschirr
 	if _grace_t >= 0.0:
 		_grace_t += delta
 
@@ -594,6 +606,8 @@ func _handle_hook_input(delta: float) -> void:
 ## das Seil weiterziehen; ein zweiter Klick im Fenster haengt das zweite Seil an dasselbe Ziel.
 ## Ohne zweiten Klick folgt der Schlag am Fensterende.
 func _handle_attack_input(delta: float) -> void:
+	if not has_tool("weapon"):
+		return
 	_attack_held_t += delta
 	if _combat_tap_t >= 0.0:
 		_combat_tap_t += delta

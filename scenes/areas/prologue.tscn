@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/prologue/prologue.gd" id="1_prologue"]
+[ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="2_sector"]
+[ext_resource type="Script" path="res://scripts/prologue/spirit_statue.gd" id="3_statue"]
+
+[node name="Prologue" type="Node3D"]
+script = ExtResource("1_prologue")
+
+[node name="Field" type="Node3D" parent="."]
+script = ExtResource("2_sector")
+size = Vector2(220, 220)
+theme_color = Color(0.4, 0.46, 0.36, 1)
+pillar_count = 0
+pillar_height = Vector2(14, 35)
+landmark_count = 0
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(0, 0, 95)
+
+[node name="KeyDrop" type="Marker3D" parent="."]
+position = Vector3(0, 0, 62)
+
+[node name="Exit" type="Marker3D" parent="."]
+position = Vector3(0, 0, -100)
+
+[node name="Statues" type="Node3D" parent="."]
+
+[node name="FireStatue" type="Area3D" parent="Statues"]
+position = Vector3(-55, 0, -25)
+script = ExtResource("3_statue")
+
+[node name="WaterStatue" type="Area3D" parent="Statues"]
+position = Vector3(0, 0, -70)
+script = ExtResource("3_statue")
+element = 1
+
+[node name="EarthStatue" type="Area3D" parent="Statues"]
+position = Vector3(55, 0, -25)
+script = ExtResource("3_statue")
+element = 2

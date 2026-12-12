@@ -66,6 +66,10 @@ godot --headless --path . --script res://tests/big_monster_test.gd
 godot --headless --path . --script res://tests/ecosystem_test.gd
 # Kleeblatt-Struktur + Weltgrenzen: Themen, Nischen, Freischaltung, Pass-Formen, Strahl-Sonden, Absturz (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/world_bounds_test.gd
+# Prolog: Portal-Schluessel, Ruine, Guardian-Geschirr, Spirit-Statuen + Konfrontationen, Ausgang (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/prologue_test.gd
+# Fliegende Gegner: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/flying_enemy_test.gd
 ```
 
 ## Lokal starten (Windows)
@@ -80,11 +84,13 @@ godot --headless --path . --script res://tests/world_bounds_test.gd
 ```
 scenes/          Szenen (.tscn); scenes/areas/ = streamfähige Areale
 scenes/areas/world/  Whitebox-Sektoren der Kleeblatt-Welt
+scenes/areas/prologue.tscn  Prolog-Areal (Start ueber scenes/main.tscn)
 scenes/transitions/  Felspass-Varianten, abfallende Hoehlen-Abkuerzung, langer Weg
 scenes/ui/       HUD-Szenen (minimal_hud.tscn)
 scripts/         GDScript-Logik (Guardian, Injects, Mobs …)
 scripts/spirits/ Spirit-Daten, Faehigkeiten, Roster-Komponente, Feld-Avatar
-scripts/ecosystem/ Oekosystem: Tierarten-Daten, Klein-Tiere/Rudel, Gross-Monster (Alpha/Boss), Welt-Knoten
+scripts/ecosystem/ Oekosystem: Tierarten-Daten, Klein-Tiere/Rudel/Flieger, Gross-Monster (Alpha/Boss), Welt-Knoten
+scripts/prologue/ Prolog-Ablauf (Prologue) + Spirit-Statuen
 scripts/ui/      HUD-Skripte und -Widgets
 data/spirits/    Die 9 Basis-Spirits (.tres) inkl. Faehigkeiten-Pools
 data/world/      Welt-Graph (kleeblatt_world.tres) + Hardcore-Platzhalter

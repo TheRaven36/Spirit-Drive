@@ -6,9 +6,14 @@ extends Node
 
 signal changed
 
-## Gegenstaende: id -> {name, slot}. slot "" = Beute/Material ohne Ausruestungs-Platz.
+## Gegenstaende: id -> {name, slot, power}. slot "" = Beute/Material ohne Ausruestungs-Platz.
+## power (optional, Standard 1.0): Staerke eines Werkzeugs – Klinge -> Messer-Grundschaden, Haken -> Seil-Reichweite.
+## Haken und Klinge sitzen am Guardian-Geschirr (slot "harness"): ohne Geschirr kein Werkzeug (has_tool).
 ## Material liegt als einzelne Eintraege in Rucksack/Truhe; Kosten zaehlen beides (Truhen-Zugriff).
 const ITEMS := {
+	"guardian_geschirr": {"name": "Guardian-Geschirr", "slot": "harness"},
+	"altes_messer": {"name": "Altes Jagdmesser", "slot": "weapon", "power": 0.7},
+	"alte_haken": {"name": "Alte Hueft-Haken", "slot": "hook", "power": 0.8},
 	"jagdmesser": {"name": "Jagdmesser", "slot": "weapon"},
 	"schwere_klinge": {"name": "Schwere Klinge", "slot": "weapon"},
 	"leder_set": {"name": "Leder-Set", "slot": "armor"},
@@ -25,8 +30,10 @@ const ITEMS := {
 	"alpha_fell": {"name": "Alpha-Fell", "slot": ""},
 	"alpha_horn": {"name": "Alpha-Horn", "slot": ""},
 	"alpha_kern": {"name": "Alpha-Kern", "slot": ""},
+	"feder": {"name": "Feder", "slot": ""},
+	"portal_schluessel": {"name": "Portal-Schluessel", "slot": ""},
 }
-const SLOTS := ["weapon", "armor", "hook"]
+const SLOTS := ["harness", "weapon", "armor", "hook"]
 
 ## Schmiede: id -> {category, name, tier, cost {material: menge}}. Wirkung in _apply_upgrade().
 ## tier = Schmied-Stufe fuer die erste Upgrade-Stufe; jede weitere Schmied-Stufe erlaubt eine mehr.
@@ -60,7 +67,7 @@ var materials := {}
 # Ruinen-Start: nur Grundausruestung, Rest wird geschmiedet.
 var backpack: Array[String] = ["riesen_splitter"]
 var stash: Array[String] = []
-var equipped := {"weapon": "jagdmesser", "armor": "leder_set", "hook": "standard_haken"}
+var equipped := {"harness": "guardian_geschirr", "weapon": "jagdmesser", "armor": "leder_set", "hook": "standard_haken"}
 var consumables := {}
 var upgrade_levels := {}
 
@@ -118,10 +125,41 @@ func equip(id: String) -> bool:
 	if slot == "" or not source.has(id):
 		return false
 	source.erase(id)
-	source.append(equipped[slot])
+	var old: String = equipped.get(slot, "")
+	if old != "":
+		source.append(old)
 	equipped[slot] = id
+	_apply_power(slot, power_of(old) if old != "" else 1.0, power_of(id))
 	changed.emit()
 	return true
+
+
+func power_of(id: String) -> float:
+	return ITEMS.get(id, {}).get("power", 1.0)
+
+
+## Werkzeug (Klinge "weapon" / Haken "hook") nutzbar: Geschirr angelegt und Werkzeug daran.
+func has_tool(slot: String) -> bool:
+	return equipped.get("harness", "") != "" and equipped.get(slot, "") != ""
+
+
+## Prolog-Start: Geschirr, Klinge und Haken fehlen noch (leerer Slot = Staerke 1.0).
+func strip_tools() -> void:
+	for slot: String in ["harness", "weapon", "hook"]:
+		_apply_power(slot, power_of(equipped[slot]), 1.0)
+		equipped[slot] = ""
+	changed.emit()
+
+
+## Werkzeug-Staerke wechselt: Wert relativ umrechnen, damit Schmiede-Upgrades erhalten bleiben.
+func _apply_power(slot: String, old_power: float, new_power: float) -> void:
+	if _guardian == null or is_equal_approx(old_power, new_power):
+		return
+	match slot:
+		"weapon":
+			_guardian.knife.min_damage *= new_power / old_power
+		"hook":
+			_guardian.grapple_range *= new_power / old_power
 
 
 # --- Schmiede / Haendler ---------------------------------------------------

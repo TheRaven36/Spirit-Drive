@@ -587,6 +587,59 @@ call_channel_time = 1.6
 home_sectors = Array[StringName]([&"desert_dunes"])
 boss_order = 9
 
+[sub_resource type="Resource" id="Resource_flyfire"]
+script = ExtResource("1_d6c2m")
+id = &"aschenfalke"
+display_name = "Aschenfalke"
+kind = 4
+max_hp = 40.0
+color = Color(1, 0.45, 0.15, 1)
+regions = Array[int]([2, 6])
+loot = PackedStringArray("feder")
+group_size = Vector2i(1, 2)
+population_max = 8.0
+population_min = 2.0
+behavior = 4
+body_size = 0.9
+move_speed = 12.0
+attack_damage = 6.0
+
+[sub_resource type="Resource" id="Resource_flywater"]
+script = ExtResource("1_d6c2m")
+id = &"nebelschwinge"
+display_name = "Nebelschwinge"
+kind = 4
+element = 1
+max_hp = 35.0
+color = Color(0.35, 0.75, 1, 1)
+regions = Array[int]([3, 4])
+loot = PackedStringArray("feder")
+group_size = Vector2i(1, 2)
+population_max = 8.0
+population_min = 2.0
+behavior = 5
+body_size = 0.8
+move_speed = 10.0
+attack_damage = 2.0
+
+[sub_resource type="Resource" id="Resource_flyearth"]
+script = ExtResource("1_d6c2m")
+id = &"grathabicht"
+display_name = "Grathabicht"
+kind = 4
+element = 2
+max_hp = 50.0
+color = Color(0.8, 0.6, 0.3, 1)
+regions = Array[int]([5])
+loot = PackedStringArray("feder")
+group_size = Vector2i(1, 2)
+population_max = 8.0
+population_min = 2.0
+behavior = 4
+body_size = 1.0
+move_speed = 11.0
+attack_damage = 7.0
+
 [resource]
 script = ExtResource("2_1x5oa")
-creatures = Array[ExtResource("1_d6c2m")]([SubResource("Resource_qjmut"), SubResource("Resource_cot7e"), SubResource("Resource_nyqfa"), SubResource("Resource_sngyr"), SubResource("Resource_omysb"), SubResource("Resource_tn541"), SubResource("Resource_3yfhu"), SubResource("Resource_cladd"), SubResource("Resource_0x1qn"), SubResource("Resource_8nsh2"), SubResource("Resource_g4hww"), SubResource("Resource_abopv"), SubResource("Resource_q8t1u"), SubResource("Resource_8ppr0"), SubResource("Resource_1ljs1"), SubResource("Resource_bypox"), SubResource("Resource_vitgm"), SubResource("Resource_km2oh"), SubResource("Resource_iy8e1"), SubResource("Resource_u8mah"), SubResource("Resource_x7r21"), SubResource("Resource_u7coj"), SubResource("Resource_55e8k"), SubResource("Resource_ni3m8")])
+creatures = Array[ExtResource("1_d6c2m")]([SubResource("Resource_qjmut"), SubResource("Resource_cot7e"), SubResource("Resource_nyqfa"), SubResource("Resource_sngyr"), SubResource("Resource_omysb"), SubResource("Resource_tn541"), SubResource("Resource_3yfhu"), SubResource("Resource_cladd"), SubResource("Resource_0x1qn"), SubResource("Resource_8nsh2"), SubResource("Resource_g4hww"), SubResource("Resource_abopv"), SubResource("Resource_q8t1u"), SubResource("Resource_8ppr0"), SubResource("Resource_1ljs1"), SubResource("Resource_bypox"), SubResource("Resource_vitgm"), SubResource("Resource_km2oh"), SubResource("Resource_iy8e1"), SubResource("Resource_u8mah"), SubResource("Resource_x7r21"), SubResource("Resource_u7coj"), SubResource("Resource_55e8k"), SubResource("Resource_ni3m8"), SubResource("Resource_flyfire"), SubResource("Resource_flywater"), SubResource("Resource_flyearth")])

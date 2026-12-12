@@ -2,7 +2,7 @@ extends SceneTree
 ## Headless-Test Deep Dive 3, Teil 3: Oekosystem in der Kleeblatt-Welt.
 ## Daten + Story-Freischaltung der 9 Spirit-Hauptbosse, Essenz-Rueckgewinnung, Populations-Zyklus
 ## (Erlegen, Nachwachsen, Untergrenze – die Art bleibt), Besiedlung geladener Sektoren (Dichte-Deckel,
-## friedliche Lager, Boss zuhause), Rueckzug ueber monster_only-Wege bis in die Schlafnische und
+## friedliche Lager, Boss zuhause, Luft-Adds in offenen Sektoren), Rueckzug ueber monster_only-Wege bis in die Schlafnische und
 ## Momentum-Stoerung am echten Guardian.
 ## Aufruf: godot --headless --path . --script res://tests/ecosystem_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
@@ -123,7 +123,14 @@ func _test_populate() -> void:
 			and _bigs(camp).is_empty(), "Lager-Sektor bleibt friedlich (nur neutrale Tiere)")
 	var hq := await _load_sector(&"hq")
 	_check(_creatures(hq).is_empty(), "HQ ohne Wildtiere")
-	for n in [node, camp, hq]:
+	var peak := await _load_sector(&"mountain_summit")
+	var flyers := _creatures(peak).filter(func(c: Creature) -> bool: return c.is_flying())
+	_check(not flyers.is_empty() and flyers.all(func(c: Creature) -> bool:
+			return c.global_position.y - peak.global_position.y >= Creature.FLY_HEIGHT * 0.8),
+			"offener Gipfel: %d Luft-Adds in Flughoehe" % flyers.size())
+	_check(_creatures(peak).size() <= Ecosystem.MAX_PER_SECTOR, "Flieger zaehlen zum Dichte-Deckel")
+	_check(not _creatures(node).any(func(c: Creature) -> bool: return c.is_flying()), "enger Stamm-Sektor ohne Flieger")
+	for n in [node, camp, hq, peak]:
 		n.queue_free()
 
 
