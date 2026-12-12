@@ -3,7 +3,7 @@ extends SceneTree
 ## Spawn + Farbe, Live-Wechsel (1 -> 2), FOLLOW_PROTECT, Bodyguard, Hard-Lock-Befehl
 ## (CHASE/ATTACK + Schaden, Ziel-Wechsel), Leine an die Grapple-Reichweite (physischer
 ## Rueckweg, kein Teleport), Rueckruf per Halten (0.5 s) und per Doppelklick, gemerktes Ziel stirbt
-## (freigegeben) -> kein Crash, Spirit kehrt zurueck.
+## (freigegeben) -> kein Crash, Spirit kehrt zurueck; Seil-Ziel stirbt -> Seil haengt weiter, kein Crash.
 ## Aufruf: godot --headless --path . --script res://tests/spirit_entity_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -230,6 +230,21 @@ func _test_target_freed() -> bool:
 	await _frames(60)
 	_check(sp.current_target() == null and sp.state == SpiritEntity.State.FOLLOW_PROTECT,
 			"Spirit laeuft weiter und kehrt zu FOLLOW_PROTECT zurueck")
+	# Seil haengt an einem Gegner-Koerper (z. B. Add des Gross-Monsters), der stirbt.
+	var body := StaticBody3D.new()
+	arena.add_child(body)
+	body.global_position = g.global_position + Vector3(0, 6, -8)
+	var h := g.hook_left
+	h.attach(body.global_position, body, g.global_position, true)
+	var anchor := h.anchor_world()
+	body.free()
+	var rc: Variant = GuardianController.hit_receiver_of(body)
+	_check(rc == null, "hit_receiver_of(freigegeben) = null statt Laufzeitfehler")
+	var ex: Array[RID] = [g.get_rid()]
+	h.update_bends(g.get_world_3d().direct_space_state, g.global_position, Vector3.ZERO, ex, g.grapple_mask)
+	await _frames(10)
+	_check(h.target == null and h.anchor_world().is_equal_approx(anchor), "Seil-Ziel stirbt: Seil haengt am letzten Punkt, kein Fehler")
+	h.release()
 	return true
 
 

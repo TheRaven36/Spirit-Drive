@@ -98,6 +98,8 @@ func ready_ratio() -> float:
 func anchor_world() -> Vector3:
 	if is_instance_valid(target):
 		anchor = target.global_transform * target_offset
+	elif target != null:
+		target = null  # Ziel gestorben/freigegeben: Seil haengt am letzten Punkt weiter
 	return anchor
 
 
@@ -122,7 +124,8 @@ func render_points(hand: Vector3) -> PackedVector3Array:
 func update_bends(space: PhysicsDirectSpaceState3D, pos: Vector3, velocity: Vector3,
 		exclude: Array[RID], mask: int) -> void:
 	var ex := exclude.duplicate()
-	if target is CollisionObject3D:
+	# Erst pruefen: 'is' auf ein freigegebenes Ziel (gestorbener Gegner) ist ein Laufzeitfehler.
+	if is_instance_valid(target) and target is CollisionObject3D:
 		ex.append((target as CollisionObject3D).get_rid())
 
 	# 1) Abwickeln: Spieler ist zurueck auf die andere Seite der Wickel-Ebene

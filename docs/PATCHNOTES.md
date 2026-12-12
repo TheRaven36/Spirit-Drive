@@ -4,6 +4,15 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-12 – Fix: Absturz, wenn der eingehakte Gegner stirbt
+- Crash „Left operand of 'is' is a previously freed instance“ behoben: Hing ein Seil an einem Gegner, der dann
+  starb (z. B. ein gerufenes Add im Groß-Monster-Kampf), prüfte `GrappleHook.update_bends` jeden Frame
+  `target is CollisionObject3D` auf dem gelöschten Objekt. Jetzt erst Gültigkeit prüfen; ein totes Ziel wird
+  vergessen und das Seil hängt am letzten Punkt weiter.
+- Gleiche Fehlerklasse vorsorglich behoben: `GuardianController.hit_receiver_of` (u. a. beim Anflug-Schub auf
+  den Hard-Lock) nimmt das Ziel untypisiert entgegen und liefert für freigegebene Ziele `null`.
+- Regressionstest in `tests/spirit_entity_test.gd` erweitert.
+
 ### 2026-12-12 – Fix: Absturz, wenn ein Gegner stirbt, den der Feld-Spirit gerade im Visier hat
 - Crash „Invalid type in function '_valid' … (previously freed)“ behoben: Stirbt ein Gegner (durch dich oder
   den Spirit), hielt der Feld-Spirit ihn noch als Ziel. Die Prüf-Funktionen hatten einen typisierten Parameter –

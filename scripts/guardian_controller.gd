@@ -1284,8 +1284,9 @@ func _has_line_of_sight(space: PhysicsDirectSpaceState3D, from: Vector3, t: Node
 
 
 ## Wer bekommt den Schaden? Ziel selbst (take_hit) oder Eltern eines LockPoints.
-static func hit_receiver_of(t: Node) -> Node:
-	if t == null:
+## t untypisiert: gemerkte Ziele (Seil, Hard-Lock) koennen schon freigegeben sein (gestorben).
+static func hit_receiver_of(t) -> Node:
+	if not is_instance_valid(t) or not t is Node:
 		return null
 	if t.has_method("take_hit"):
 		return t
