@@ -485,10 +485,11 @@ func _process(delta: float) -> void:
 func _update_label() -> void:
 	if _label == null:
 		return
+	_bar.set_ratio(hp / max_hp)
 	if not is_alive():
 		_label.text = display_name + "  – BESIEGT"
 		return
-	var t := "%s  %d" % [display_name, hp]
+	var t := display_name
 	if armored_zone_count() > 0:
 		t += "\nRUESTUNG %d (%d Zonen)" % [armor_integrity, armored_zone_count()]
 	t += _state_text()

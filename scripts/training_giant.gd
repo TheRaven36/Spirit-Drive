@@ -14,6 +14,8 @@ signal armor_broken
 const FLASH_TIME := 0.15
 const DMG_SHOW_TIME := 1.5
 const LABEL_HEIGHT := 15.0
+## Lebensbalken (Groesse beim Standard-Riesen, skaliert mit size_scale).
+const BAR_SIZE := Vector2(5.0, 0.5)
 ## Element-Glow: Leuchten in der Element-Farbe traegt die Farbe, die Albedo ist abgedunkelt –
 ## sonst waescht das Filmic-Tonemapping helle Albedo + Glow zu Pastell aus.
 const GLOW_ENERGY := 1.0
@@ -39,6 +41,7 @@ var armor_integrity := 0.0
 var _mat: StandardMaterial3D
 var _glow := Color.BLACK
 var _label: Label3D
+var _bar: HealthBar3D
 var _meshes: Array[MeshInstance3D] = []
 var _shapes := {}
 var _flash := 0.0
@@ -82,8 +85,13 @@ func _ready() -> void:
 		_add_part(p[0], p[1] == "box", p[2] * s, p[3] * s)
 	for p: Array in POINTS:
 		_add_lock_point(p[0], p[1] * s, p[2], p[3], p[4] * s)
+	_bar = HealthBar3D.create(BAR_SIZE.x * s, BAR_SIZE.y * s)
+	_bar.position = Vector3(0, LABEL_HEIGHT * s, 0)
+	add_child(_bar)
+	# Text (Name, Ruestung, Zustand) waechst ueber dem Balken nach oben.
 	_label = Label3D.new()
-	_label.position = Vector3(0, LABEL_HEIGHT * s, 0)
+	_label.position = Vector3(0, (LABEL_HEIGHT + BAR_SIZE.y) * s, 0)
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.font_size = 64
@@ -202,10 +210,12 @@ func _process(delta: float) -> void:
 func _set_visible(on: bool) -> void:
 	for m in _meshes:
 		m.visible = on
+	_bar.visible = on
 
 
 func _update_label() -> void:
-	var t := "%s  %d" % [display_name, maxf(hp, 0.0)] if _down_t <= 0.0 else display_name + "  ..."
+	_bar.set_ratio(hp / max_hp)
+	var t := display_name if _down_t <= 0.0 else display_name + "  ..."
 	if is_armored() and _down_t <= 0.0:
 		t += "\nRUESTUNG %d" % armor_integrity
 	if _dmg_show > 0.0:

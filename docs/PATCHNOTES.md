@@ -4,6 +4,17 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-12 – Lebensbalken statt HP-Zahl an allen Gegnern
+- Trainings-Dummy, Trainings-Riesen, Alphas/Bosse (`BigMonster`) und die Fauna (Rudel, Flieger, neutrale Tiere)
+  zeigen ihr Leben jetzt als **Lebensbalken** über dem Kopf statt als Zahl (`HealthBar3D`, Billboard-Shader
+  `assets/shaders/health_bar.gdshader`, ein Material für alle).
+- Jeder Treffer zieht den angerichteten Schaden direkt vom Balken ab; der gerade verlorene Teil leuchtet kurz
+  **gelb** und läuft dann nach. Bei Rüstung zählt nur, was durch die Rüstung kommt.
+- Neutrale Tiere zeigen den Balken erst nach dem ersten Treffer (kein Balken-Wald in der Wildnis);
+  besiegte Gegner blenden ihn aus, Respawn/Heilung füllt ihn sofort wieder.
+- Name, Rüstung, Zustand (z. B. „RUFT“) und „-Schaden“ stehen weiterhin als Text über dem Balken.
+- Neuer Test `tests/health_bar_test.gd`.
+
 ### 2026-12-12 – Deep Dive 5: Prolog (Portal-Schlüssel, Ruinen-Altar, Guardian-Geschirr, Spirit-Statuen) + fliegende Gegner
 **Neuer Einstieg: Prolog-Areal (`scenes/areas/prologue.tscn`, `Prologue`)**
 - F5 startet jetzt `scenes/main.tscn` = `world.tscn` mit aktivem Prolog. `world.tscn` selbst startet wie bisher

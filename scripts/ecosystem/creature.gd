@@ -75,6 +75,11 @@ const DIVE_MAX_TIME := 1.2
 const DIVE_HIT_RADIUS := 2.0
 const DIVE_KNOCKBACK := 12.0
 const DIVE_STUN := 1.5
+## Lebensbalken: Breite relativ zur Koerpergroesse, Abstand ueber dem Koerper (m).
+const BAR_WIDTH := 1.2
+const BAR_MIN_WIDTH := 0.9
+const BAR_THICKNESS := 0.22
+const BAR_GAP := 0.5
 ## Luft-Beschuss: Hoehe ueber dem Ziel und Kreis-Radius (liegt im RANGED_BAND).
 const AIR_HEIGHT := 10.0
 const AIR_ORBIT := 14.0
@@ -107,6 +112,7 @@ var _dive_dir := Vector3.ZERO
 var _stun_t := 0.0
 var _mat: StandardMaterial3D
 var _visual: MeshInstance3D
+var _bar: HealthBar3D
 
 
 ## Neues Tier aus Daten an pos (global, erst nach add_child gesetzt).
@@ -127,6 +133,7 @@ func _ready() -> void:
 	if not is_neutral():
 		add_to_group("pack_creature")
 	_build_body()
+	_add_health_bar()
 
 
 func _build_body() -> void:
@@ -168,6 +175,15 @@ func _build_body() -> void:
 		cs.add_child(lp)
 
 
+## Lebensbalken ueber dem Koerper; neutrale Tiere zeigen ihn erst nach dem ersten Treffer.
+func _add_health_bar() -> void:
+	var s := data.body_size
+	_bar = HealthBar3D.create(maxf(s * BAR_WIDTH, BAR_MIN_WIDTH), BAR_THICKNESS)
+	_bar.position.y = s + BAR_GAP
+	_bar.visible = not is_neutral()
+	add_child(_bar)
+
+
 func is_neutral() -> bool:
 	return data.kind == CreatureData.Kind.NEUTRAL
 
@@ -195,6 +211,8 @@ func take_hit(damage: float, dir: Vector3, source: Node) -> void:
 	if is_diving():
 		_end_dive(DIVE_STUN)  # im Sturz erwischt -> abgefangen
 	hp -= damage
+	_bar.set_ratio(hp / max_hp)
+	_bar.visible = true
 	_flash = FLASH_TIME
 	velocity += Vector3(dir.x, 0.0, dir.z).normalized() * KNOCKBACK
 	if hp <= 0.0:

@@ -7,6 +7,8 @@ signal defeated
 
 const FLASH_TIME := 0.15
 const DMG_SHOW_TIME := 1.2
+const BAR_SIZE := Vector2(1.4, 0.22)
+const BAR_HEIGHT := 1.4
 
 @export var max_hp := 300.0
 @export var respawn_time := 3.0
@@ -19,6 +21,7 @@ var _dmg_show := 0.0
 @onready var _mesh: MeshInstance3D = $Mesh
 @onready var _shape: CollisionShape3D = $Shape
 @onready var _label: Label3D = $HpLabel
+var _bar: HealthBar3D
 var _mat: StandardMaterial3D
 var _flash := 0.0
 var _down_t := 0.0
@@ -33,6 +36,9 @@ func _ready() -> void:
 	_mat.albedo_color = _base_color
 	_mat.emission_enabled = true
 	_mesh.material_override = _mat
+	_bar = HealthBar3D.create(BAR_SIZE.x, BAR_SIZE.y)
+	_bar.position.y = BAR_HEIGHT
+	add_child(_bar)
 	_update_label()
 
 
@@ -81,7 +87,9 @@ func _process(delta: float) -> void:
 
 
 func _update_label() -> void:
-	var t := "%d" % maxf(hp, 0.0) if _down_t <= 0.0 else "..."
+	_bar.set_ratio(hp / max_hp)
+	_bar.visible = _down_t <= 0.0
+	var t := "" if _down_t <= 0.0 else "..."
 	if _dmg_show > 0.0:
-		t += "   -%d" % last_damage
+		t += "-%d" % last_damage
 	_label.text = t

@@ -70,6 +70,8 @@ godot --headless --path . --script res://tests/world_bounds_test.gd
 godot --headless --path . --script res://tests/prologue_test.gd
 # Fliegende Gegner: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/flying_enemy_test.gd
+# Lebensbalken an allen Gegnern: Abzug pro Treffer, Ruestung, Nachlauf, neutrale Tiere (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/health_bar_test.gd
 ```
 
 ## Lokal starten (Windows)

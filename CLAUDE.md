@@ -56,6 +56,7 @@ scripts/
                             Faehigkeiten-Rotation, Heil-Schwelle, Befehlsrat auf C)
   ui/                       MinimalHUD + Widgets (HookIndicator, SpiritSlot),
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
+                            HealthBar3D (Lebensbalken ueber Gegnern, Billboard-Shader + Nachlauf),
                             MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
                             StoryHUD + DayClock (Tag/Nacht-Uhr, Auftrag, Prolog)
   prologue/                 Prologue (Portal-Schluessel, Ruine, Guardian-Geschirr, Statuen + Konfrontationen,
@@ -96,6 +97,7 @@ tests/world_bounds_test.gd    Schleifen-Themen, aeussere Nischen, Arena-Ausbucht
                             Pass-Formen, Strahl-Sonden (lueckenlose Weltgrenze), Decke, Absturz-Rettung
 tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
+tests/health_bar_test.gd      Lebensbalken: Abzug pro Treffer, Ruestung, neutrale Tiere, Nachlauf-Segment
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -127,6 +129,6 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
    squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test,
-   prologue_test, flying_enemy_test.
+   prologue_test, flying_enemy_test, health_bar_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.
