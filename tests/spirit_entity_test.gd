@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless-Test fuer den Feld-Spirit (SpiritEntity, Phase 2B):
 ## Spawn + Farbe, Live-Wechsel (1 -> 2), FOLLOW_PROTECT, Bodyguard, Hard-Lock-Befehl
 ## (CHASE/ATTACK + Schaden, Ziel-Wechsel), Leine an die Grapple-Reichweite (physischer
-## Rueckweg, kein Teleport), Rueckruf per Halten (0.5 s) und per Doppelklick.
+## Rueckweg, kein Teleport), Rueckruf per Halten (0.5 s) und per Doppelklick, gemerktes Ziel stirbt
+## (freigegeben) -> kein Crash, Spirit kehrt zurueck.
 ## Aufruf: godot --headless --path . --script res://tests/spirit_entity_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -41,6 +42,8 @@ func _run() -> void:
 	await _test_leash()
 	await _test_hold_recall()
 	await _test_double_click_recall()
+	# Ein Laufzeitfehler bricht die Funktion still ab (Rueckgabe null) -> muss als Fehler zaehlen.
+	_check(await _test_target_freed() == true, "Ziel-Tod ohne Laufzeitfehler durchgelaufen")
 
 	print("SPIRIT ENTITY TEST: %s" % ("OK" if _fails == 0 else "%d FEHLER" % _fails))
 	quit(1 if _fails > 0 else 0)
@@ -206,6 +209,30 @@ func _test_double_click_recall() -> void:
 
 
 # --- Helfer ---------------------------------------------------------------
+## Regression: Gegner stirbt (queue_free), waehrend Spirit/Guardian ihn noch gemerkt haben. Ein typisierter
+## Parameter warf beim Aufruf "previously freed ... not a subclass" und brach das Spiel ab.
+func _test_target_freed() -> bool:
+	print("Gemerktes Ziel stirbt")
+	await _place(OPEN_SPOT)
+	var dead := Node3D.new()
+	arena.add_child(dead)
+	sp.auto_target = dead
+	sp.guard_target = dead
+	sp.combat_target = dead
+	sp.engaged_target = dead
+	dead.free()
+	var valid: Variant = sp._valid(dead)
+	var picked: Variant = sp._pick(dead, sp.guard_radius, sp.guard_release_radius, sp._dist_to_guardian)
+	var hooked: Variant = g._fire_combat_hook(dead)
+	_check(valid is bool and not valid, "_valid(freigegeben) = false statt Laufzeitfehler")
+	_check(picked == null or is_instance_valid(picked), "_pick ueberspringt das freigegebene Ziel")
+	_check(hooked is bool and not hooked, "Combat-Seil auf freigegebenes Ziel: abgelehnt statt Laufzeitfehler")
+	await _frames(60)
+	_check(sp.current_target() == null and sp.state == SpiritEntity.State.FOLLOW_PROTECT,
+			"Spirit laeuft weiter und kehrt zu FOLLOW_PROTECT zurueck")
+	return true
+
+
 func _mat() -> StandardMaterial3D:
 	return (sp.get_node("Visual/Body") as MeshInstance3D).material_override
 

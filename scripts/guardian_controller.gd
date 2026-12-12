@@ -724,8 +724,9 @@ func _fire_second_hook() -> void:
 
 ## Combat-Seil zum Ziel (Hard-Lock oder Auto-Grab). Sind beide Hueften belegt,
 ## wird ein RMB-Seil dafuer eingeholt – nie ein bestehendes Combat-Seil.
-func _fire_combat_hook(target: Node3D) -> bool:
-	if not is_instance_valid(target):
+## target untypisiert: das Seil-Ziel kann schon freigegeben sein (gestorben).
+func _fire_combat_hook(target) -> bool:
+	if not is_instance_valid(target) or not target is Node3D:
 		return false
 	var p := _lock_point_of(target)
 	if global_position.distance_to(p) > grapple_range:

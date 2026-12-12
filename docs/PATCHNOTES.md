@@ -4,6 +4,14 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-12 – Fix: Absturz, wenn ein Gegner stirbt, den der Feld-Spirit gerade im Visier hat
+- Crash „Invalid type in function '_valid' … (previously freed)“ behoben: Stirbt ein Gegner (durch dich oder
+  den Spirit), hielt der Feld-Spirit ihn noch als Ziel. Die Prüf-Funktionen hatten einen typisierten Parameter –
+  Godot wirft dann schon beim Aufruf mit einem freigegebenen Objekt einen Fehler, bevor die Gültigkeitsprüfung
+  greift. `SpiritEntity._valid/_pick` und `GuardianController._fire_combat_hook` (Doppeltipp aufs Combat-Seil
+  eines toten Ziels) nehmen das Ziel jetzt untypisiert entgegen und verwerfen es sauber.
+- Regressionstest in `tests/spirit_entity_test.gd` (Ziel wird freigegeben, Spirit kehrt zu FOLLOW_PROTECT zurück).
+
 ### 2026-12-11 – Deep Dive 4: Kleeblatt-Weltstruktur, Schwung-Übergänge, Rückzugsnischen, Weltgrenzen
 **Lückenlose Weltgrenzen (kein Herausfallen, kein Abkürzen)**
 - Sektor-Randwände sind jetzt mindestens 60 m hoch und immer 25 m höher als die höchste Säule. Über jedem

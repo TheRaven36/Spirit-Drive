@@ -442,7 +442,8 @@ func _track_grapple_target() -> void:
 
 
 ## Sticky-Auswahl: aktuelles Ziel bleibt bis release, sonst Kandidat mit kleinstem `score`.
-func _pick(cur: Node3D, radius: float, release: float, score: Callable) -> Node3D:
+## cur untypisiert: ein gerade gestorbenes (freigegebenes) Ziel darf hinein, ohne dass der Aufruf crasht.
+func _pick(cur, radius: float, release: float, score: Callable) -> Node3D:
 	if guardian_in_safe_zone():
 		return null
 	if _valid(cur) and _dist_to_guardian(cur) <= release:
@@ -505,8 +506,10 @@ func _is_stuck(delta: float) -> bool:
 	return _stuck_t >= stuck_time
 
 
-func _valid(t: Node3D) -> bool:
-	return t != null and is_instance_valid(t) and _guardian._is_lockable(t)
+## t untypisiert: gemerkte Ziele koennen schon freigegeben sein (Tod durch Guardian oder Spirit) –
+## ein typisierter Parameter wirft dann bereits beim Aufruf einen Fehler, vor is_instance_valid.
+func _valid(t) -> bool:
+	return is_instance_valid(t) and t is Node3D and _guardian._is_lockable(t)
 
 
 func _target_point(t: Node3D) -> Vector3:
