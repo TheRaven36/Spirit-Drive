@@ -200,7 +200,12 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var hook_shot_speed := 600.0
 
 const RESPAWN_Y := -40.0
-const MAX_ROPE_SEGMENTS := 32
+const MAX_ROPE_SEGMENTS := 160
+## Seil-Optik: Unterteilung je Seilstueck, Schwingung nach dem Einrasten, Durchhang bei lockerem Seil.
+const ROPE_SUBDIV := 8
+const ROPE_WOBBLE_DECAY := 3.0
+const ROPE_WOBBLE_AMP := 0.06
+const ROPE_SAG := 0.08
 ## Hueft-Werfer relativ zur Spieler-Mitte (seitlich / Hoehe).
 const HIP_SIDE := 0.38
 const HIP_UP := -0.15
@@ -212,6 +217,9 @@ const ROPE_COLOR_TURBO := Color(1.0, 0.8, 0.3)
 ## Abklingen von Kamera-Wackeln (Einheiten/s) und FOV-Kick (1/s).
 const SHAKE_DECAY := 3.5
 const FOV_KICK_DECAY := 7.0
+## Kamera-Schraeglage (rad) bei voller Quer-Geschwindigkeit in der Luft – Kurven fuehlen sich schneller an.
+const CAM_ROLL_MAX := 0.07
+const CAM_ROLL_SPEED_REF := 45.0
 
 @onready var cam_rig: Node3D = $CameraRig
 @onready var cam_pitch: Node3D = $CameraRig/Pitch
@@ -1446,6 +1454,10 @@ func _update_camera_juice(delta: float) -> void:
 	_fov_kick = lerpf(_fov_kick, 0.0, 1.0 - exp(-FOV_KICK_DECAY * delta))
 	camera.h_offset = randf_range(-1.0, 1.0) * _shake
 	camera.v_offset = randf_range(-1.0, 1.0) * _shake
+	# Schraeglage in der Luft/am Seil: neigt sich in die Querbewegung (rollt nur um die Blickachse).
+	var lateral := 0.0 if is_on_floor() else velocity.dot(cam_rig.global_basis.x) / CAM_ROLL_SPEED_REF
+	var roll := -clampf(lateral, -1.0, 1.0) * CAM_ROLL_MAX
+	camera.rotation.z = lerpf(camera.rotation.z, roll, 1.0 - exp(-4.0 * delta))
 
 
 ## Sichtbarer Hakenflug: Spitze wandert mit hook_shot_speed zum Anker, dann Einrast-Signal.
@@ -1456,6 +1468,7 @@ func _advance_hook_shots(delta: float) -> void:
 		var dist := maxf(global_position.distance_to(h.anchor_world()), 0.5)
 		h.shot = minf(h.shot + delta * hook_shot_speed / dist, 1.0)
 		if h.shot >= 1.0:
+			h.wobble = 1.0
 			hook_latched.emit(h)
 
 
@@ -1550,12 +1563,15 @@ func _update_ropes(origin: Vector3, b: float) -> void:
 	var right := cam_rig.global_basis.x
 	var hip_up := lerpf(HIP_UP, -0.35, b)  # Werfer sitzen an der Huefte
 	var n := 0
+	var dt := get_process_delta_time()
 	for h in hooks:
 		if not h.active:
 			continue
+		h.wobble = maxf(h.wobble - dt * ROPE_WOBBLE_DECAY, 0.0)
 		var color := _rope_color(h)
 		var pts := _clip_rope(h.render_points(origin + Vector3.UP * hip_up + right * _hip_side(h)), h.shot)
 		h.visual_tip = pts[-1]
+		pts = _shape_rope(pts, h)
 		for i in pts.size() - 1:
 			var seg := pts[i + 1] - pts[i]
 			if n >= MAX_ROPE_SEGMENTS or seg.length() < 0.01:
@@ -1564,6 +1580,33 @@ func _update_ropes(origin: Vector3, b: float) -> void:
 			_rope_mm.set_instance_color(n, color)
 			n += 1
 	_rope_mm.visible_instance_count = n
+
+
+## Seil unterteilen und formen: abklingende Welle nach dem Einrasten (seitlich zum Blick),
+## Durchhang nach unten, solange das Seil locker haengt (Doppel-Tap-Fenster). Nur Optik.
+func _shape_rope(pts: PackedVector3Array, h: GrappleHook) -> PackedVector3Array:
+	var total := 0.0
+	for i in pts.size() - 1:
+		total += pts[i].distance_to(pts[i + 1])
+	var wave := h.wobble * h.wobble * ROPE_WOBBLE_AMP * minf(total, 25.0)
+	var sag := ROPE_SAG * total if h.slack else 0.0
+	if wave < 0.005 and sag < 0.005:
+		return pts
+	var fwd := aim_forward()
+	var out := PackedVector3Array([pts[0]])
+	var walked := 0.0
+	for i in pts.size() - 1:
+		var seg := pts[i + 1] - pts[i]
+		var side := seg.cross(fwd).normalized()
+		for k in range(1, ROPE_SUBDIV + 1):
+			var p := pts[i] + seg * (float(k) / ROPE_SUBDIV)
+			var t := (walked + seg.length() * float(k) / ROPE_SUBDIV) / maxf(total, 0.001)
+			var bell := sin(t * PI)  # Enden (Huefte, Anker) bleiben fest
+			p += side * wave * bell * sin(t * 9.0 - _clock * 40.0)
+			p += Vector3.DOWN * sag * bell
+			out.append(p)
+		walked += seg.length()
+	return out
 
 
 ## Seil-Punktkette nur bis zum Anteil `frac` der Gesamtlaenge (Hakenflug).

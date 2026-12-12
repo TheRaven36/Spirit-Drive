@@ -37,6 +37,8 @@ var pull := Vector3.ZERO    # Zugkraft dieser Winde im letzten Frame (m/s²)
 var shot := 1.0
 ## Aktuelle Hakenspitze in der Welt (fuer Hakenkopf-Mesh und FX).
 var visual_tip := Vector3.ZERO
+## Schwingung des Seils nach dem Einrasten (1 -> 0, nur Optik).
+var wobble := 0.0
 ## Nachlade-Zeit des Werfers nach dem Einholen (s) – setzt der GuardianController.
 var cooldown_time := 0.0
 var cooldown_left := 0.0

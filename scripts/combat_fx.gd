@@ -5,6 +5,7 @@ extends Node3D
 ##   Hakenflug ...... sichtbarer Hakenkopf an der Seilspitze (GrappleHook.shot / visual_tip)
 ##   Einrasten ...... Funken am Anker; am Gegner groesser + FOV-Kick + kurzes Wackeln
 ##   Anflug-Spur .... leuchtendes Band hinter dem Guardian bei hohem Tempo / im Combat-Anflug
+##   Nachbilder ..... halbtransparente Abbilder der aktuellen Pose im Combat-Anflug und bei schnellen Schlaegen
 ##   Speedlines ..... Bildschirm-Streifen, Staerke = Tempo (Shader assets/shaders/speed_lines.gdshader)
 ##   Slash-Bogen .... Sichel in Klingenfarbe, Groesse + Helligkeit wachsen mit dem Anflug-Tempo
 ##   Treffer ........ Funken, Licht-Blitz, Kreuz-Schnitt (ab hohem Tempo), Hit-Stop + Kamera-Wackeln
@@ -35,6 +36,9 @@ const ARC_SPAN := 3.6
 const ARC_INNER := 0.45
 const ARC_SEGMENTS := 28
 const HITSTOP_SCALE := 0.06
+## Nachbilder: Abstand (s) und Lebensdauer (s).
+const GHOST_EVERY := 0.05
+const GHOST_LIFE := 0.25
 ## Staub beim Landen ab diesem Fall-Tempo (m/s), Kamera-Wackeln ab einer harten Landung.
 const LAND_DUST_MIN := 6.0
 const HARD_LANDING := 22.0
@@ -54,6 +58,8 @@ var _hitstop_until := 0
 var _was_floor := true
 var _fall_speed := 0.0
 var _wall_dust_t := 0.0
+var _ghost_t := 0.0
+var _body: MeshInstance3D
 static var _headless := DisplayServer.get_name() == "headless"
 
 
@@ -62,6 +68,8 @@ func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_arc_mesh = _build_arc_mesh()
+	var bodies := guardian.find_children("Body", "MeshInstance3D", true, false)
+	_body = bodies.front() as MeshInstance3D if not bodies.is_empty() else null
 	_build_hook_heads()
 	_build_speed_lines()
 	_build_trail()
@@ -83,6 +91,29 @@ func _process(delta: float) -> void:
 	_speed_mat.set_shader_parameter("tint", Color.WHITE.lerp(guardian.knife.trail_color, 0.35) if dash else Color.WHITE)
 	_update_trail(delta, dash or k > 0.05)
 	_update_ground_fx(delta)
+	var fast_slash := guardian.knife.swing_progress >= 0.0 and guardian.knife.swing_speed() > fx_speed_min
+	_update_ghosts(delta, dash or fast_slash)
+
+
+## Nachbild der aktuellen Pose (Skinning eingefroren), blendet schnell aus.
+func _update_ghosts(delta: float, emit: bool) -> void:
+	_ghost_t -= delta
+	if not emit or _ghost_t > 0.0 or _body == null or guardian.first_person or _headless:
+		return
+	_ghost_t = GHOST_EVERY
+	var mi := MeshInstance3D.new()
+	mi.mesh = _body.bake_mesh_from_current_skeleton_pose()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var col := guardian.knife.trail_color if guardian.combat_hook() or guardian.knife.swing_progress >= 0.0 \
+			else GuardianController.ROPE_COLOR
+	var mat := _glow_mat(col, 1.3)
+	mat.albedo_color.a = 0.35
+	mi.material_override = mat
+	add_child(mi)
+	mi.global_transform = _body.global_transform
+	var tw := mi.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, GHOST_LIFE)
+	tw.tween_callback(mi.queue_free)
 
 
 ## Landung, Absprung und Wall-Run-Staub (Zustandswechsel des Guardians).

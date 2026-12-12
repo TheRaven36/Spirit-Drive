@@ -21,6 +21,9 @@ extends Node
 @export var spin_slash_speed := 28.0
 ## Maximale Koerper-Neigung in Flugrichtung (rad) am Seil / im Anflug.
 @export var max_flight_pitch := 1.25
+## Seil in der Luft losgelassen ab diesem Tempo (m/s) -> Salto (nur Optik).
+@export var flip_min_speed := 18.0
+@export var flip_time := 0.5
 
 const LEFT := ["LeftUpperArm", "LeftLowerArm", "LeftHand"]
 const RIGHT := ["RightUpperArm", "RightLowerArm", "RightHand"]
@@ -51,6 +54,9 @@ var _lat_acc := 0.0
 var _spin := 0.0
 ## 1 = Koerper kippt um die Fuesse (Boden), 0 = um den Schwerpunkt (Luft/Seil).
 var _foot_pivot := 1.0
+## Salto nach dem Loslassen: Fortschritt (s), -1 = keiner.
+var _flip_t := -1.0
+var _flip_angle := 0.0
 
 
 func _ready() -> void:
@@ -63,6 +69,15 @@ func _ready() -> void:
 		for i in skeleton.get_bone_count():
 			_cur[i] = Quaternion.IDENTITY
 		_attach_knife.call_deferred()
+	guardian.hook_released.connect(_on_hook_released)
+
+
+## Seil in voller Fahrt in der Luft losgelassen (kein anderes Seil mehr) -> Salto vorwaerts.
+func _on_hook_released(h: GrappleHook) -> void:
+	if h.combat or guardian.is_on_floor() or guardian.hooks_out() > 0 \
+			or guardian.velocity.length() < flip_min_speed:
+		return
+	_flip_t = 0.0
 
 
 ## Third-Person-Klinge in die rechte Hand haengen (BoneAttachment3D folgt dem Knochen ohne Verzoegerung).
@@ -99,6 +114,7 @@ func _process(delta: float) -> void:
 	else:
 		tilt = _pose_air(vel)
 	tilt += _pose_slash()
+	_pose_flip(delta)
 	_pose_scarf(local_vel)
 	var grounded := guardian.is_on_floor() or guardian.state == GuardianController.State.WALLRUN
 	_foot_pivot = lerpf(_foot_pivot, 1.0 if grounded else 0.0, 1.0 - exp(-10.0 * delta))
@@ -306,6 +322,7 @@ const SLASH_KEYS := [
 
 func _pose_slash() -> Vector3:
 	_spin = 0.0
+	_flip_angle = 0.0
 	var p := guardian.knife.swing_progress
 	if p < 0.0:
 		return Vector3.ZERO
@@ -337,6 +354,28 @@ func _pose_slash() -> Vector3:
 	return Vector3(-0.25 * strike * hold, 0, 0)
 
 
+## Salto: Knie anziehen, Koerper einmal nach vorne drehen. Bricht ab bei Boden, Seil oder Schlag.
+func _pose_flip(delta: float) -> void:
+	if _flip_t < 0.0:
+		return
+	if guardian.is_on_floor() or guardian.any_hook_active() or guardian.knife.swing_progress >= 0.0:
+		_flip_t = -1.0
+		return
+	_flip_t += delta
+	var t := clampf(_flip_t / flip_time, 0.0, 1.0)
+	if t >= 1.0:
+		_flip_t = -1.0
+		return
+	var tuck := sin(t * PI)
+	_mirror("UpperLeg", Vector3(1.6 * tuck, 0, 0.1))
+	_mirror("LowerLeg", Vector3(-2.2 * tuck, 0, 0))
+	_mirror("UpperArm", Vector3(0.8 * tuck, 0, 0.3))
+	_mirror("LowerArm", Vector3(1.4 * tuck, 0, 0))
+	_rot("Spine", Vector3(-0.5 * tuck, 0, 0))
+	# Direkt (ungeglaettet) -> volle Umdrehung ohne Nachziehen
+	_flip_angle = -TAU * ease(t, -1.8)
+
+
 func _pose_scarf(lv: Vector3) -> void:
 	var speed := lv.length()
 	var lift := clampf(speed / 25.0, 0.0, 1.0)
@@ -361,7 +400,7 @@ func _apply(delta: float, tilt: Vector3) -> void:
 	skeleton.set_bone_pose_position(hips, skeleton.get_bone_rest(hips).origin + Vector3.UP * _hips_y)
 	# Koerper-Neigung: Pitch/Roll geglaettet, Slash-Drehung direkt
 	_rig_tilt = _rig_tilt.lerp(tilt, 1.0 - exp(-8.0 * delta))
-	rig.rotation = Vector3(_rig_tilt.x, 0, _rig_tilt.z + _spin)
+	rig.rotation = Vector3(_rig_tilt.x + _flip_angle, 0, _rig_tilt.z + _spin)
 	# Am Boden um die Fuesse kippen (Fuesse bleiben stehen), in der Luft um den Schwerpunkt.
 	var feet := Vector3.DOWN * FEET_BELOW_CENTER
 	rig.position = (feet - rig.basis * feet) * _foot_pivot

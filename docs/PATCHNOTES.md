@@ -43,6 +43,16 @@ Neueste Einträge immer oben.
 - Slash-Bogen liegt quer zum Blick (aus der Verfolger-Kamera gut sichtbar) und läuft auf Brusthöhe vor dem Guardian durch.
 - Max. FOV bei Tempo von 102° auf 96° gesenkt, damit der Charakter im Bild bleibt.
 - Licht: AgX-Tonemapping, SSAO, dezenter Bloom, etwas mehr Kontrast/Sättigung, wärmere Sonne, kräftigerer Himmel.
+- **Nachbilder:** Im Combat-Anflug und bei schnellen Schlägen bleiben halbtransparente Abbilder der Pose in Klingenfarbe zurück.
+- Dunkle Rand-Vignette bei hohem Tempo (Tunnelblick), leichte Kamera-Schräglage in Querbewegungen in der Luft.
+
+**Schwingen**
+- Seil schwingt nach dem Einrasten sichtbar nach und hängt im Doppel-Tap-Fenster durch (nur Optik).
+- Seil in voller Fahrt (ab 18 m/s) in der Luft losgelassen → **Salto vorwärts** mit angezogenen Knien
+  (bricht ab, sobald ein neues Seil greift, man landet oder schlägt).
+
+**Tests:** neue Suite `tests/guardian_feel_test.gd` (Skelett/Knochen, Laufzyklus, Slash-Arm, Hakenflug + Einrasten,
+Auto-Schlag mit vollem Tempo + Durchflug, Effekte räumen sich auf, Uhr oben rechts, Tab-Übersicht, Tempo-Anzeige).
 
 **HUD aufgeräumt**
 - Große Uhr in der Mitte entfernt → kompakte Uhr **oben rechts**, darunter der Auftrag als rechtsbündiger Ziel-Tracker.

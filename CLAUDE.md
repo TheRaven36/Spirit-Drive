@@ -16,7 +16,8 @@ scenes/homebase_outpost.tscn  Homebase-Prefab: SafeZone, Zimmer (Truhe + Ausrues
 scenes/organic_transition_tunnel.tscn  3D-Grapple-Tunnel mit asynchronem Loading Gate
 scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn)
 scenes/spirits/spirit_entity.tscn  Feld-Spirit (Greybox-Kapsel, Hitbox)
-scenes/ui/minimal_hud.tscn  Minimal-HUD (HP, Haken, Spirit-Slots, Steuerungs-Overlay auf +)
+scenes/ui/minimal_hud.tscn  Minimal-HUD (Haken-Klammern am Fadenkreuz, Tempo + HP unten Mitte, Spirit-Slots,
+                            Uebersicht auf Tab/+: Tastenbelegung + Status + Live-Werte)
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
 scenes/areas/               Streamfaehige Areale (keine Megaszene); prologue.tscn = Prolog-Areal
 scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ mit Homebase-Prefab als Camp;
@@ -24,13 +25,17 @@ scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ m
 scenes/transitions/         rock_pass_{canyon,gorge,serpentine,steep}.tscn (Pass-Varianten),
                             sloped_cave_shortcut.tscn, long_trail_transition.tscn (langer RockPass)
 scripts/
-  guardian_controller.gd    Spieler: Movement, Wall-Run, Seilphysik, Kamera
+  guardian_controller.gd    Spieler: Movement, Wall-Run, Seilphysik, Kamera (Wackeln/FOV-Kick/Schraeglage),
+                            Auto-Schlag beim Anflug, Durchschnitt, Seil-Optik (Hakenflug, Welle, Durchhang)
+  guardian_animator.gd      Prozedurale Animation des Guardian-Modells (Knochen je Zustand, Slash, Salto, Schal)
+  combat_fx.gd              Kampf-/Bewegungs-FX: Hakenkopf, Einrasten, Slash-Bogen, Treffer + Hit-Stop,
+                            Speedlines, Spur, Nachbilder, Staub
   guardian_input.gd         Input-Actions zur Laufzeit (Tastatur/Maus + Xbox)
   grapple_hook.gd           Ein Seil: Anker, Ziel, Knickpunkte (Bending)
   knife_combat.gd           Jagdmesser: Combo, Treffer, Momentum-Schaden
   lock_point.gd             Anvisierbarer Trefferpunkt an Gegnern
   lock_reticle.gd           Hard-Lock-Rahmen (HUD)
-  debug_hud.gd              Fadenkreuz + Debug-Werte (oben rechts)
+  debug_hud.gd              DebugHUD: gezeichnetes Fadenkreuz + Lock-Rahmen; Live-Werte fuer die Uebersicht
   health_component.gd       Lebenspunkte (Komponente, Signal health_changed)
   status_effects.gd         Elementar-Zustaende am Ziel (lazy Kind "StatusEffects"): Nass/Brennend/Frost/
                             Geladen/Geschwaecht, Combos, Partikel + Tint am Monster
@@ -58,7 +63,7 @@ scripts/
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             HealthBar3D (Lebensbalken ueber Gegnern, Billboard-Shader + Nachlauf),
                             MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
-                            StoryHUD + DayClock (Tag/Nacht-Uhr, Auftrag, Prolog)
+                            StoryHUD + DayClock (kompakte Uhr + Auftrag oben rechts, Prolog-Zeilen)
   prologue/                 Prologue (Portal-Schluessel, Ruine, Guardian-Geschirr, Statuen + Konfrontationen,
                             Lichtimpuls, Ausgang), SpiritStatue (leuchtet mit Geschirr, [F] aktivieren)
   ecosystem/                CreatureData + FaunaCatalog (Arten-Daten), Creature (neutrale Fauna + Rudel:
@@ -75,7 +80,9 @@ scripts/
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
 data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 3 Flieger, Alphas, 9 Spirit-Hauptbosse)
-assets/shaders|models|textures
+assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
+assets/shaders              health_bar, proto_grid, slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines)
+tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
 tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
@@ -98,6 +105,7 @@ tests/world_bounds_test.gd    Schleifen-Themen, aeussere Nischen, Arena-Ausbucht
 tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
 tests/health_bar_test.gd      Lebensbalken: Abzug pro Treffer, Ruestung, neutrale Tiere, Nachlauf-Segment
+tests/guardian_feel_test.gd   Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, FX, HUD/Uebersicht
 tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
@@ -129,6 +137,6 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
    squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test,
-   prologue_test, flying_enemy_test, health_bar_test.
+   prologue_test, flying_enemy_test, health_bar_test, guardian_feel_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

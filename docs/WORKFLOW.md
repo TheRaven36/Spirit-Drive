@@ -72,6 +72,8 @@ godot --headless --path . --script res://tests/prologue_test.gd
 godot --headless --path . --script res://tests/flying_enemy_test.gd
 # Lebensbalken an allen Gegnern: Abzug pro Treffer, Ruestung, Nachlauf, neutrale Tiere (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/health_bar_test.gd
+# Guardian-Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, FX, HUD-Uebersicht (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/guardian_feel_test.gd
 ```
 
 ## Lokal starten (Windows)
@@ -97,7 +99,8 @@ scripts/ui/      HUD-Skripte und -Widgets
 data/spirits/    Die 9 Basis-Spirits (.tres) inkl. Faehigkeiten-Pools
 data/world/      Welt-Graph (kleeblatt_world.tres) + Hardcore-Platzhalter
 data/ecosystem/  fauna_catalog.tres (neutrale Fauna, 9 Rudel, Alphas, 9 Spirit-Hauptbosse)
-assets/          shaders/, models/, textures/ …
+assets/          shaders/, models/ (guardian.glb), textures/ …
+tools/           build_guardian_model.gd (erzeugt guardian.glb), UID-Fix
 tests/           Headless-Tests
 docs/            WORKFLOW.md, PATCHNOTES.md
 ```

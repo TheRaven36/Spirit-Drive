@@ -23,5 +23,8 @@ void fragment() {
 	float inner = mix(0.62, 0.32, strength) + rnd * 0.12;
 	float radial = smoothstep(inner, inner + 0.25, r);
 	float a = thin * radial * flick * strength * 0.4;
-	COLOR = vec4(tint.rgb, a);
+	// Dunkle Vignette am Rand -> Tunnelblick bei hohem Tempo
+	float vig = smoothstep(0.42, 0.9, r) * strength * 0.3;
+	float alpha = a + vig * (1.0 - a);
+	COLOR = vec4(tint.rgb * (a / max(alpha, 0.001)), alpha);
 }
