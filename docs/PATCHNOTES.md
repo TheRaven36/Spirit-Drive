@@ -4,6 +4,21 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-13 – Beute fällt zu Boden, Staub & Brocken an Wand und Boden
+**Monster-Beute fällt runter**
+- Beute (`LootPickup.drop`) springt beim Erlegen kurz hoch, fällt mit Schwerkraft, prallt einmal ab und bleibt
+  knapp über dem Boden liegen – auch wenn ein Flieger in der Luft stirbt. Liegende Beute dreht sich und wippt.
+  Ohne Boden (Abgrund) verschwindet sie nach 8 s.
+
+**Staub & Brocken (`CombatFX`)**
+- **Landung**: Staubwolke wächst mit dem Aufprall-Tempo (Fall + Schwung): flacher Ring, aufsteigender Pilz,
+  bei Schwung ein Spritzer in Laufrichtung; ab mittlerem Tempo fliegen Gesteinsbrocken und eine Staub-Schockwelle.
+  Auch kleine Hüpfer wirbeln jetzt etwas Staub auf.
+- **Wand**: beim Ansetzen zum Wall-Run eine Staubwolke aus der Wand + Brocken; während des Laufs Staubfahne an den
+  Füßen und rieselndes Geröll (mehr bei mehr Tempo); beim Abspringen ein Staubstoß.
+- **Laufen**: ab hohem Tempo zieht eine Staubfahne hinter den Füßen her.
+- Staub sind jetzt weiche Billboard-Puffs (radialer Verlauf, weicher Übergang an Boden/Wand) statt harter Kugeln.
+
 ### 2026-12-13 – Sanctuary statt Enge-Raum, logischer Wall-Run, Felsstürze am Eingang, Geister-Spirits, Atmosphäre
 **Wall-Run (Haltung korrigiert)**
 - Der Guardian lehnte sich bisher **in** die Wand. Jetzt wie beim echten Wandlauf: Füße stemmen sich gegen die Wand

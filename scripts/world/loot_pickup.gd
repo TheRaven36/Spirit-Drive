@@ -3,6 +3,8 @@ extends Area3D
 ## Aufsammelbares Material draussen (Holz, Stein, Dung, Riesen-Splitter): Guardian beruehrt es ->
 ## eine Einheit in den Rucksack. scatter() verteilt Pickups beim Laden eines Sektors in die
 ## saeulenfreien Zonen vor den Exits (WhiteboxSector haelt dort CLEAR_RADIUS frei).
+## drop() wirft Beute von Monstern hoch: sie faellt mit Schwerkraft, prallt kurz ab und bleibt
+## HEIGHT ueber dem Boden liegen (auch wenn ein Flieger in der Luft stirbt).
 
 const RADIUS := 1.2
 const SIZE := 0.6
@@ -19,7 +21,24 @@ const COLORS := {
 	"feder": Color(0.95, 0.9, 0.8),
 }
 
+## Beute-Wurf: Hoch-Impuls, seitliche Streuung, Schwerkraft, Abprall-Faktor, Mindest-Tempo fuer Abprall.
+const POP_UP := Vector2(4.0, 7.0)
+const POP_SIDE := 3.0
+const GRAVITY := 25.0
+const BOUNCE := 0.35
+const BOUNCE_MIN := 4.0
+## Ohne Boden (Abgrund) nach dieser Fallzeit entfernen.
+const FALL_MAX := 8.0
+## Liegend: Drehung (rad/s) und Wippen (Hoehe, Frequenz).
+const SPIN := 1.6
+const BOB := Vector2(0.12, 2.2)
+
 @export var item := "holz"
+var velocity := Vector3.ZERO
+var falling := false
+var _mesh: MeshInstance3D
+var _t := randf() * TAU
+var _fall_t := 0.0
 
 
 func _ready() -> void:
@@ -37,10 +56,62 @@ func _ready() -> void:
 	mat.emission_enabled = true
 	mat.emission = mat.albedo_color * 0.4
 	box.material = mat
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = box
-	add_child(mesh)
+	_mesh = MeshInstance3D.new()
+	_mesh.mesh = box
+	add_child(_mesh)
 	body_entered.connect(_on_body_entered)
+
+
+## Beute an pos fallen lassen: springt hoch und faellt auf den Boden.
+static func drop(parent: Node, item_name: String, pos: Vector3) -> LootPickup:
+	var p := LootPickup.new()
+	p.item = item_name
+	p.falling = true
+	var side := Vector2.from_angle(randf() * TAU) * randf_range(0.5, 1.0) * POP_SIDE
+	p.velocity = Vector3(side.x, randf_range(POP_UP.x, POP_UP.y), side.y)
+	parent.add_child(p)
+	p.global_position = pos
+	return p
+
+
+func _physics_process(delta: float) -> void:
+	if not falling:
+		return
+	velocity.y -= GRAVITY * delta
+	_fall_t += delta
+	if _fall_t > FALL_MAX:
+		queue_free()
+		return
+	var step := velocity * delta
+	var hit := _ground_below(step)
+	if hit.is_empty() or velocity.y > 0.0:
+		global_position += step
+		return
+	global_position = hit.position + Vector3.UP * HEIGHT
+	if -velocity.y > BOUNCE_MIN:
+		velocity = Vector3(velocity.x * 0.5, -velocity.y * BOUNCE, velocity.z * 0.5)
+	else:
+		falling = false
+
+
+## Boden unter dem naechsten Schritt (Strahl bis HEIGHT unter die Unterkante); Figuren ignorieren.
+func _ground_below(step: Vector3) -> Dictionary:
+	var from := global_position + Vector3(step.x, 0.0, step.z)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (HEIGHT - step.y))
+	var space := get_world_3d().direct_space_state
+	for i in 4:
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or not (hit.collider is CharacterBody3D):
+			return hit
+		q.exclude = q.exclude + [hit.rid]
+	return {}
+
+
+## Liegende Beute dreht sich und wippt, damit sie auffaellt.
+func _process(delta: float) -> void:
+	_t += delta
+	_mesh.rotation.y = _t * SPIN
+	_mesh.position.y = 0.0 if falling else sin(_t * BOB.y) * BOB.x
 
 
 func _on_body_entered(body: Node3D) -> void:

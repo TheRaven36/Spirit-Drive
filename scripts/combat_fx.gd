@@ -55,9 +55,21 @@ const HITSTOP_SCALE := 0.06
 const GHOST_EVERY := 0.05
 const GHOST_LIFE := 0.25
 ## Staub beim Landen ab diesem Fall-Tempo (m/s), Kamera-Wackeln ab einer harten Landung.
-const LAND_DUST_MIN := 6.0
+const LAND_DUST_MIN := 3.0
 const HARD_LANDING := 22.0
-const DUST_COLOR := Color(0.85, 0.87, 0.9, 0.4)
+## Aufprall-Tempo (Fall + halbe Waagerechte), ab dem die Staubwolke voll ist; ab LAND_DEBRIS fliegen Brocken.
+const LAND_FULL := 45.0
+const LAND_DEBRIS := 0.35
+const DUST_COLOR := Color(0.82, 0.8, 0.76, 0.8)
+## Kantenlaenge eines Staub-Puffs (m) bei Skalierung 1.
+const DUST_PUFF := 1.0
+const DEBRIS_COLOR := Color(0.42, 0.4, 0.38)
+## Wall-Run: Staub-Takt, Brocken-Takt; Laufstaub am Boden ab diesem Tempo.
+const WALL_FULL := 35.0
+const WALL_DUST_EVERY := 0.05
+const WALL_DEBRIS_EVERY := 0.22
+const RUN_DUST_SPEED := 14.0
+const RUN_DUST_EVERY := 0.08
 ## Schockwellen-Ring am Treffer: Radius (m) bei langsamen ... und Top-Tempo-Treffern, Dauer (s).
 const RING_RADIUS := Vector2(1.2, 3.5)
 const RING_TIME := 0.22
@@ -80,6 +92,11 @@ var _hitstop_until := 0
 var _was_floor := true
 var _fall_speed := 0.0
 var _wall_dust_t := 0.0
+var _wall_debris_t := 0.0
+var _dust_quad: QuadMesh
+var _run_dust_t := 0.0
+var _air_speed := 0.0
+var _was_wall := false
 var _ghost_t := 0.0
 var _body: MeshInstance3D
 var _wind: AudioStreamPlayer
@@ -144,25 +161,72 @@ func _update_ghosts(delta: float, emit: bool) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-## Landung, Absprung und Wall-Run-Staub (Zustandswechsel des Guardians).
+## Landung, Absprung, Laufstaub und Wand-Kontakt (Zustandswechsel des Guardians).
 func _update_ground_fx(delta: float) -> void:
 	var on_floor := guardian.is_on_floor()
 	var feet := guardian.global_position + Vector3.DOWN * 0.85
 	if not on_floor:
 		_fall_speed = maxf(-guardian.velocity.y, 0.0)
+		_air_speed = Vector2(guardian.velocity.x, guardian.velocity.z).length()
 	elif not _was_floor and _fall_speed > LAND_DUST_MIN:
-		var k := clampf(_fall_speed / 40.0, 0.0, 1.0)
-		dust(feet, int(lerpf(8, 36, k)), lerpf(3.0, 11.0, k))
-		sfx("land", lerpf(-14.0, -2.0, k), randf_range(0.9, 1.1))
-		if _fall_speed > HARD_LANDING and not _headless:
-			guardian.add_camera_shake(lerpf(0.03, 0.12, k))
+		_land(feet, _fall_speed, _air_speed)
 	if _was_floor and not on_floor and guardian.velocity.y > 1.0:
-		dust(feet, 6, 2.5)
+		dust(feet, 8, 3.0)
 	_was_floor = on_floor
+	_update_run_dust(delta, on_floor, feet)
+	_update_wall_fx(delta, feet)
+
+
+## Staubwolke beim Aufkommen: je schneller, desto groesser (Ring, Pilz, Spritzer in Laufrichtung, Brocken).
+func _land(feet: Vector3, fall: float, horizontal: float) -> void:
+	var k := clampf((fall + horizontal * 0.5) / LAND_FULL, 0.0, 1.0)
+	var size := lerpf(1.0, 2.8, k)
+	dust(feet, int(lerpf(12, 80, k)), lerpf(4.0, 18.0, k), size)
+	dust(feet, int(lerpf(4, 28, k)), lerpf(1.5, 6.0, k), size * 1.3, Vector3.UP)
+	var move := Vector3(guardian.velocity.x, 0.0, guardian.velocity.z)
+	if move.length() > RUN_DUST_SPEED:
+		dust(feet, int(lerpf(6, 30, k)), move.length() * 0.4, size, (move.normalized() + Vector3.UP * 0.4).normalized())
+	if k > LAND_DEBRIS:
+		debris(feet + Vector3.UP * 0.2, Vector3.UP, int(lerpf(4, 16, k)), lerpf(5.0, 11.0, k))
+		shockwave(feet + Vector3.UP * 0.1, DUST_COLOR, lerpf(2.5, 7.0, k))
+	sfx("land", lerpf(-14.0, -2.0, k), randf_range(0.9, 1.1))
+	if fall > HARD_LANDING and not _headless:
+		guardian.add_camera_shake(lerpf(0.03, 0.14, k))
+
+
+## Staubfahne hinter den Fuessen beim schnellen Laufen.
+func _update_run_dust(delta: float, on_floor: bool, feet: Vector3) -> void:
+	_run_dust_t -= delta
+	var flat := Vector3(guardian.velocity.x, 0.0, guardian.velocity.z)
+	if not on_floor or flat.length() < RUN_DUST_SPEED or _run_dust_t > 0.0:
+		return
+	_run_dust_t = RUN_DUST_EVERY
+	var k := clampf(flat.length() / fx_speed_max, 0.0, 1.0)
+	dust(feet, int(lerpf(2, 7, k)), lerpf(1.5, 4.0, k), lerpf(0.8, 1.6, k), (-flat.normalized() + Vector3.UP).normalized())
+
+
+## Wand-Kontakt: Aufprall-Wolke + Brocken beim Ansetzen, Staub und Geroell waehrend des Laufs, Stoss beim Absprung.
+func _update_wall_fx(delta: float, feet: Vector3) -> void:
+	var on_wall := guardian.state == GuardianController.State.WALLRUN
+	var n := guardian.wall_normal()
+	var contact := feet - n * 0.35
+	var k := clampf(guardian.velocity.length() / WALL_FULL, 0.0, 1.0)
+	if on_wall and not _was_wall:
+		dust(contact + Vector3.UP * 0.6, int(lerpf(12, 36, k)), lerpf(3.0, 9.0, k), 1.4, n)
+		debris(contact + Vector3.UP * 1.0, n, int(lerpf(5, 12, k)), lerpf(3.0, 6.0, k))
+	elif _was_wall and not on_wall and not guardian.is_on_floor():
+		dust(contact + Vector3.UP * 0.4, 14, 5.0, 1.3, n)
+	_was_wall = on_wall
+	if not on_wall:
+		return
 	_wall_dust_t -= delta
-	if guardian.state == GuardianController.State.WALLRUN and _wall_dust_t <= 0.0:
-		_wall_dust_t = 0.06
-		dust(feet - guardian.wall_normal() * 0.3, 3, 1.5)
+	_wall_debris_t -= delta
+	if _wall_dust_t <= 0.0:
+		_wall_dust_t = WALL_DUST_EVERY
+		dust(contact, int(lerpf(5, 12, k)), lerpf(2.0, 5.0, k), lerpf(1.6, 2.6, k), (n + Vector3.UP * 0.3).normalized())
+	if _wall_debris_t <= 0.0:
+		_wall_debris_t = WALL_DEBRIS_EVERY
+		debris(contact + Vector3.UP * randf_range(0.2, 1.4), n, int(lerpf(2, 5, k)), 2.5)
 
 
 ## 0..1 zwischen fx_speed_min und fx_speed_max.
@@ -504,24 +568,26 @@ func burst(pos: Vector3, col: Color, amount: int, speed: float) -> void:
 	p.finished.connect(p.queue_free)
 
 
-## Staub-Ring am Boden: flach nach aussen, waechst und blendet aus.
-func dust(pos: Vector3, amount: int, speed: float) -> void:
+## Staub: ohne dir flacher Ring am Boden, sonst Wolke als Kegel entlang dir. Waechst und blendet aus.
+func dust(pos: Vector3, amount: int, speed: float, size := 1.0, dir := Vector3.ZERO) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.9
 	p.amount = maxi(amount, 1)
-	p.lifetime = 0.6
+	p.lifetime = lerpf(0.6, 1.2, clampf(size - 1.0, 0.0, 1.0))
 	# Flacher Ring: alle Richtungen, aber ohne Y-Anteil (flatness = 1)
-	p.direction = Vector3.RIGHT
-	p.spread = 180.0
-	p.flatness = 1.0
+	p.direction = Vector3.RIGHT if dir == Vector3.ZERO else dir
+	p.spread = 180.0 if dir == Vector3.ZERO else 45.0
+	p.flatness = 1.0 if dir == Vector3.ZERO else 0.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.25 * size
 	p.initial_velocity_min = speed * 0.5
 	p.initial_velocity_max = speed
 	p.gravity = Vector3(0, 1.5, 0)
 	p.damping_min = speed * 1.2
 	p.damping_max = speed * 2.0
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.4
+	p.scale_amount_min = 0.6 * size
+	p.scale_amount_max = 1.4 * size
 	var curve := Curve.new()
 	curve.add_point(Vector2(0, 0.4))
 	curve.add_point(Vector2(1, 1.6))
@@ -530,15 +596,69 @@ func dust(pos: Vector3, amount: int, speed: float) -> void:
 	grad.set_color(0, DUST_COLOR)
 	grad.set_color(1, Color(DUST_COLOR, 0.0))
 	p.color_ramp = grad
-	var m := SphereMesh.new()
-	m.radius = 0.13
-	m.height = 0.26
-	m.radial_segments = 6
-	m.rings = 3
+	p.angle_max = 360.0
+	p.mesh = _dust_mesh()
+	add_child(p)
+	# Ring-Wolken etwas anheben, damit die Puffs nicht halb im Boden stecken
+	p.global_position = pos + (Vector3.UP * DUST_PUFF * 0.3 * size if dir == Vector3.ZERO else Vector3.ZERO)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## Weicher Staub-Puff: Billboard-Quad mit radialem Verlauf (einmal gebaut, von allen Wolken geteilt).
+func _dust_mesh() -> QuadMesh:
+	if _dust_quad != null:
+		return _dust_quad
+	var grad := Gradient.new()
+	grad.set_color(0, Color.WHITE)
+	grad.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = tex
+	# Weicher Uebergang, wo der Puff in Boden/Wand schneidet
+	mat.proximity_fade_enabled = true
+	mat.proximity_fade_distance = DUST_PUFF
+	_dust_quad = QuadMesh.new()
+	_dust_quad.size = Vector2.ONE * DUST_PUFF
+	_dust_quad.material = mat
+	return _dust_quad
+
+
+## Kleine Gesteinsbrocken: fliegen entlang dir weg, trudeln und fallen mit Schwerkraft.
+func debris(pos: Vector3, dir: Vector3, amount: int, speed: float) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = maxi(amount, 1)
+	p.lifetime = 1.1
+	p.direction = dir
+	p.spread = 50.0
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -22, 0)
+	p.angular_velocity_min = -540.0
+	p.angular_velocity_max = 540.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.3
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(0.8, 1))
+	curve.add_point(Vector2(1, 0))
+	p.scale_amount_curve = curve
+	var m := BoxMesh.new()
+	m.size = Vector3(0.18, 0.13, 0.15)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = DEBRIS_COLOR
+	mat.roughness = 1.0
 	m.material = mat
 	p.mesh = m
 	add_child(p)

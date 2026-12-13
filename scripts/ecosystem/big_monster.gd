@@ -237,10 +237,7 @@ func _defeat() -> void:
 
 
 func _drop(item: String) -> void:
-	var p := LootPickup.new()
-	p.item = item
-	get_parent().add_child(p)
-	p.global_position = global_position + Vector3(randf_range(-3, 3), LootPickup.HEIGHT, randf_range(-3, 3))
+	LootPickup.drop(get_parent(), item, global_position + Vector3.UP)
 
 
 # --- Ablauf --------------------------------------------------------------------------

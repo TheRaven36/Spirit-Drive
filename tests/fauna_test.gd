@@ -84,6 +84,15 @@ func _test_neutral_drops() -> void:
 	await _frames(2)
 	_check(died[0] and not is_instance_valid(bug), "erlegt -> died + entfernt")
 	_check(_pickups("chitin") == 1 and _pickups("dung") == Creature.MAX_DROPS + 1, "Beute: Chitin + Dung")
+	await _test_loot_falls()
+
+
+## Beute aus der Luft (Flieger) faellt auf den Boden und bleibt liegen.
+func _test_loot_falls() -> void:
+	var p := LootPickup.drop(stage, "feder", Vector3(3, 12, 3))
+	await _frames(150)
+	_check(not p.falling and absf(p.global_position.y - LootPickup.HEIGHT) < 0.05,
+			"Beute faellt auf den Boden (y %.2f)" % p.global_position.y)
 
 
 func _test_neutral_flee() -> void:

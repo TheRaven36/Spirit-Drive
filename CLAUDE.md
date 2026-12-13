@@ -31,7 +31,7 @@ scripts/
                             Auto-Schlag beim Anflug, Durchschnitt, Seil-Optik (Hakenflug, Welle, Durchhang)
   guardian_animator.gd      Prozedurale Animation des Guardian-Modells (Knochen je Zustand, Slash, Salto, Schal)
   combat_fx.gd              Kampf-/Bewegungs-FX: Hakenkopf, Einrasten, Slash-Bogen, Treffer + Hit-Stop,
-                            Speedlines, Spur, Nachbilder, Staub, Sounds + Fahrtwind
+                            Speedlines, Spur, Nachbilder, Staub + Brocken (Landung/Wand/Laufen), Sounds + Fahrtwind
   guardian_input.gd         Input-Actions zur Laufzeit (Tastatur/Maus + Xbox)
   grapple_hook.gd           Ein Seil: Anker, Ziel, Knickpunkte (Bending)
   knife_combat.gd           Jagdmesser: Combo, Treffer, Momentum-Schaden
@@ -54,7 +54,7 @@ scripts/
                             WorldMapData/WorldSectorData (LOOP_THEMES, SPOT_TAGS)/SectorLink (Graph-Daten,
                             Freischalt-Bedingungen), WorldMapManager (Uebergaenge setzen/freigeben, Sperren +
                             refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot),
-                            LootPickup (Material draussen), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
+                            LootPickup (Material draussen; drop: Beute faellt zu Boden), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
   homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
                             MultiMesh), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,

@@ -28,6 +28,7 @@ func _run() -> void:
 	await _test_model()
 	await _test_animation()
 	await _test_wallrun_lean()
+	await _test_landing_dust()
 	await _test_hook_shot()
 	await _test_auto_slash()
 	await _test_fx()
@@ -97,6 +98,7 @@ func _test_wallrun_lean() -> void:
 			ran = true
 			break
 	await _process_frames(15)
+	_check(not _debris().is_empty(), "Wand-Kontakt: Brocken rieseln von der Wand")
 	var n := g.wall_normal()
 	var head := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin
 	var foot_l := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("LeftFoot"))).origin
@@ -111,6 +113,40 @@ func _test_wallrun_lean() -> void:
 	_check((head - feet).dot(n) > 0.15, "Kopf kippt von der Wand weg (%.2f m)" % (head - feet).dot(n))
 	_check(roll * -n.dot(g.cam_rig.global_basis.x) > 0.02, "Kamera neigt sich von der Wand weg (%.2f)" % roll)
 	await _place(Vector3(0, 1.2, 0))
+
+
+func _test_landing_dust() -> void:
+	print("Landestaub")
+	var soft := await _land_dust(4.0, 0.0)
+	var hard := await _land_dust(30.0, -40.0)
+	_check(soft > 0 and hard > soft * 2, "Staubwolke waechst mit dem Tempo (%d -> %d Partikel)" % [soft, hard])
+	_check(not _debris().is_empty(), "harte Landung schleudert Brocken")
+	await _place(Vector3(0, 1.2, 0))
+
+
+## Guardian aus height mit Fall-Tempo fallen lassen; Summe der Staub-Partikel nach der Landung.
+func _land_dust(height: float, vy: float) -> int:
+	await _frames(40)  # alten Staub abklingen lassen
+	var fx := g.get_node("CombatFX")
+	var old := fx.get_children()
+	await _place(Vector3(0, height, 0))
+	g.velocity.y = vy
+	for i in 120:
+		await process_frame
+		if g.is_on_floor():
+			break
+	await _process_frames(2)
+	var total := 0
+	for c in fx.get_children():
+		if c is CPUParticles3D and not old.has(c) and (c as CPUParticles3D).gravity.y > 0.0:
+			total += (c as CPUParticles3D).amount
+	return total
+
+
+## Brocken-Partikel (starke Schwerkraft) der CombatFX.
+func _debris() -> Array:
+	return g.get_node("CombatFX").get_children().filter(func(c: Node) -> bool:
+		return c is CPUParticles3D and (c as CPUParticles3D).gravity.y < -20.0)
 
 
 func _test_hook_shot() -> void:
