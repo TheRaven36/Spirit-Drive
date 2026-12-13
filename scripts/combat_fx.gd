@@ -11,7 +11,10 @@ extends Node3D
 ##   Speedlines ..... Bildschirm-Streifen, Staerke = Tempo (Shader assets/shaders/speed_lines.gdshader)
 ##   Slash-Bogen .... Sichel in Klingenfarbe, Groesse + Helligkeit wachsen mit dem Anflug-Tempo
 ##   Treffer ........ Funken, Licht-Blitz, Schockwellen-Ring, Kreuz-Schnitt (ab hohem Tempo), Hit-Stop + Wackeln;
-##                    Todesstoss = Finisher (langer Hit-Stop, grosser Ring, doppelte Funken)
+##                    Todesstoss = Finisher (langer Hit-Stop, grosser Ring, doppelte Funken);
+##                    schwere Treffer/Kill/Slam = Impact-Frame (Bild kurz invertiert)
+##   Slam ........... Sturz: Nachbilder + Speedlines; Aufschlag: Bodenrisse, Brocken-Ring, Staubpilz, Druckwellen
+##   Grapple-Shift .. Einrasten an der Welt: Zug-Ring + FOV-Stoss; Ausklinken mit Schwung: Druckring + Nachbilder
 ## Haengt als Kind "CombatFX" am Guardian und hoert nur auf dessen Signale.
 
 @export_group("Tempo")
@@ -77,6 +80,28 @@ const RING_TIME := 0.22
 const KILL_HITSTOP := 0.18
 const KILL_RING := 6.0
 const KILL_SHAKE := 0.3
+## Impact-Frame (Bild invertiert) bei schweren Treffern ab diesem Tempo-Anteil; Dauer in Echtzeit.
+const IMPACT_FRAME_FROM := 0.8
+const IMPACT_FRAME_TIME := 0.06
+## Speedline-Stoss (Abklingrate je s) fuer Tempo-Wechsel (Einrasten, Ausklinken, Slam).
+const SPEED_PULSE_DECAY := 2.5
+## Bodenrisse: Anzahl Aeste (min, max), Lebensdauer, Farben (dunkler Riss, glimmender Kern).
+const CRACK_BRANCHES := Vector2i(6, 11)
+const CRACK_LIFE := 2.5
+const CRACK_WIDTH := 0.35
+const CRACK_COLOR := Color(0.05, 0.04, 0.05, 0.9)
+const CRACK_GLOW := Color(1.0, 0.55, 0.3, 0.9)
+## Harte Landung ohne Slam: ab diesem Fall-Tempo reisst der Boden leicht.
+const CRACK_LANDING := 32.0
+const IMPACT_SHADER_CODE := """
+shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
+uniform float amount = 0.0;
+void fragment() {
+	vec3 c = texture(screen, SCREEN_UV).rgb;
+	COLOR = vec4(mix(c, vec3(1.0) - c, amount), 1.0);
+}
+"""
 
 var guardian: GuardianController
 var _heads: Array[MeshInstance3D] = []
@@ -100,6 +125,9 @@ var _was_wall := false
 var _ghost_t := 0.0
 var _body: MeshInstance3D
 var _wind: AudioStreamPlayer
+var _speed_pulse := 0.0
+var _ghost_force := 0.0
+var _impact_rect: ColorRect
 static var _headless := DisplayServer.get_name() == "headless"
 
 
@@ -114,7 +142,11 @@ func _ready() -> void:
 	_build_speed_lines()
 	_build_trail()
 	_build_wind()
+	_build_impact_frame()
 	guardian.hook_latched.connect(_on_hook_latched)
+	guardian.slam_started.connect(_on_slam_started)
+	guardian.slammed.connect(_on_slammed)
+	guardian.rope_flung.connect(_on_rope_flung)
 	guardian.hook_fired.connect(func(_h: GrappleHook) -> void: sfx("hook_fire", -6.0, randf_range(0.95, 1.1)))
 	# Kinder sind vor dem Guardian bereit -> Messer direkt holen (guardian.knife ist noch leer).
 	var knife := guardian.get_node("Knife") as KnifeCombat
@@ -127,7 +159,9 @@ func _process(delta: float) -> void:
 	_update_hook_heads()
 	var dash := guardian.combat_hook() != null
 	var k := speed_factor()
-	var goal := clampf(k + (0.35 if dash else 0.0), 0.0, 1.0)
+	_speed_pulse = move_toward(_speed_pulse, 0.0, SPEED_PULSE_DECAY * delta)
+	_ghost_force -= delta
+	var goal := clampf(k + (0.35 if dash else 0.0) + _speed_pulse, 0.0, 1.0)
 	var cur: float = _speed_mat.get_shader_parameter("strength")
 	_speed_mat.set_shader_parameter("strength", lerpf(cur, goal, 1.0 - exp(-8.0 * delta)))
 	_speed_mat.set_shader_parameter("tint", Color.WHITE.lerp(guardian.knife.trail_color, 0.35) if dash else Color.WHITE)
@@ -137,7 +171,7 @@ func _process(delta: float) -> void:
 	_wind.volume_db = lerpf(WIND_DB_MIN, WIND_DB_MAX, sqrt(wind_k))
 	_wind.pitch_scale = lerpf(0.8, 1.5, wind_k)
 	var fast_slash := guardian.knife.swing_progress >= 0.0 and guardian.knife.swing_speed() > fx_speed_min
-	_update_ghosts(delta, dash or fast_slash)
+	_update_ghosts(delta, dash or fast_slash or guardian.is_slamming() or _ghost_force > 0.0)
 
 
 ## Nachbild der aktuellen Pose (Skinning eingefroren), blendet schnell aus.
@@ -189,6 +223,8 @@ func _land(feet: Vector3, fall: float, horizontal: float) -> void:
 	if k > LAND_DEBRIS:
 		debris(feet + Vector3.UP * 0.2, Vector3.UP, int(lerpf(4, 16, k)), lerpf(5.0, 11.0, k))
 		shockwave(feet + Vector3.UP * 0.1, DUST_COLOR, lerpf(2.5, 7.0, k))
+	if fall > CRACK_LANDING:
+		cracks(feet, lerpf(1.5, 3.5, k), Color(CRACK_GLOW, 0.0))
 	sfx("land", lerpf(-14.0, -2.0, k), randf_range(0.9, 1.1))
 	if fall > HARD_LANDING and not _headless:
 		guardian.add_camera_shake(lerpf(0.03, 0.14, k))
@@ -282,9 +318,34 @@ func _on_hook_latched(h: GrappleHook) -> void:
 	burst(h.anchor_world(), col, 26 if on_enemy else 12, 9.0 if on_enemy else 5.0)
 	flash(h.anchor_world(), col, 0.6 if on_enemy else 0.25, 0.12)
 	sfx("hook_latch", -4.0 if on_enemy else -10.0, randf_range(0.9, 1.1) * (0.85 if on_enemy else 1.0))
+	if not on_enemy:
+		_movement_shift(h)
 	if on_enemy and not _headless:
 		guardian.add_fov_kick(4.0)
 		guardian.add_camera_shake(0.06)
+
+
+## Seil rastet an der Welt ein: Zug-Ring Richtung Anker, Speedline-Stoss, leichter FOV-Stoss.
+func _movement_shift(h: GrappleHook) -> void:
+	var to := h.anchor_world() - guardian.global_position
+	if to.length() < 0.1:
+		return
+	shockwave(guardian.global_position + to.normalized() * 1.2, GuardianController.ROPE_COLOR, 1.6, to)
+	_speed_pulse = maxf(_speed_pulse, 0.45)
+	if not _headless:
+		guardian.add_fov_kick(2.5)
+
+
+## Ausklinken mit Schwung: Druckring in Flugrichtung, Nachbilder, kraeftiger FOV-Stoss.
+func _on_rope_flung(vel: Vector3) -> void:
+	var pos := guardian.global_position
+	shockwave(pos - vel.normalized() * 0.8, GuardianController.ROPE_COLOR.lerp(Color.WHITE, 0.4), 2.4, vel)
+	burst(pos, GuardianController.ROPE_COLOR, 12, 6.0)
+	sfx("hook_fire", -8.0, 0.7)
+	_speed_pulse = maxf(_speed_pulse, 0.7)
+	_ghost_force = 0.3
+	if not _headless:
+		guardian.add_fov_kick(5.0)
 
 
 # --- Sound ----------------------------------------------------------------
@@ -462,6 +523,9 @@ func _on_hit(target: Node, _damage: float, info: Dictionary) -> void:
 	if kill:
 		burst(pos, col, 70, 20.0)
 		flash(pos, Color.WHITE, 1.6, 0.2)
+	if kill or k >= IMPACT_FRAME_FROM:
+		impact_frame()
+	_speed_pulse = maxf(_speed_pulse, k * 0.5)
 	if _headless:
 		return  # Tests: keine Zeitlupe, keine Kamera-Wackler
 	hitstop(KILL_HITSTOP if kill else lerpf(hitstop_min, hitstop_max, k))
@@ -480,7 +544,7 @@ static func is_kill(target: Node) -> bool:
 
 
 ## Schockwellen-Ring: duenner Leuchtring quer zur Blickrichtung, reisst auf und blendet aus.
-func shockwave(pos: Vector3, col: Color, radius: float) -> void:
+func shockwave(pos: Vector3, col: Color, radius: float, normal := Vector3.ZERO) -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.92
 	torus.outer_radius = 1.0
@@ -492,9 +556,10 @@ func shockwave(pos: Vector3, col: Color, radius: float) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	# Ohne normal zur Kamera gedreht (Ring im Bild), sonst quer zu normal (z. B. flach am Boden).
 	var cam := get_viewport().get_camera_3d()
 	var to_cam := (cam.global_position - pos).normalized() if cam != null else Vector3.UP
-	mi.global_transform = Transform3D(_basis_along(to_cam), pos)
+	mi.global_transform = Transform3D(_basis_along(to_cam if normal == Vector3.ZERO else normal.normalized()), pos)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3.ONE * radius, RING_TIME).from(Vector3.ONE * 0.2) \
 			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
@@ -632,15 +697,127 @@ func _dust_mesh() -> QuadMesh:
 	return _dust_quad
 
 
+# --- Slam -------------------------------------------------------------------
+func _on_slam_started() -> void:
+	sfx("hook_fire", -4.0, 0.6)
+	_speed_pulse = maxf(_speed_pulse, 0.6)
+	if not _headless:
+		guardian.add_fov_kick(6.0)
+
+
+## Aufschlag: Krater aus Rissen, Brocken-Ring, Staubpilz, Druckwellen am Boden und im Bild.
+func _on_slammed(pos: Vector3, k: float) -> void:
+	_was_floor = true  # kein zusaetzlicher Lande-Staub in diesem Frame
+	_fall_speed = 0.0
+	var radius := lerpf(guardian.slam_radius.x, guardian.slam_radius.y, k)
+	var col := guardian.knife.trail_color
+	cracks(pos, radius * 0.6, col)
+	debris(pos + Vector3.UP * 0.3, Vector3.UP, int(lerpf(16, 44, k)), lerpf(9.0, 17.0, k), 65.0)
+	dust(pos, int(lerpf(40, 110, k)), lerpf(10.0, 24.0, k), lerpf(2.0, 3.5, k))
+	dust(pos, int(lerpf(12, 36, k)), lerpf(4.0, 9.0, k), lerpf(2.0, 3.0, k), Vector3.UP)
+	shockwave(pos + Vector3.UP * 0.15, DUST_COLOR, radius, Vector3.UP)
+	shockwave(pos + Vector3.UP * 1.0, col.lerp(Color.WHITE, 0.5), radius * 0.5)
+	flash(pos + Vector3.UP * 0.5, col.lerp(Color.WHITE, 0.5), lerpf(0.8, 1.6, k), 0.15)
+	sfx("land", 2.0, 0.7)
+	sfx("hit_heavy", lerpf(-4.0, 2.0, k), 0.6)
+	if k > 0.5:
+		impact_frame()
+	if _headless:
+		return
+	hitstop(lerpf(0.05, 0.13, k))
+	guardian.add_camera_shake(lerpf(0.15, 0.4, k))
+	guardian.add_fov_kick(lerpf(4.0, 9.0, k))
+
+
+## Bodenrisse: gezackte Aeste vom Aufschlagpunkt (dunkler Riss + glimmender Kern), blenden aus.
+func cracks(pos: Vector3, length: float, glow: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := randi_range(CRACK_BRANCHES.x, CRACK_BRANCHES.y)
+	for i in n:
+		var ang := TAU * (i + randf_range(-0.3, 0.3)) / n
+		var pts := _crack_path(Vector2.from_angle(ang), length * randf_range(0.6, 1.0))
+		_crack_strip(st, pts, CRACK_WIDTH, CRACK_COLOR, 0.02)
+		if glow.a > 0.0:
+			_crack_strip(st, pts, CRACK_WIDTH * 0.35, glow, 0.03)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var up := guardian.get_floor_normal() if guardian.is_on_floor() else Vector3.UP
+	mi.global_transform = Transform3D(_basis_along(up), pos)
+	var tw := mi.create_tween()
+	tw.tween_interval(CRACK_LIFE)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.8)
+	tw.tween_callback(mi.queue_free)
+
+
+## Zickzack-Pfad eines Risses (2D, wird auf XZ gelegt), wird zur Spitze hin unruhiger.
+static func _crack_path(dir: Vector2, length: float) -> PackedVector2Array:
+	var pts := PackedVector2Array([dir * 0.3])
+	var steps := 5
+	for j in range(1, steps + 1):
+		var side := dir.orthogonal() * randf_range(-0.25, 0.25) * length / steps * j * 0.6
+		pts.append(dir * length * j / steps + side)
+	return pts
+
+
+## Ein Riss als Band aus Vierecken, Breite laeuft zur Spitze auf 0 aus (Ebene XZ, lift ueber dem Boden).
+static func _crack_strip(st: SurfaceTool, pts: PackedVector2Array, width: float, col: Color, lift: float) -> void:
+	for j in pts.size() - 1:
+		var a := pts[j]
+		var b := pts[j + 1]
+		var side := (b - a).orthogonal().normalized()
+		var wa := width * (1.0 - float(j) / (pts.size() - 1))
+		var wb := width * (1.0 - float(j + 1) / (pts.size() - 1))
+		var quad := [a + side * wa, a - side * wa, b - side * wb, b + side * wb]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.set_color(col)
+			st.add_vertex(Vector3(quad[idx].x, lift, quad[idx].y))
+
+
+# --- Impact-Frame -----------------------------------------------------------
+func _build_impact_frame() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	_impact_rect = ColorRect.new()
+	_impact_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_impact_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = IMPACT_SHADER_CODE
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_impact_rect.material = mat
+	_impact_rect.visible = false
+	layer.add_child(_impact_rect)
+
+
+## Anime-Impact: Bild fuer einen Wimpernschlag invertiert (Echtzeit, unabhaengig vom Hit-Stop).
+func impact_frame() -> void:
+	var mat := _impact_rect.material as ShaderMaterial
+	_impact_rect.visible = true
+	mat.set_shader_parameter("amount", 0.85)
+	var tw := _impact_rect.create_tween().set_ignore_time_scale(true)
+	tw.tween_property(mat, "shader_parameter/amount", 0.0, IMPACT_FRAME_TIME).set_delay(IMPACT_FRAME_TIME * 0.5)
+	tw.tween_callback(func() -> void: _impact_rect.visible = false)
+
+
 ## Kleine Gesteinsbrocken: fliegen entlang dir weg, trudeln und fallen mit Schwerkraft.
-func debris(pos: Vector3, dir: Vector3, amount: int, speed: float) -> void:
+func debris(pos: Vector3, dir: Vector3, amount: int, speed: float, spread := 50.0) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = maxi(amount, 1)
 	p.lifetime = 1.1
 	p.direction = dir
-	p.spread = 50.0
+	p.spread = spread
 	p.initial_velocity_min = speed * 0.4
 	p.initial_velocity_max = speed
 	p.gravity = Vector3(0, -22, 0)

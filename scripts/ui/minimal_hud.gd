@@ -22,6 +22,7 @@ const CONTROLS := [
 	["Sprint", "sprint"], ["Sprung", "jump"],
 	["Seil (Doppel-Tap = 2. Haken, W = Turbo, S = starr)", "grapple"],
 	["Angriff / Gegner greifen – halten = Anflug + Auto-Schlag", "attack"],
+	["Slam (in der Luft): Sturz + Boden-Impact", "slam"],
 	["Ziel wählen (halten = lösen)", "hard_lock"], ["Trefferpunkt wechseln", "lock_next", "lock_prev"],
 	["Spirit aufs Feld", "field_spirit_1", "field_spirit_2", "field_spirit_3"],
 	["Waffen-Spirit wechseln", "cycle_weapon_spirit_prev", "cycle_weapon_spirit_next"],

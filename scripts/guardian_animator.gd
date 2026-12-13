@@ -114,6 +114,8 @@ func _process(delta: float) -> void:
 	var tilt := Vector3.ZERO
 	if guardian.combat_hook() != null:
 		tilt = _pose_dash(vel)
+	elif guardian.is_slamming():
+		tilt = _pose_slam()
 	elif guardian.state == GuardianController.State.HOOKED:
 		tilt = _pose_rope(vel, delta)
 	elif guardian.state == GuardianController.State.WALLRUN:
@@ -280,6 +282,19 @@ func _pose_dash(vel: Vector3) -> Vector3:
 	if ch:
 		_reach("Left", ch.pivot())
 	return _flight_tilt(vel, 1.0)
+
+
+## Slam-Sturz: Knie angezogen, Klinge mit beiden Haenden ueber dem Kopf – zum Zuschlagen bereit.
+func _pose_slam() -> Vector3:
+	_rot("Spine", Vector3(0.25, 0, 0))
+	_rot("Chest", Vector3(0.15, 0, 0))
+	_rot("Head", Vector3(-0.3, 0, 0))
+	_mirror("UpperArm", Vector3(2.7, 0, 0.25))
+	_mirror("LowerArm", Vector3(0.7, 0, 0))
+	_mirror("UpperLeg", Vector3(1.3, 0, 0.12))
+	_mirror("LowerLeg", Vector3(-2.0, 0, 0))
+	_mirror("Foot", Vector3(0.4, 0, 0))
+	return Vector3(0.15, 0, 0)
 
 
 ## Wall-Run: Fuesse stemmen sich gegen die Wand, der Koerper kippt von ihr WEG (Kopf nach aussen) –

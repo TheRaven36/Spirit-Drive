@@ -14,6 +14,7 @@ extends RefCounted
 ##   LMB halten ......... Combat-Seil zum Ziel (Hard-Lock oder Gegner unterm
 ##                        Fadenkreuz = Auto-Grab) + heranziehen, loslassen = Schlag
 ##                        Doppelklick + halten = zweites Seil an dasselbe Ziel
+##   Strg / B ........... slam          (in der Luft: senkrechter Sturz + Boden-Impact)
 ##   Shift / L3 ......... sprint
 ##   Space / A .......... jump
 ##   P / View ........... toggle_camera (First-/Third-Person)
@@ -40,6 +41,7 @@ const BINDINGS := {
 	"jump": [["key", KEY_SPACE], ["joy", JOY_BUTTON_A]],
 	"sprint": [["key", KEY_SHIFT], ["joy", JOY_BUTTON_LEFT_STICK]],
 	"attack": [["mouse", MOUSE_BUTTON_LEFT], ["joy", JOY_BUTTON_X]],
+	"slam": [["key", KEY_CTRL], ["joy", JOY_BUTTON_B]],
 	"grapple": [["mouse", MOUSE_BUTTON_RIGHT], ["axis", JOY_AXIS_TRIGGER_LEFT, 1.0]],
 	"hard_lock": [["mouse", MOUSE_BUTTON_MIDDLE], ["joy", JOY_BUTTON_RIGHT_STICK]],
 	"lock_next": [["mouse", MOUSE_BUTTON_WHEEL_DOWN], ["joy", JOY_BUTTON_DPAD_RIGHT]],

@@ -7,3 +7,6 @@
 
 # Testskripte werden nicht per UID referenziert; Godot erzeugt sie lokal
 tests/*.uid
+
+# Exportierte Spiel-EXE (tools/build_exe.bat)
+builds/

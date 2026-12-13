@@ -47,6 +47,11 @@ signal hook_released(hook: GrappleHook)
 signal hook_latched(hook: GrappleHook)
 ## Hard-Lock gesetzt, gewechselt (Mausrad) oder geloest (null) – Befehl an den Feld-Spirit.
 signal hard_lock_changed(target: Node3D)
+## Slam: Sturz beginnt / schlaegt auf (pos = Fuesse, strength 0..1 aus dem Aufprall-Tempo).
+signal slam_started
+signal slammed(pos: Vector3, strength: float)
+## Seil mit Schwung ausgeklinkt (FX: Druckring entlang der Flugrichtung).
+signal rope_flung(velocity: Vector3)
 
 enum State { NORMAL, HOOKED, WALLRUN }
 enum AimKind { NONE, POINT, ENEMY }
@@ -182,6 +187,27 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var wall_jump_push := 12.0
 @export var wall_jump_up := 10.0
 
+# --- Slam -----------------------------------------------------------------
+## Slam (Strg / B in der Luft): senkrechter Sturz, beim Aufschlag Flaechenschaden + Krater.
+@export_group("Slam")
+@export var slam_speed := 55.0
+## Mindesthoehe ueber dem Boden, damit der Slam startet (kein Slam aus dem Hopser).
+@export var slam_min_height := 2.5
+## Wirkradius (min, max) – waechst mit dem Aufprall-Tempo bis slam_full_speed.
+@export var slam_radius := Vector2(4.0, 9.0)
+@export var slam_full_speed := 75.0
+## Schaden relativ zum Messer-Plunge mit gleichem Tempo (Flaeche statt Praezision).
+@export var slam_damage_mult := 0.6
+## Rueckprall nach dem Aufschlag (m/s nach oben).
+@export var slam_bounce := 5.0
+
+# --- Ausklinken ------------------------------------------------------------
+## Seil loslassen mit Tempo: kleiner Schub in Flugrichtung + Auftrieb statt abruptem Ende.
+@export_group("Rope Release")
+@export var release_fling_min_speed := 18.0
+@export var release_fling := 5.0
+@export var release_lift := 2.5
+
 # --- Camera ---------------------------------------------------------------
 @export_group("Camera")
 @export var mouse_sensitivity := 0.0025
@@ -222,6 +248,8 @@ const CAM_ROLL_MAX := 0.07
 const CAM_ROLL_SPEED_REF := 45.0
 ## Wall-Run: Kamera neigt sich von der Wand weg (wie der Kopf des Guardians).
 const CAM_WALL_ROLL := 0.12
+## Nach Slam-Start so lange kein neuer Wall-Run (s).
+const SLAM_WALL_LOCKOUT := 0.6
 
 @onready var cam_rig: Node3D = $CameraRig
 @onready var cam_pitch: Node3D = $CameraRig/Pitch
@@ -303,6 +331,9 @@ var _auto_slashed := false
 ## Kamera-Feedback (nur Optik): Wackeln (m) und FOV-Kick (Grad), klingen von selbst ab.
 var _shake := 0.0
 var _fov_kick := 0.0
+## Slam laeuft (Sturz bis zum Aufschlag); Fall-Tempo vor dem letzten move_and_slide.
+var _slamming := false
+var _slam_fall := 0.0
 
 
 func _ready() -> void:
@@ -435,6 +466,8 @@ func _physics_process(delta: float) -> void:
 	_update_hard_lock()
 	_handle_hook_input(delta)
 	_handle_attack_input(delta)
+	if Input.is_action_just_pressed("slam"):
+		start_slam()
 	_refresh_state()
 
 	match state:
@@ -448,9 +481,14 @@ func _physics_process(delta: float) -> void:
 	if velocity.length() > terminal_speed:
 		velocity = velocity.normalized() * terminal_speed
 
+	if _slamming:
+		velocity.y = minf(velocity.y, -slam_speed)
+		_slam_fall = -velocity.y
 	_record_momentum(delta)
 	move_and_slide()
 	_post_move(wish, delta)
+	if _slamming and (is_on_floor() or state != State.NORMAL):
+		_slam_impact()
 
 	if global_position.y < RESPAWN_Y:
 		_respawn()
@@ -632,6 +670,54 @@ func _handle_hook_input(delta: float) -> void:
 	if _grace_t > double_tap_window:
 		_grace_t = -1.0
 		_release_rope_hooks()
+		_release_fling()
+
+
+## Ausklinken mit Schwung: Tempo bleibt, dazu ein kleiner Schub nach vorn/oben.
+func _release_fling() -> void:
+	if is_on_floor() or velocity.length() < release_fling_min_speed:
+		return
+	velocity += velocity.normalized() * release_fling + Vector3.UP * release_lift
+	rope_flung.emit(velocity)
+
+
+## Slam starten: nur in der Luft und hoch genug; loest Seile, stuerzt senkrecht.
+func start_slam() -> bool:
+	if _slamming or is_on_floor() or not has_tool("weapon") or _ground_distance() < slam_min_height:
+		return false
+	_release_all_hooks()
+	_refresh_state()
+	if state == State.WALLRUN:
+		_set_state(State.NORMAL)
+	_wallrun_lockout = SLAM_WALL_LOCKOUT  # nicht sofort wieder an der Wand kleben
+	_slamming = true
+	velocity = Vector3(velocity.x * 0.2, -maxf(slam_speed, -velocity.y), velocity.z * 0.2)
+	slam_started.emit()
+	return true
+
+
+func is_slamming() -> bool:
+	return _slamming
+
+
+## Abstand Fuesse -> Boden (INF = kein Boden in Reichweite).
+func _ground_distance() -> float:
+	var from := global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 200.0, grapple_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return INF if hit.is_empty() else from.y - hit.position.y - 0.9
+
+
+## Aufschlag: Flaechenschaden um die Fuesse, Rueckprall, FX ueber slammed.
+func _slam_impact() -> void:
+	_slamming = false
+	if state != State.NORMAL:
+		return  # Seil/Wand hat den Sturz abgefangen -> kein Aufschlag
+	var k := clampf(_slam_fall / slam_full_speed, 0.0, 1.0)
+	var feet := global_position + Vector3.DOWN * 0.9
+	knife.slam_hit(feet, Vector3.DOWN * _slam_fall, lerpf(slam_radius.x, slam_radius.y, k), slam_damage_mult)
+	velocity.y = slam_bounce
+	slammed.emit(feet, k)
 
 
 ## LMB halten = Combat-Seil zum Ziel + heranziehen, Loslassen = Messer-Schlag im Anflug.
@@ -1389,6 +1475,7 @@ func _set_state(new_state: State) -> void:
 
 
 func _respawn() -> void:
+	_slamming = false
 	_release_all_hooks()
 	release_hard_lock()
 	_lock_hold_t = -1.0

@@ -161,6 +161,8 @@ const STEEL_COLOR := Color(0.88, 0.9, 0.95)
 var trail_color := STEEL_COLOR
 var _blade_mat: StandardMaterial3D = null
 ## Leichter Slash-Trail: kleine Leucht-Quader entlang der Klingenspitze (1 Draw Call).
+## Slam: Schadensanteil am Rand des Wirkradius.
+const SLAM_EDGE := 0.4
 const TRAIL_POINTS := 12
 const TRAIL_LIFETIME := 0.18
 var _trail_mm: MultiMesh = null
@@ -628,6 +630,37 @@ func compute_damage(vel: Vector3, combo_mult := 1.0, turbo := false) -> Dictiona
 		"plunge_mult": plunge_mult,
 		"is_plunge": is_plunge,
 	}
+
+
+## Slam-Aufschlag: Flaechenschaden um center (Plunge-Formel mit vel, Abfall zum Rand auf SLAM_EDGE).
+## Gegner werden nach aussen gestossen. Rueckgabe: Anzahl getroffener Ziele.
+func slam_hit(center: Vector3, vel: Vector3, radius: float, mult: float) -> int:
+	var sphere := SphereShape3D.new()
+	sphere.radius = radius
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = sphere
+	params.transform = Transform3D(Basis.IDENTITY, center)
+	params.collision_mask = hit_mask
+	params.exclude = [_guardian.get_rid()]
+	var base := compute_damage(vel, mult)
+	var done := {}
+	for r: Dictionary in _guardian.get_world_3d().direct_space_state.intersect_shape(params, 32):
+		var target := GuardianController.hit_receiver_of(r.collider)
+		if target == null or done.has(target.get_instance_id()):
+			continue
+		done[target.get_instance_id()] = true
+		var pos := (target as Node3D).global_position
+		var edge := lerpf(1.0, SLAM_EDGE, clampf(center.distance_to(pos) / radius, 0.0, 1.0))
+		var info := base.duplicate()
+		info["raw_damage"] = base.damage * edge * element_multiplier(target)
+		info.damage = scale_for_target(info.raw_damage, target)
+		info["hit_position"] = pos
+		info["slam"] = true
+		last_hit = info
+		var out := Vector3(pos.x - center.x, 0.0, pos.z - center.z).normalized()
+		target.take_hit(info.damage, out, _guardian)
+		hit_landed.emit(target, info.damage, info)
+	return done.size()
 
 
 ## hit_pos = Trefferstelle am Koerperteil (Damage-Numbers).

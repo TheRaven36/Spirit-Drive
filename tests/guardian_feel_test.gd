@@ -29,6 +29,8 @@ func _run() -> void:
 	await _test_animation()
 	await _test_wallrun_lean()
 	await _test_landing_dust()
+	await _test_slam()
+	await _test_rope_fling()
 	await _test_hook_shot()
 	await _test_auto_slash()
 	await _test_fx()
@@ -121,6 +123,46 @@ func _test_landing_dust() -> void:
 	var hard := await _land_dust(30.0, -40.0)
 	_check(soft > 0 and hard > soft * 2, "Staubwolke waechst mit dem Tempo (%d -> %d Partikel)" % [soft, hard])
 	_check(not _debris().is_empty(), "harte Landung schleudert Brocken")
+	await _place(Vector3(0, 1.2, 0))
+
+
+func _test_slam() -> void:
+	print("Slam")
+	var d := _dummy()
+	var hits_before := d.hits_taken
+	await _place(d.global_position + Vector3(0, 1.0, 1.5))
+	_check(not g.start_slam(), "kein Slam am Boden")
+	await _place(d.global_position + Vector3(0, 14.0, 1.5))
+	var impact := []
+	g.slammed.connect(func(pos: Vector3, k: float) -> void: impact.append(k), CONNECT_ONE_SHOT)
+	_check(g.start_slam() and g.is_slamming() and g.velocity.y <= -g.slam_speed, "Slam in der Luft: senkrechter Sturz")
+	for i in 120:
+		await physics_frame
+		if not g.is_slamming():
+			break
+	await _process_frames(2)
+	var fx := g.get_node("CombatFX")
+	var cracks := fx.get_children().filter(func(c: Node) -> bool:
+		return c is MeshInstance3D and (c as MeshInstance3D).mesh is ArrayMesh)
+	_check(impact.size() == 1 and impact[0] > 0.0, "Aufschlag mit Staerke %.2f" % (impact[0] if impact else -1.0))
+	_check(d.hits_taken > hits_before, "Flaechenschaden trifft den Gegner unter dem Slam")
+	_check(not cracks.is_empty() and not _debris().is_empty(), "Bodenrisse + Brocken am Aufschlag")
+	_check(g.velocity.y > 0.0, "Rueckprall nach dem Aufschlag")
+	await _place(Vector3(0, 1.2, 0))
+
+
+func _test_rope_fling() -> void:
+	print("Ausklinken mit Schwung")
+	await _place(Vector3(0, 12.0, 0))
+	g.velocity = Vector3(0, 2, -30)
+	var flung := []
+	g.rope_flung.connect(func(v: Vector3) -> void: flung.append(v), CONNECT_ONE_SHOT)
+	var before := g.velocity.length()
+	g._release_fling()
+	_check(flung.size() == 1 and g.velocity.length() > before, "Schub beim Loslassen (%.1f -> %.1f m/s)" % [before, g.velocity.length()])
+	var fx := g.get_node("CombatFX") as CombatFX
+	fx.impact_frame()
+	_check(fx._impact_rect.visible, "Impact-Frame sichtbar")
 	await _place(Vector3(0, 1.2, 0))
 
 

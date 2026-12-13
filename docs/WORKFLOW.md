@@ -82,6 +82,14 @@ godot --headless --path . --script res://tests/guardian_feel_test.gd
   Vorher verwirft es lokale Editor-Änderungen an `project.godot` (Godot schreibt die Datei beim Öffnen um).
   Beim ersten Start fragt es einmal nach dem Pfad zur Godot-EXE und merkt ihn sich in
   `godot_path.local` (nicht im Repo).
+- **Direkt spielen ohne Editor:** `start_game_exe.bat` holt den aktuellen Stand und startet
+  `builds/windows/SpiritDrive.exe`. Die EXE wird nur neu gebaut (`tools/build_exe.bat`, Preset
+  „Windows Desktop“ aus `export_presets.cfg`, Spiel in die EXE eingebettet), wenn sie fehlt oder ein neuerer
+  Commit da ist; der gebaute Commit steht in `builds/windows/build_commit.txt`. `start_game_exe.bat nobuild`
+  startet sofort ohne Pull/Build. `builds/` ist nicht im Repo.
+  Einmalig nötig: Export-Vorlagen im Godot-Editor installieren (Editor > Export-Vorlagen verwalten >
+  Herunterladen und installieren). Fehlen sie, sagt `build_exe.bat` das; bis dahin startet
+  `start_game.bat play` das Spiel ohne Editor direkt aus dem Projekt.
 - Einmal pro Klon: `git config core.hooksPath hooks` (sobald ein `hooks/`-Ordner existiert).
 
 ## Projektstruktur

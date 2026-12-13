@@ -27,11 +27,12 @@ scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ m
 scenes/transitions/         rock_pass_{canyon,gorge,serpentine,steep}.tscn (Pass-Varianten),
                             sloped_cave_shortcut.tscn, long_trail_transition.tscn (langer RockPass)
 scripts/
-  guardian_controller.gd    Spieler: Movement, Wall-Run, Seilphysik, Kamera (Wackeln/FOV-Kick/Schraeglage),
+  guardian_controller.gd    Spieler: Movement, Wall-Run, Slam (Strg/B), Ausklinken mit Schwung, Seilphysik, Kamera (Wackeln/FOV-Kick/Schraeglage),
                             Auto-Schlag beim Anflug, Durchschnitt, Seil-Optik (Hakenflug, Welle, Durchhang)
   guardian_animator.gd      Prozedurale Animation des Guardian-Modells (Knochen je Zustand, Slash, Salto, Schal)
   combat_fx.gd              Kampf-/Bewegungs-FX: Hakenkopf, Einrasten, Slash-Bogen, Treffer + Hit-Stop,
-                            Speedlines, Spur, Nachbilder, Staub + Brocken (Landung/Wand/Laufen), Sounds + Fahrtwind
+                            Speedlines, Spur, Nachbilder, Staub + Brocken (Landung/Wand/Laufen), Sounds + Fahrtwind,
+                            Slam (Bodenrisse, Brocken-Ring, Druckwellen), Impact-Frame, Grapple-Shift (Zug-/Ausklink-Ring)
   guardian_input.gd         Input-Actions zur Laufzeit (Tastatur/Maus + Xbox)
   grapple_hook.gd           Ein Seil: Anker, Ziel, Knickpunkte (Bending)
   knife_combat.gd           Jagdmesser: Combo, Treffer, Momentum-Schaden
@@ -113,7 +114,9 @@ tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschi
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
 tests/health_bar_test.gd      Lebensbalken: Abzug pro Treffer, Ruestung, neutrale Tiere, Nachlauf-Segment
 tests/guardian_feel_test.gd   Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, FX, HUD/Uebersicht
-tools/, start_game.bat      Windows-Start + UID-Konflikt-Fix
+tools/, start_game.bat      Windows-Start (Editor; "play" = Spiel aus dem Projekt) + UID-Konflikt-Fix
+start_game_exe.bat          Spiel direkt als EXE: Pull, bei neuem Commit tools/build_exe.bat
+                            (Export-Preset "Windows Desktop" in export_presets.cfg -> builds/windows/, nicht im Repo)
 docs/WORKFLOW.md, docs/PATCHNOTES.md
 ```
 

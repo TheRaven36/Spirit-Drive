@@ -4,6 +4,35 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-13 – Spiel als EXE, Slam, Impact-Frames, Grapple-Shift
+**Spiel direkt als EXE (ohne Editor)**
+- Neu: `export_presets.cfg` mit Preset **„Windows Desktop“** (eine EXE, Spiel eingebettet, ohne Tests/Tools).
+- `tools/build_exe.bat` exportiert nach `builds/windows/SpiritDrive.exe` (erst in eine neue Datei – schlägt der
+  Export fehl, bleibt die alte EXE spielbar) und merkt sich den gebauten Commit.
+- `start_game_exe.bat`: holt den aktuellen Stand, baut nur bei neuem Commit neu und startet die EXE.
+  `start_game_exe.bat nobuild` startet sofort. `start_game.bat` bleibt unverändert (Editor).
+- Einmalig: Export-Vorlagen im Editor installieren (Editor > Export-Vorlagen verwalten). `builds/` ist ignoriert.
+
+**Slam (Strg / Controller B, in der Luft)**
+- Senkrechter Sturz mit mindestens 55 m/s (Seile lösen sich), Pose: Knie angezogen, Klinge über dem Kopf,
+  dazu Nachbilder, Speedline-Stoß und FOV-Stoß.
+- Aufschlag: Flächenschaden im Radius 4–9 m (wächst mit dem Tempo; Plunge-Formel × 0.6, am Rand 40 %),
+  Gegner werden nach außen gestoßen, Schadenszahlen wie beim Messer. Danach kleiner Rückprall.
+- Optik: Bodenrisse mit glimmendem Kern in Klingenfarbe, Brocken-Ring nach oben/außen, Staubring + Staubpilz,
+  flache Druckwelle am Boden + Ring im Bild, Licht-Blitz, tiefer Doppel-Sound, Hit-Stop, starkes Wackeln.
+  Abgefangen (Seil/Wand) = kein Aufschlag. Sehr harte Landungen ohne Slam reißen den Boden leicht.
+
+**Treffer**
+- **Impact-Frame**: bei Todesstoß, sehr schnellen Treffern und starkem Slam wird das Bild für einen
+  Wimpernschlag invertiert (Anime-Look, läuft in Echtzeit auch während des Hit-Stops).
+- Treffer geben zusätzlich einen Speedline-Stoß nach Tempo.
+
+**Grapple-Shift**
+- Seil rastet an der Welt ein: Zug-Ring Richtung Anker, Speedline-Stoß, leichter FOV-Stoß.
+- **Ausklinken mit Schwung**: Wer mit ≥ 18 m/s loslässt, bekommt +5 m/s in Flugrichtung und etwas Auftrieb –
+  dazu Druckring, Nachbilder und FOV-Stoß statt abruptem Ende.
+- Übersicht (Tab) listet den Slam.
+
 ### 2026-12-13 – Beute fällt zu Boden, Staub & Brocken an Wand und Boden
 **Monster-Beute fällt runter**
 - Beute (`LootPickup.drop`) springt beim Erlegen kurz hoch, fällt mit Schwerkraft, prallt einmal ab und bleibt
