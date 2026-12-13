@@ -11,11 +11,13 @@ scenes/world.tscn           Welt: Guardian, HUDs, Licht, Areas (Hoehle, Tunnel, 
                             Map (MiniMap unten rechts + FullMap-Overlay auf M), QuestLog, Garden,
                             DayNightCycle, StoryHUD (Uhr + Auftrag + Prolog), Ecosystem
 scenes/test_arena.tscn      Hoehlen-Arena (Areal, wird vom Tunnel ent-/geladen)
-scenes/homebase_outpost.tscn  Homebase-Prefab: SafeZone, Zimmer (Truhe + Ausruestungsstand), Schrein (Altar),
+scenes/homebase_outpost.tscn  Camp-Prefab der Aussenlager: SafeZone, Zimmer (Truhe + Ausruestungsstand), Schrein (Altar),
                             Schmied, Haendler, Garten (Gaertner), Auftragstafel
+scenes/homebase_sanctuary.tscn  HQ-Sanctuary (Camp im HQ): ganzer Sektor = SafeZone, je Station ein eigenes
+                            Ruinen-Gebaeude (Guardian-Halle, Schrein, Schmiede, Markthalle, Garten) um einen Platz
 scenes/organic_transition_tunnel.tscn  3D-Grapple-Tunnel mit asynchronem Loading Gate
-scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn)
-scenes/spirits/spirit_entity.tscn  Feld-Spirit (Greybox-Kapsel, Hitbox)
+scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn, brazier_fire.tscn = Feuer + Licht)
+scenes/spirits/spirit_entity.tscn  Feld-Spirit (Geist: durchsichtiger Leib + Schweif, Aura-Shader, Funken, Licht; Hitbox)
 scenes/ui/minimal_hud.tscn  Minimal-HUD (Haken-Klammern am Fadenkreuz, Tempo + HP unten Mitte, Spirit-Slots,
                             Uebersicht auf Tab/+: Tastenbelegung + Status + Live-Werte)
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
@@ -43,7 +45,8 @@ scripts/
                             Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades)
   organic_transition_tunnel.gd  Tunnel: CSG-Roehre + Felsvorspruenge (extends SeamlessLoadingGate)
-  world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren, Einbahn, Torrahmen,
+  world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren als Felssturz an beiden
+                            Eingaengen, Einbahn-Geroell (von innen weggestossen -> beidseitig offen), Torrahmen,
                             Ziel erst grob, Details ab detail_fraction), RockPassTransition (Varianten per
                             Szene, hohe Waende + unsichtbare Decke), SlopedCaveShortcut,
                             WhiteboxSector (Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
@@ -52,7 +55,8 @@ scripts/
                             Freischalt-Bedingungen), WorldMapManager (Uebergaenge setzen/freigeben, Sperren +
                             refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot),
                             LootPickup (Material draussen), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
-  homebase/                 HomebaseOutpost, InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
+  homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
+                            MultiMesh), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
                             QuestBoard, GardenStation; Welt-Zustand: QuestLog (Auftraege + Ausbau), Garden
   spirits/                  SpiritData (Resource, 3 Zirkel, Faehigkeiten-Pool), SpiritAbility (Resource),
@@ -81,7 +85,8 @@ data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
 data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 3 Flieger, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
-assets/shaders              health_bar, proto_grid, slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines)
+assets/shaders              health_bar, proto_grid, slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
+                            spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)

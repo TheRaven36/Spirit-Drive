@@ -113,6 +113,13 @@ func _test_link(link: SectorLink) -> void:
 		_cleanup([gate, x])
 		await _frames(2)
 		return
+	if link.one_way:
+		# Durchquerung aus der richtigen Richtung stoesst das Geroell am Ausgang weg (eigener Test in
+		# world_map_test); hier direkt, sonst entlaedt das Gate die Herkunft vor dem Abfahren der Route.
+		var rubble := gate.pile_at(B) != null and gate.pile_at(A) == null
+		gate.open_shortcut()
+		_check(rubble and gate.pile_at(B) == null and gate.one_way_from == -1,
+				"%s: Geroell am Ausgang, von innen weggestossen" % label)
 	await _frames(3)
 	var route := _route(gate, x, y)
 	var fwd := _sweep_blocked(route)

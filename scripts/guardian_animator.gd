@@ -6,7 +6,7 @@ extends Node
 ##   Luft ....... Sprung (Knie angezogen) -> Fall (Arme aus, Beine locker)
 ##   Seil ....... Hand am Seil zum Anker, Beine pendeln nach, Koerper kippt mit dem Schwung
 ##   Anflug ..... Combat-Seil am Gegner: gestreckter Sturzflug, Klinge zurueckgezogen
-##   Wall-Run ... seitliche Neigung weg von der Wand, schneller Schrittzyklus
+##   Wall-Run ... Fuesse an der Wand, Koerper kippt weg, Hand stuetzt an der Wand ab
 ##   Slash ...... 3 Combo-Varianten (Vorhand, Rueckhand, Ueberkopf), ab hohem Tempo mit Korkenzieher-Drehung
 ##   Schal ...... weht mit der Geschwindigkeit nach hinten und flattert
 ## Die Knochen werden pro Frame in _process gesetzt (nur Visuals, keine Physik).
@@ -31,6 +31,11 @@ const RIGHT := ["RightUpperArm", "RightLowerArm", "RightHand"]
 ## Abstand Kapsel-Mitte -> Fusssohle (Modell sitzt bei y = -0.9).
 const FEET_BELOW_CENTER := 0.9
 const KNIFE_GRIP := Transform3D(Basis.IDENTITY, Vector3(0, -0.07, -0.02))
+## Wall-Run: Neigung weg von der Wand (rad), Fuesse rutschen so weit zur Wand (m, Kapsel-Radius),
+## Hand greift so weit seitlich zur Wand (m ab Kapsel-Mitte).
+const WALL_LEAN := 0.45
+const WALL_FOOT_SHIFT := 0.35
+const WALL_HAND_REACH := 1.0
 
 var guardian: GuardianController
 var skeleton: Skeleton3D
@@ -57,6 +62,9 @@ var _foot_pivot := 1.0
 ## Salto nach dem Loslassen: Fortschritt (s), -1 = keiner.
 var _flip_t := -1.0
 var _flip_angle := 0.0
+## Seitlicher Versatz des Modells zur Wand (Modellraum x, m) – Fuesse setzen an der Wand auf.
+var _wall_shift := 0.0
+var _wall_shift_cur := 0.0
 
 
 func _ready() -> void:
@@ -97,6 +105,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_target.clear()
 	_hips_y = 0.0
+	_wall_shift = 0.0
 	var vel := guardian.velocity
 	var local_vel := _to_model(vel)
 	_track_landing(delta)
@@ -273,16 +282,23 @@ func _pose_dash(vel: Vector3) -> Vector3:
 	return _flight_tilt(vel, 1.0)
 
 
+## Wall-Run: Fuesse stemmen sich gegen die Wand, der Koerper kippt von ihr WEG (Kopf nach aussen) –
+## wie beim echten Wandlauf, bei dem die Beine den Druck gegen die Wand aufbauen. Die wandseitige Hand
+## stuetzt sich an der Wand ab, der aeussere Arm balanciert.
 func _pose_wallrun(lv: Vector3, delta: float) -> Vector3:
 	var speed := Vector2(lv.x, lv.z).length()
 	_run_cycle(speed, delta, 0.8)
-	# Wand-Seite im Modellraum: Hand an der Wand ausgestreckt, Koerper kippt weg
-	var n := _to_model(guardian.wall_normal())
+	var n_world := guardian.wall_normal()
+	var n := _to_model(n_world)
 	var wall_side := -signf(n.x) if absf(n.x) > 0.01 else 1.0
-	var hand := "Right" if wall_side > 0.0 else "Left"
-	_rot(hand + "UpperArm", Vector3(0.3, 0, 1.2 * wall_side))
-	_rot(hand + "LowerArm", Vector3(0.2, 0, 0))
-	return Vector3(-0.2, 0, -0.45 * wall_side)
+	var inner := "Right" if wall_side > 0.0 else "Left"
+	var outer := "Left" if wall_side > 0.0 else "Right"
+	var forward := -guardian.visual.global_basis.z
+	_reach(inner, guardian.global_position - n_world * WALL_HAND_REACH + Vector3.UP * 0.5 + forward * 0.3)
+	_rot(outer + "UpperArm", Vector3(0.2, 0, -0.9 * wall_side))
+	_rot(outer + "LowerArm", Vector3(0.4, 0, 0))
+	_wall_shift = wall_side * WALL_FOOT_SHIFT
+	return Vector3(-0.2, 0, WALL_LEAN * wall_side)
 
 
 ## Arm (Seite "Left"/"Right") zeigt auf einen Weltpunkt (Seil-Anker).
@@ -403,7 +419,8 @@ func _apply(delta: float, tilt: Vector3) -> void:
 	rig.rotation = Vector3(_rig_tilt.x + _flip_angle, 0, _rig_tilt.z + _spin)
 	# Am Boden um die Fuesse kippen (Fuesse bleiben stehen), in der Luft um den Schwerpunkt.
 	var feet := Vector3.DOWN * FEET_BELOW_CENTER
-	rig.position = (feet - rig.basis * feet) * _foot_pivot
+	_wall_shift_cur = lerpf(_wall_shift_cur, _wall_shift, 1.0 - exp(-10.0 * delta))
+	rig.position = (feet - rig.basis * feet) * _foot_pivot + Vector3.RIGHT * _wall_shift_cur
 
 
 func _is_slash_bone(i: int) -> bool:

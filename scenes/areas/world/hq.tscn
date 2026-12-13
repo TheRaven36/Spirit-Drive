@@ -1,13 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="1_sector"]
-[ext_resource type="PackedScene" path="res://scenes/homebase_outpost.tscn" id="2_camp"]
+[ext_resource type="PackedScene" path="res://scenes/homebase_sanctuary.tscn" id="2_camp"]
 
 [node name="Hq" type="Node3D"]
 script = ExtResource("1_sector")
 size = Vector2(160, 160)
 theme_color = Color(0.46, 0.48, 0.52, 1)
-pillar_count = 6
+pillar_count = 0
 pillar_height = Vector2(14, 30)
 pillar_width = 4.0
 layout_seed = 330

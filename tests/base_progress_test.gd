@@ -87,10 +87,32 @@ func _test_ruins() -> void:
 	forge.guardian = null
 	var board: QuestBoard = base.get_node("QuestBoard")
 	_check(board.is_unlocked() and board.get_node("Prop").visible, "Auftragstafel steht von Anfang an")
+	_test_sanctuary_layout()
+
+
+## Sanctuary: jede Station in ihrem eigenen Gebaeude/Areal, verteilt ueber das ganze HQ, alles SafeZone.
+func _test_sanctuary_layout() -> void:
+	var names := ["SpiritAltar", "EquipmentStash", "Forge", "Merchant", "Garden"]
+	var min_gap := INF
+	for i in names.size():
+		for j in range(i + 1, names.size()):
+			var a := (base.get_node(names[i]) as Node3D).global_position
+			var b := (base.get_node(names[j]) as Node3D).global_position
+			min_gap = minf(min_gap, Vector2(a.x - b.x, a.z - b.z).length())
+	_check(min_gap > 25.0, "Stationen weit verteilt – jede ein eigenes Areal (min. %.0f m)" % min_gap)
+	_check(base.get_node("Ruins/Ruins") is StaticBody3D and base.get_node("Ruins/RuinsMesh") is MultiMeshInstance3D,
+			"Ruinen-Gebaeude als ein Body + ein MultiMesh")
+	var stash := (base.get_node("EquipmentStash") as Node3D).global_position
+	var roof := _cast(stash + Vector3.UP * 3.0, stash + Vector3.UP * 20.0)
+	_check(not roof.is_empty(), "Truhe steht drinnen in der Guardian-Halle (Dach darueber)")
+	var forge := (base.get_node("Forge") as Node3D).global_position
+	_check(not _cast(forge + Vector3.UP * 3.0, forge + Vector3.UP * 20.0).is_empty(), "Schmiede ueberdacht")
 	var altar := base.get_node("SpiritAltar") as Node3D
-	var stash := base.get_node("EquipmentStash") as Node3D
-	_check(altar.position.distance_to(stash.position) > 10.0 and base.get_node("Shell/ShrineBack") != null
-			and base.get_node("Shell/RoomWallWest") != null, "Schrein getrennt vom eigenen Zimmer")
+	var under := _cast(altar.global_position + Vector3(0, 3, 0), altar.global_position + Vector3(0, -3, 0))
+	_check(not under.is_empty() and under.position.y > base.global_position.y + 0.5, "Altar erhoeht auf der Schrein-Plattform")
+	var zone := base.get_node("SafeZone/Shape") as CollisionShape3D
+	var size: Vector3 = (zone.shape as BoxShape3D).size
+	_check(size.x >= 140.0 and size.z >= 140.0, "ganzes HQ ist Schutzraum (SafeZone %.0f x %.0f m)" % [size.x, size.z])
 
 
 func _test_room_quest() -> void:
@@ -176,7 +198,7 @@ func _test_fast_travel_rules() -> void:
 	_check(ql.turn_in("supply_route", p) and wm.has_supply_route() and wm.can_fast_travel(g, &"center_crossing"),
 			"Versorgungsweg gebaut: Schnellreise frei")
 	_check(not wm.can_fast_travel(g, &"swamp_ruins"), "nur zu gebauten Lagern")
-	_place(hq.global_position + Vector3(50, 1.2, 50))
+	_place(hq.global_position + Vector3(-200, 1.2, 0))  # ganzes HQ ist SafeZone -> westlich daneben
 	await _frames(4)
 	_check(not wm.is_in_safe_zone(g) and not wm.can_fast_travel(g, &"center_crossing"), "ausserhalb der SafeZone gesperrt")
 
@@ -223,6 +245,12 @@ func _place(pos: Vector3) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
+
+
+func _cast(from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1, [g.get_rid()])
+	q.collide_with_areas = false
+	return g.get_world_3d().direct_space_state.intersect_ray(q)
 
 
 func _check(ok: bool, label: String) -> void:

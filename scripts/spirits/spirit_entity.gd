@@ -1,6 +1,8 @@
 class_name SpiritEntity
 extends CharacterBody3D
-## Aktiver Feld-Spirit als Greybox-Kampf-Monster (Kapsel + Visor = Blickrichtung).
+## Aktiver Feld-Spirit als Kampf-Monster mit Geister-Optik: halb durchsichtiger Leib mit Schweif,
+## dunkle Geisteraugen (= Blickrichtung), Fresnel-Aura (assets/shaders/spirit_aura.gdshader), Seelen-Funken
+## und Licht in der Spirit-Farbe. Schwebt und kippt in die Flugrichtung (_process, nur Optik).
 ##
 ## Kopplung an SEINEN Guardian (Coop-ready, keine Singletons):
 ##   - Daten/Farbe: guardian.spirit_roster.field_spirit_changed (Tasten 1/2/3)
@@ -94,6 +96,15 @@ const BACKOFF_FACTOR := 0.3
 const POP_SCALE := 1.4
 const POP_TIME := 0.25
 const GLOW := 0.6
+## Geister-Optik: Koerper halb durchsichtig, schwebt auf und ab, kippt in die Flugrichtung,
+## der Schweif schwingt hinterher.
+const GHOST_ALPHA := 0.72
+const BODY_HEIGHT := 0.45
+const HOVER_HEIGHT := 0.18
+const HOVER_SPEED := 2.2
+const LEAN_PER_MPS := 0.035
+const MAX_LEAN := 0.5
+const TAIL_SWAY := 0.18
 ## Defensiv: Heilung etwas hoeher (heal_to 0.6..0.65 + Bonus -> hoechstens 0.7).
 const DEFENSIVE_HEAL_BONUS := 0.05
 
@@ -121,6 +132,8 @@ var _cooldowns := {}
 var _ability_turn := false
 var _beat_target: Node3D = null
 var _rotation := 0
+var _clock := 0.0
+var _lean := Vector2.ZERO
 
 @onready var _visual: Node3D = $Visual
 @onready var _hitbox: Area3D = $Hitbox
@@ -131,7 +144,16 @@ func _ready() -> void:
 	_guardian = get_node_or_null(guardian_path) as GuardianController
 	_mat.emission_enabled = true
 	_mat.emission_energy_multiplier = GLOW
+	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat.rim_enabled = true
+	_mat.rim = 1.0
+	_mat.rim_tint = 0.2
 	($Visual/Body as MeshInstance3D).material_override = _mat
+	($Visual/Body/Tail as MeshInstance3D).material_override = _mat
+	# Eigene Aura-/Partikel-Materialien je Instanz (Farbe = Spirit).
+	_aura().material_override = (_aura().mesh.surface_get_material(0) as ShaderMaterial).duplicate()
+	_wisps().process_material = _wisps().process_material.duplicate()
 	if _guardian:
 		_bind_guardian.call_deferred()  # Guardian (Eltern-Node) ist erst nach uns ready
 
@@ -153,11 +175,35 @@ func set_spirit(s: SpiritData) -> void:
 	visible = s != null
 	if s == null:
 		return
-	_mat.albedo_color = s.theme_color
+	_mat.albedo_color = Color(s.theme_color, GHOST_ALPHA)
 	_mat.emission = s.theme_color
+	(_aura().material_override as ShaderMaterial).set_shader_parameter("color", s.theme_color)
+	(_wisps().process_material as ParticleProcessMaterial).color = s.theme_color
+	($Visual/Glow as OmniLight3D).light_color = s.theme_color
 	_visual.scale = Vector3.ONE * POP_SCALE
 	create_tween().tween_property(_visual, "scale", Vector3.ONE, POP_TIME) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _aura() -> MeshInstance3D:
+	return $Visual/Body/Aura
+
+
+func _wisps() -> GPUParticles3D:
+	return $Visual/Wisps
+
+
+## Geister-Optik pro Frame (nur Visuals): Schweben, Neigung in Flugrichtung, Schweif schwingt nach.
+func _process(delta: float) -> void:
+	_clock += delta
+	var body := $Visual/Body as Node3D
+	body.position.y = BODY_HEIGHT + sin(_clock * HOVER_SPEED) * HOVER_HEIGHT
+	var local_vel := global_basis.inverse() * velocity
+	var goal := Vector2(local_vel.z, -local_vel.x) * LEAN_PER_MPS
+	_lean = _lean.lerp(goal.limit_length(MAX_LEAN), 1.0 - exp(-5.0 * delta))
+	body.rotation = Vector3(_lean.x, 0.0, _lean.y)
+	($Visual/Body/Tail as Node3D).rotation = Vector3(sin(_clock * 3.1) * TAIL_SWAY * 0.5, 0.0,
+			sin(_clock * 2.3) * TAIL_SWAY)
 
 
 func _on_hard_lock_changed(target: Node3D) -> void:
@@ -281,7 +327,7 @@ func _start_lunge(p: Vector3) -> void:
 	var dir := _flat_dir(p)
 	velocity.x = dir.x * lunge_speed
 	velocity.z = dir.z * lunge_speed
-	# Greybox-Animation: Kapsel streckt sich nach vorne und federt zurueck.
+	# Ausfall: der Geist streckt sich nach vorne und federt zurueck.
 	var tw := create_tween()
 	tw.tween_property(_visual, "scale", Vector3(0.85, 0.85, 1.35), lunge_time * 0.5)
 	tw.tween_property(_visual, "scale", Vector3.ONE, lunge_time)

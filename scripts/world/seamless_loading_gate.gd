@@ -17,17 +17,20 @@ extends Node3D
 ## Andocken: Hat das Areal einen Marker "Exits/<Sektor der Gegenseite>" (Exits liegt im Ursprung),
 ##   landet dieser Marker genau auf dem Anker – Marker-+Z zeigt aus dem Sektor in den Uebergang.
 ##   Ohne Marker landet der Areal-Ursprung auf dem Anker.
-## Sperre (block_type != NONE): Ein Hindernis fuellt die Mitte des Durchgangs, das Gate laedt nichts.
-##   unlock_gate() raeumt es weg (Fels/Gestruepp verschwinden, der Clash-Baum stuerzt um).
+## Sperre (block_type != NONE): Ein Hindernis fuellt beide Eingaenge (direkt hinter dem Tor), das Gate
+##   laedt nichts. unlock_gate() raeumt es weg (Fels/Gestruepp sacken weg, der Clash-Baum stuerzt um).
 ## Torrahmen: Die Uebergaenge dichten an beiden Enden die Tor-Luecke der Sektor-Randwand ab
 ##   (mouth_size/mouth_transform: Platte quer zum Weg, nur der Durchgang bleibt offen) -> keine Ritze
 ##   zwischen Sektor und Uebergang, durch die man aus der Welt fallen koennte.
-## Einbahnstrasse (one_way_from): nur wer von dieser Seite kommt, loest Laden/Entladen aus.
+## Einbahnstrasse (one_way_from): nur wer von dieser Seite kommt, loest Laden/Entladen aus. Am anderen
+##   Eingang liegt Geroell; wer durchkommt, stoesst es weg (open_shortcut) -> danach beidseitig.
 ## Umkehr: Wer nach dem Entladen der Herkunft umdreht, bekommt sie neu geladen (_turn_back).
 
 signal area_loaded(end: int, area: Node3D)
 signal area_unloaded(end: int)
 signal gate_unlocked
+## Einbahn-Abkuerzung von innen geoeffnet (Geroell weg) – ab jetzt beidseitig begehbar.
+signal shortcut_opened
 
 enum End { A, B }
 
@@ -43,6 +46,11 @@ const ENTER_MARGIN := 3.0
 const WALL := 1.0
 const COL_BARRIER := Color(0.3, 0.85, 1.0, 0.35)
 const BLOCK_DEPTH := 4.0
+## Hindernisse sitzen so weit hinter dem Tor (m ab Ende) – direkt am Eingang, nicht in der Mitte.
+const BLOCK_END_OFFSET := 6.0
+## Einbahn: so nah am Ausgang (m) stoesst der Guardian das Geroell von innen weg.
+const RUBBLE_OPEN_DISTANCE := 20.0
+const PILE_SINK_TIME := 0.9
 const BLOCK_COLORS := {
 	SectorLink.GateBlockType.ROCK_BLOCK: Color(0.45, 0.42, 0.4),
 	SectorLink.GateBlockType.BURNABLE_GROWTH: Color(0.25, 0.42, 0.12),
@@ -94,7 +102,8 @@ var _lowest_point := Vector3.ZERO
 var _areas: Array[Node3D] = [null, null]
 var _loading: Array[bool] = [false, false]
 var _barriers: Array[StaticBody3D] = []
-var _blocker: StaticBody3D
+## Hindernis je Eingang (Sperre oder Einbahn-Geroell), null = frei.
+var _piles: Array[StaticBody3D] = []
 var _guardian: Node3D
 
 @onready var _anchors: Array[Marker3D] = [$EntryAnchor, $ExitAnchor]
@@ -218,25 +227,85 @@ func is_barrier_open(end: int) -> bool:
 	return not _barriers[end].visible
 
 
-# --- Sperre (GateBlockType) --------------------------------------------------
-## Hindernis in der Mitte, fuellt den ganzen Querschnitt (Collision). Clash-Baum: stehender Stamm
-## am Rand + unsichtbare Sperre (Abbruchkante); umgestuerzt liegt er quer als Weg.
+# --- Sperre (GateBlockType) + Einbahn-Geroell -----------------------------------
+## Sperre: an BEIDEN Eingaengen (BLOCK_END_OFFSET hinter dem Tor) – man laeuft nie in eine Sackgasse,
+## sondern sieht das Hindernis sofort. Fels/Gestruepp = Haufen aus Brocken, der den ganzen Querschnitt
+## fuellt (Collision); Clash-Baum: stehender Stamm am Rand + unsichtbare Sperre (Abbruchkante).
+## Einbahnstrasse: Am falschen Eingang liegt Geroell (gleicher Haufen). Wer aus der richtigen Richtung
+## kommt, stoesst es von innen weg (open_shortcut) -> die Abkuerzung ist ab dann beidseitig offen.
 func _make_blocker() -> void:
-	if block_type == SectorLink.GateBlockType.NONE:
-		return
-	_blocker = StaticBody3D.new()
-	_blocker.name = "Blocker"
-	_blocker.transform = curve.sample_baked_with_rotation(length * 0.5)
-	_blocker.add_child(_box_shape(Vector3(cross_section.x, cross_section.y, BLOCK_DEPTH)))
+	for e in [End.A, End.B]:
+		var pile: StaticBody3D = null
+		if is_blocked():
+			pile = _make_pile(e, block_type)
+		elif _is_rubble_end(e):
+			pile = _make_pile(e, SectorLink.GateBlockType.ROCK_BLOCK)
+			pile.name = "Rubble"
+		_piles.append(pile)
+
+
+func _is_rubble_end(end: int) -> bool:
+	return one_way_from != -1 and end != one_way_from
+
+
+func _make_pile(end: int, type: int) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "Blocker" + ("A" if end == End.A else "B")
+	body.transform = curve.sample_baked_with_rotation(BLOCK_END_OFFSET if end == End.A else length - BLOCK_END_OFFSET)
+	body.add_child(_box_shape(Vector3(cross_section.x, cross_section.y, BLOCK_DEPTH)))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BLOCK_COLORS[block_type]
-	if block_type == SectorLink.GateBlockType.CLASH_TREE:
-		_blocker.add_child(_make_tree(mat))
+	mat.albedo_color = BLOCK_COLORS[type]
+	mat.roughness = 1.0
+	if type == SectorLink.GateBlockType.CLASH_TREE:
+		body.add_child(_make_tree(mat))
 	else:
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(cross_section.x, cross_section.y, BLOCK_DEPTH)
-		_blocker.add_child(_mesh_instance(mesh, mat))
-	add_child(_blocker)
+		mat.vertex_color_use_as_albedo = true
+		body.add_child(_make_boulders(mat, end))
+	add_child(body)
+	return body
+
+
+## Haufen aus unregelmaessigen Brocken (ein MultiMesh) – sieht aus wie ein Felssturz, den man spaeter
+## wegraeumen/durchbohren muss.
+func _make_boulders(mat: Material, seed_value: int) -> MultiMeshInstance3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 + seed_value
+	var xfs := _boulder_transforms(rng)
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 7
+	mesh.rings = 4
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		mm.set_instance_color(i, Color.WHITE * rng.randf_range(0.75, 1.15))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Boulders"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	return mmi
+
+
+## Brocken-Reihen ueber den ganzen Querschnitt: unten gross, nach oben kleiner, zufaellig gedreht/gestaucht.
+func _boulder_transforms(rng: RandomNumberGenerator) -> Array[Transform3D]:
+	var r := clampf(cross_section.x / 7.0, 1.4, 3.2)
+	var xfs: Array[Transform3D] = []
+	var y := -cross_section.y * 0.5 + r * 0.6
+	while y < cross_section.y * 0.5:
+		var rr := r * lerpf(1.0, 0.55, (y + cross_section.y * 0.5) / cross_section.y)
+		var x := -cross_section.x * 0.5
+		while x < cross_section.x * 0.5:
+			var sc := Vector3(rng.randf_range(0.9, 1.4), rng.randf_range(0.7, 1.1), rng.randf_range(0.9, 1.3)) * rr
+			var basis := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
+			var pos := Vector3(x + rng.randf_range(-0.3, 0.3) * rr, y + rng.randf_range(-0.2, 0.2) * rr,
+					rng.randf_range(-0.3, 0.3) * BLOCK_DEPTH)
+			xfs.append(Transform3D(basis * Basis.from_scale(sc), pos))
+			x += rr * 1.5
+		y += rr * 1.1
+	return xfs
 
 
 ## Stamm-Pivot am Fuss (Boden, rechter Rand) -> Umstuerzen = Drehung um die Laengsachse.
@@ -258,19 +327,55 @@ func is_blocked() -> bool:
 	return block_type != SectorLink.GateBlockType.NONE
 
 
+## Hindernis am Eingang end (Sperre oder Einbahn-Geroell), null = frei.
+func pile_at(end: int) -> StaticBody3D:
+	return _piles[end] if end < _piles.size() and is_instance_valid(_piles[end]) else null
+
+
 ## Gibt den Durchgang frei (Story-/Monster-Fortschritt): Collision weg, Hindernis weg bzw. Baum faellt.
+## Eine Einbahnstrasse behaelt ihr Geroell am falschen Eingang.
 func unlock_gate() -> void:
 	if not is_blocked():
 		return
 	var was := block_type
 	block_type = SectorLink.GateBlockType.NONE
-	(_blocker.get_child(0) as CollisionShape3D).set_deferred("disabled", true)
-	if was == SectorLink.GateBlockType.CLASH_TREE:
-		create_tween().tween_property(_blocker.get_node("Tree"), "rotation:z", PI * 0.5, TREE_FALL_TIME)
-	else:
-		_blocker.queue_free()
-		_blocker = null
+	for e in [End.A, End.B]:
+		if pile_at(e) == null:
+			continue
+		if _is_rubble_end(e):
+			_clear_pile(e)
+			_piles[e] = _make_pile(e, SectorLink.GateBlockType.ROCK_BLOCK)
+			_piles[e].name = "Rubble"
+		elif was == SectorLink.GateBlockType.CLASH_TREE:
+			(_piles[e].get_child(0) as CollisionShape3D).set_deferred("disabled", true)
+			create_tween().tween_property(_piles[e].get_node("Tree"), "rotation:z", PI * 0.5, TREE_FALL_TIME)
+		else:
+			_clear_pile(e)
 	gate_unlocked.emit()
+
+
+## Einbahnstrasse aus der richtigen Richtung durchquert: Geroell am Ausgang wegstossen -> beidseitig offen.
+func open_shortcut() -> void:
+	if one_way_from == -1 or is_blocked():
+		return
+	var e := _other(one_way_from)
+	one_way_from = -1
+	_clear_pile(e)
+	shortcut_opened.emit()
+
+
+## Collision sofort weg, die Brocken sacken in den Boden und verschwinden.
+func _clear_pile(end: int) -> void:
+	var pile := pile_at(end)
+	_piles[end] = null
+	if pile == null:
+		return
+	pile.name = "Cleared"
+	(pile.get_child(0) as CollisionShape3D).set_deferred("disabled", true)
+	var tw := create_tween()
+	tw.tween_property(pile, "position", pile.position - pile.basis.y * cross_section.y, PILE_SINK_TIME) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(pile.queue_free)
 
 
 # --- Loading Gate ------------------------------------------------------------
@@ -314,6 +419,8 @@ func _physics_process(_delta: float) -> void:
 	if not _pass_active:
 		return
 	var travelled := p if travel_from == End.A else length - p
+	if one_way_from == travel_from and travelled >= length - RUBBLE_OPEN_DISTANCE:
+		open_shortcut()
 	if _origin_unloaded and travelled < length * RETURN_FRACTION:
 		_turn_back()
 	elif travelled >= length * unload_fraction and area(travel_from) != null:

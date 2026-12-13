@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[sub_resource type="Gradient" id="FlameRamp"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1, 0.85, 0.45, 1, 1, 0.45, 0.12, 0.9, 0.5, 0.12, 0.05, 0)
+
+[sub_resource type="GradientTexture1D" id="FlameRampTex"]
+gradient = SubResource("FlameRamp")
+
+[sub_resource type="Curve" id="FlameSize"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="FlameSizeTex"]
+curve = SubResource("FlameSize")
+
+[sub_resource type="ParticleProcessMaterial" id="FlameProcess"]
+emission_shape = 1
+emission_sphere_radius = 0.3
+direction = Vector3(0, 1, 0)
+spread = 12.0
+initial_velocity_min = 1.2
+initial_velocity_max = 2.2
+gravity = Vector3(0, 1.5, 0)
+scale_min = 0.7
+scale_max = 1.3
+scale_curve = SubResource("FlameSizeTex")
+color_ramp = SubResource("FlameRampTex")
+turbulence_enabled = true
+turbulence_noise_strength = 0.4
+
+[sub_resource type="StandardMaterial3D" id="FlameMat"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="FlameMesh"]
+material = SubResource("FlameMat")
+radius = 0.22
+height = 0.44
+radial_segments = 6
+rings = 3
+
+[sub_resource type="Gradient" id="EmberRamp"]
+colors = PackedColorArray(1, 0.6, 0.2, 1, 1, 0.3, 0.05, 0)
+
+[sub_resource type="GradientTexture1D" id="EmberRampTex"]
+gradient = SubResource("EmberRamp")
+
+[sub_resource type="ParticleProcessMaterial" id="EmberProcess"]
+emission_shape = 1
+emission_sphere_radius = 0.4
+direction = Vector3(0, 1, 0)
+spread = 35.0
+initial_velocity_min = 1.5
+initial_velocity_max = 3.5
+gravity = Vector3(0, 0.4, 0)
+color_ramp = SubResource("EmberRampTex")
+turbulence_enabled = true
+turbulence_noise_strength = 1.2
+turbulence_noise_scale = 2.0
+
+[sub_resource type="SphereMesh" id="EmberMesh"]
+material = SubResource("FlameMat")
+radius = 0.035
+height = 0.07
+radial_segments = 4
+rings = 2
+
+[node name="BrazierFire" type="Node3D"]
+
+[node name="Flames" type="GPUParticles3D" parent="."]
+amount = 24
+lifetime = 0.8
+process_material = SubResource("FlameProcess")
+draw_pass_1 = SubResource("FlameMesh")
+
+[node name="Embers" type="GPUParticles3D" parent="."]
+amount = 12
+lifetime = 2.5
+process_material = SubResource("EmberProcess")
+draw_pass_1 = SubResource("EmberMesh")
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 2.0
+omni_range = 11.0
+omni_attenuation = 1.4

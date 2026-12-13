@@ -199,6 +199,7 @@ func _test_gate_blocks() -> void:
 	]
 	for i in cases.size():
 		await _test_block(cases[i][0], cases[i][1], BLOCK_TEST_ORIGIN + Vector3(i * 600, 0, 0))
+	await _test_one_way_rubble(BLOCK_TEST_ORIGIN + Vector3(cases.size() * 600, 0, 0))
 	var link := map.link_between(&"center_crossing", &"center_hollow")
 	var fired := [false]
 	wm.link_unlocked.connect(func(_l: SectorLink) -> void: fired[0] = true, CONNECT_ONE_SHOT)
@@ -213,23 +214,31 @@ func _test_block(type: int, scene: String, origin: Vector3) -> void:
 	var gate := (load(scene) as PackedScene).instantiate() as SeamlessLoadingGate
 	gate.position = origin
 	gate.block_type = type
+	gate.one_way_from = -1  # Abkuerzungs-Szene ist sonst Einbahn (Geroell an B, eigener Test)
 	gate.scene_b = "res://scenes/areas/world/stem_niche.tscn"
 	gate.guardian_path = NodePath("../../Guardian")
 	world.get_node("Areas").add_child(gate)
 	await _frames(4)
-	await _put_at(gate, 6.0)
+	await _put_at(gate, 4.0)
 	_check(gate.is_blocked() and gate.travel_from == -1 and not gate.is_loading(B), "%s: Loading Gate loest nicht aus" % label)
-	_check(_blocked_mid(gate), "%s: Collision versperrt die Mitte" % label)
+	_check(_blocked_at(gate, SeamlessLoadingGate.BLOCK_END_OFFSET)
+			and _blocked_at(gate, gate.length - SeamlessLoadingGate.BLOCK_END_OFFSET),
+			"%s: Collision versperrt beide Eingaenge" % label)
+	_check(not _blocked_at(gate, gate.length * 0.5), "%s: keine Sackgasse – Mitte frei" % label)
 	gate.unlock_gate()
 	await _frames(3)
-	_check(not gate.is_blocked() and not _blocked_mid(gate), "%s: unlock_gate() gibt den Weg frei" % label)
+	_check(not gate.is_blocked() and not _blocked_at(gate, SeamlessLoadingGate.BLOCK_END_OFFSET)
+			and not _blocked_at(gate, gate.length - SeamlessLoadingGate.BLOCK_END_OFFSET),
+			"%s: unlock_gate() gibt den Weg frei" % label)
 	if type == BLOCK.CLASH_TREE:
 		await create_timer(SeamlessLoadingGate.TREE_FALL_TIME + 0.2).timeout
-		var tree := gate.get_node("Blocker/Tree") as Node3D
+		var tree := gate.get_node("BlockerA/Tree") as Node3D
 		_check(is_equal_approx(tree.rotation.z, PI * 0.5), "CLASH_TREE: Baum ist umgestuerzt (liegt quer)")
 	else:
-		_check(gate.get_node_or_null("Blocker") == null, "%s: Hindernis entfernt" % label)
-	await _put_at(gate, 6.0)
+		await create_timer(SeamlessLoadingGate.PILE_SINK_TIME + 0.2).timeout
+		_check(gate.pile_at(A) == null and gate.get_node_or_null("BlockerA") == null
+				and gate.get_node_or_null("BlockerB") == null, "%s: Hindernis entfernt" % label)
+	await _put_at(gate, 4.0)
 	_check(gate.travel_from == A and (gate.is_loading(B) or gate.area(B) != null), "%s: danach laedt das Gate" % label)
 	var area := await _wait_area(gate, B)
 	_check(area != null, "%s: Ziel-Sektor angedockt" % label)
@@ -239,13 +248,39 @@ func _test_block(type: int, scene: String, origin: Vector3) -> void:
 	await _frames(2)
 
 
-## Strahl durch die Durchgangs-Mitte (auf halber Hoehe ueber dem Boden) entlang der Kurve.
-func _blocked_mid(gate: SeamlessLoadingGate) -> bool:
+## Einbahn: Geroell am falschen Eingang; wer aus der richtigen Richtung kommt, stoesst es weg.
+func _test_one_way_rubble(origin: Vector3) -> void:
+	var gate := (load("res://scenes/transitions/sloped_cave_shortcut.tscn") as PackedScene).instantiate() as SeamlessLoadingGate
+	gate.position = origin
+	gate.one_way_from = B
+	gate.scene_a = "res://scenes/areas/world/stem_niche.tscn"
+	gate.guardian_path = NodePath("../../Guardian")
+	world.get_node("Areas").add_child(gate)
+	await _frames(4)
+	_check(gate.pile_at(A) != null and gate.pile_at(A).name == "Rubble" and gate.pile_at(B) == null,
+			"Einbahn: Geroell direkt am falschen Eingang, richtiger Eingang frei")
+	_check(_blocked_at(gate, SeamlessLoadingGate.BLOCK_END_OFFSET), "Einbahn: falscher Eingang versperrt")
+	var opened := [false]
+	gate.shortcut_opened.connect(func() -> void: opened[0] = true)
+	await _put_at(gate, gate.length - 4.0)
+	await _put_at(gate, gate.length * 0.5)
+	await _put_at(gate, 12.0)
+	_check(opened[0] and gate.one_way_from == -1 and gate.pile_at(A) == null,
+			"Einbahn: von innen durchquert -> Geroell weg, Abkuerzung beidseitig offen")
+	var area := await _wait_area(gate, A)
+	if area != null:
+		area.queue_free()
+	gate.queue_free()
+	await _frames(2)
+
+
+## Strahl durch den Durchgang (auf Viertel-Hoehe ueber dem Boden) entlang der Kurve um offset.
+func _blocked_at(gate: SeamlessLoadingGate, offset: float) -> bool:
 	var lift := gate.cross_section.y * 0.25
-	var f0 := gate.curve.sample_baked_with_rotation(gate.length * 0.5 - 8.0)
-	var f1 := gate.curve.sample_baked_with_rotation(gate.length * 0.5 + 8.0)
+	var f0 := gate.curve.sample_baked_with_rotation(maxf(offset - 4.0, 0.5))
+	var f1 := gate.curve.sample_baked_with_rotation(minf(offset + 4.0, gate.length - 0.5))
 	var hit := _cast(gate.to_global(f0.origin - f0.basis.y * lift), gate.to_global(f1.origin - f1.basis.y * lift))
-	return not hit.is_empty()
+	return not hit.is_empty() and (hit.collider.name.begins_with("Blocker") or hit.collider.name == "Rubble")
 
 
 # --- 3. Lager ---------------------------------------------------------------
@@ -285,6 +320,8 @@ func _test_chain_to_hq() -> void:
 			hq.get_node("Exits/stem_1").global_transform), "Pass sitzt am Exit-Marker")
 	var shortcut := wm.gate_for(map.link_between(&"center_crossing", &"hq"))
 	_check(shortcut is SlopedCaveShortcut and shortcut.one_way_from == B, "Abkuerzung vom Zentrum: nur Richtung HQ")
+	_check(shortcut != null and shortcut.pile_at(A) != null,
+			"Abkuerzung: Felsen schon am HQ-Eingang (keine Sackgasse bis zur Barriere)")
 
 
 func _test_fast_travel() -> void:
@@ -294,7 +331,7 @@ func _test_fast_travel() -> void:
 	await _frames(4)
 	_check(wm.is_in_safe_zone(g), "Guardian in der HQ-SafeZone")
 	_check(not wm.can_fast_travel(g, &"swamp_ruins"), "kein Ziel: Lager noch nicht gebaut")
-	_place(hq.global_position + Vector3(50, 1.2, 50))
+	_place(hq.global_position + Vector3(-200, 1.2, 0))  # ganzes HQ ist SafeZone -> westlich daneben (kein Uebergang)
 	await _frames(4)
 	_check(not wm.is_in_safe_zone(g) and not wm.fast_travel(g, &"center_crossing"), "ausserhalb der SafeZone gesperrt")
 	_place(hq.get_node("Spawn").global_position + Vector3.UP)

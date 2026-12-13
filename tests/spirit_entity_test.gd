@@ -54,9 +54,15 @@ func _test_spawn() -> void:
 	var d := _flat(sp.global_position, g.global_position)
 	_check(sp.spirit == roster.field_spirit() and sp.visible, "Feld-Spirit aus dem Roster des Guardians")
 	_check(d >= sp.follow_min and d <= sp.follow_max, "spawnt neben dem Guardian (%.1f m)" % d)
-	_check(_mat().albedo_color == roster.field_spirit().theme_color and _mat().emission_enabled,
+	_check(_mat().emission == roster.field_spirit().theme_color and _mat().emission_enabled,
 			"Farbe = theme_color mit Glow")
 	_check(sp.collision_layer == 2, "eigener Kollisions-Layer (Guardian-Raycasts ignorieren ihn)")
+	var aura := sp.get_node("Visual/Body/Aura") as MeshInstance3D
+	var col: Color = (aura.material_override as ShaderMaterial).get_shader_parameter("color")
+	_check(_mat().albedo_color.a < 1.0 and _mat().transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+			and col == roster.field_spirit().theme_color and sp.get_node("Visual/Wisps") is GPUParticles3D
+			and (sp.get_node("Visual/Glow") as OmniLight3D).light_color == roster.field_spirit().theme_color,
+			"Geister-Optik: durchsichtiger Leib, Aura + Funken + Licht in Spirit-Farbe")
 
 
 func _test_switch() -> void:
@@ -64,7 +70,7 @@ func _test_switch() -> void:
 	var pos := sp.global_position
 	await _key(KEY_2)
 	_check(sp.spirit == roster.spirits[1], "Taste 2: neue Spirit-Daten")
-	_check(_mat().albedo_color == roster.spirits[1].theme_color, "Taste 2: neue Farbe")
+	_check(_mat().emission == roster.spirits[1].theme_color, "Taste 2: neue Farbe")
 	_check(sp.get_node("Visual").scale.x > 1.05, "Scale-Pop beim Wechsel")
 	_check(_flat(sp.global_position, pos) < 1.0, "bleibt an seiner Position")
 	await _frames(30)

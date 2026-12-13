@@ -10,7 +10,8 @@ extends Node3D
 ##   Nachbilder ..... halbtransparente Abbilder der aktuellen Pose im Combat-Anflug und bei schnellen Schlaegen
 ##   Speedlines ..... Bildschirm-Streifen, Staerke = Tempo (Shader assets/shaders/speed_lines.gdshader)
 ##   Slash-Bogen .... Sichel in Klingenfarbe, Groesse + Helligkeit wachsen mit dem Anflug-Tempo
-##   Treffer ........ Funken, Licht-Blitz, Kreuz-Schnitt (ab hohem Tempo), Hit-Stop + Kamera-Wackeln
+##   Treffer ........ Funken, Licht-Blitz, Schockwellen-Ring, Kreuz-Schnitt (ab hohem Tempo), Hit-Stop + Wackeln;
+##                    Todesstoss = Finisher (langer Hit-Stop, grosser Ring, doppelte Funken)
 ## Haengt als Kind "CombatFX" am Guardian und hoert nur auf dessen Signale.
 
 @export_group("Tempo")
@@ -57,6 +58,13 @@ const GHOST_LIFE := 0.25
 const LAND_DUST_MIN := 6.0
 const HARD_LANDING := 22.0
 const DUST_COLOR := Color(0.85, 0.87, 0.9, 0.4)
+## Schockwellen-Ring am Treffer: Radius (m) bei langsamen ... und Top-Tempo-Treffern, Dauer (s).
+const RING_RADIUS := Vector2(1.2, 3.5)
+const RING_TIME := 0.22
+## Todesstoss: laengerer Hit-Stop, grosser Ring, doppelte Funken – der Kill soll sich verdient anfuehlen.
+const KILL_HITSTOP := 0.18
+const KILL_RING := 6.0
+const KILL_SHAKE := 0.3
 
 var guardian: GuardianController
 var _heads: Array[MeshInstance3D] = []
@@ -370,7 +378,7 @@ static func _arc_vert(st: SurfaceTool, p: Vector3, uv: Vector2) -> void:
 
 
 # --- Treffer --------------------------------------------------------------
-func _on_hit(_target: Node, _damage: float, info: Dictionary) -> void:
+func _on_hit(target: Node, _damage: float, info: Dictionary) -> void:
 	var pos: Vector3 = info.get("hit_position", guardian.global_position)
 	var col := guardian.knife.trail_color
 	if info.get("pierce", false):
@@ -385,11 +393,49 @@ func _on_hit(_target: Node, _damage: float, info: Dictionary) -> void:
 	flash(pos, col.lerp(Color.WHITE, 0.4), lerpf(0.35, 1.0, k), lerpf(0.08, 0.14, k))
 	if k >= cross_slash_from:
 		cross_slash(pos, col, k)
+	var kill := is_kill(target)
+	shockwave(pos, col.lerp(Color.WHITE, 0.3), KILL_RING if kill else lerpf(RING_RADIUS.x, RING_RADIUS.y, k))
+	if kill:
+		burst(pos, col, 70, 20.0)
+		flash(pos, Color.WHITE, 1.6, 0.2)
 	if _headless:
 		return  # Tests: keine Zeitlupe, keine Kamera-Wackler
-	hitstop(lerpf(hitstop_min, hitstop_max, k))
-	guardian.add_camera_shake(lerpf(shake_min, shake_max, k))
-	guardian.add_fov_kick(lerpf(1.0, 4.0, k))
+	hitstop(KILL_HITSTOP if kill else lerpf(hitstop_min, hitstop_max, k))
+	guardian.add_camera_shake(KILL_SHAKE if kill else lerpf(shake_min, shake_max, k))
+	guardian.add_fov_kick(6.0 if kill else lerpf(1.0, 4.0, k))
+
+
+## Treffer war der Todesstoss (Ziel tot bzw. ohne Leben)?
+static func is_kill(target: Node) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	if target.has_method("is_alive"):
+		return not target.call("is_alive")
+	var hp: Variant = target.get("hp")
+	return hp != null and float(hp) <= 0.0
+
+
+## Schockwellen-Ring: duenner Leuchtring quer zur Blickrichtung, reisst auf und blendet aus.
+func shockwave(pos: Vector3, col: Color, radius: float) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.92
+	torus.outer_radius = 1.0
+	torus.rings = 32
+	torus.ring_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.mesh = torus
+	var mat := _glow_mat(col, 2.2)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var cam := get_viewport().get_camera_3d()
+	var to_cam := (cam.global_position - pos).normalized() if cam != null else Vector3.UP
+	mi.global_transform = Transform3D(_basis_along(to_cam), pos)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * radius, RING_TIME).from(Vector3.ONE * 0.2) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, RING_TIME).from(0.9)
+	tw.tween_callback(mi.queue_free)
 
 
 ## Kurzer Treffer-Stopp: Zeit laeuft fuer `duration` Echtzeit-Sekunden fast still.

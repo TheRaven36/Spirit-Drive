@@ -77,9 +77,72 @@ glow_hdr_threshold = 1.1
 fog_enabled = true
 fog_light_color = Color(0.72, 0.78, 0.86, 1)
 fog_density = 0.0025
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.006
+volumetric_fog_albedo = Color(0.85, 0.88, 0.95, 1)
+volumetric_fog_anisotropy = 0.6
+volumetric_fog_length = 96.0
 adjustment_enabled = true
 adjustment_contrast = 1.08
 adjustment_saturation = 1.15
+
+[sub_resource type="ParticleProcessMaterial" id="RainProcess"]
+emission_shape = 3
+emission_box_extents = Vector3(26, 1, 26)
+direction = Vector3(0.08, -1, 0.03)
+spread = 2.0
+initial_velocity_min = 38.0
+initial_velocity_max = 44.0
+gravity = Vector3(0, -10, 0)
+collision_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="RainMat"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.75, 0.82, 0.95, 0.28)
+billboard_mode = 2
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="RainMesh"]
+material = SubResource("RainMat")
+size = Vector2(0.025, 0.9)
+
+[sub_resource type="Gradient" id="MoteFade"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(1, 0.95, 0.8, 0, 1, 0.95, 0.8, 0.8, 1, 0.95, 0.8, 0.8, 1, 0.95, 0.8, 0)
+
+[sub_resource type="GradientTexture1D" id="MoteFadeTex"]
+gradient = SubResource("MoteFade")
+
+[sub_resource type="ParticleProcessMaterial" id="MoteProcess"]
+emission_shape = 3
+emission_box_extents = Vector3(18, 7, 18)
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.05
+initial_velocity_max = 0.3
+gravity = Vector3(0, 0.02, 0)
+color_ramp = SubResource("MoteFadeTex")
+turbulence_enabled = true
+turbulence_noise_strength = 0.3
+turbulence_noise_speed_random = 0.4
+
+[sub_resource type="StandardMaterial3D" id="MoteMat"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="SphereMesh" id="MoteMesh"]
+material = SubResource("MoteMat")
+radius = 0.03
+height = 0.06
+radial_segments = 4
+rings = 2
 
 [sub_resource type="CapsuleShape3D" id="GuardianShape"]
 radius = 0.4
@@ -134,6 +197,7 @@ guardian_path = NodePath("../Guardian")
 script = ExtResource("23_cycle")
 sun_path = NodePath("../Sun")
 environment_path = NodePath("../WorldEnvironment")
+rain_path = NodePath("../Guardian/Rain")
 
 [node name="Garden" type="Node" parent="." groups=["garden"]]
 script = ExtResource("22_garden")
@@ -166,6 +230,29 @@ script = ExtResource("2_guardian")
 
 [node name="Collision" type="CollisionShape3D" parent="Guardian"]
 shape = SubResource("GuardianShape")
+
+[node name="Rain" type="GPUParticles3D" parent="Guardian"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20, 0)
+emitting = false
+amount = 2400
+lifetime = 0.9
+local_coords = false
+visibility_aabb = AABB(-30, -40, -30, 60, 45, 60)
+process_material = SubResource("RainProcess")
+draw_pass_1 = SubResource("RainMesh")
+
+[node name="RainCollision" type="GPUParticlesCollisionHeightField3D" parent="Guardian"]
+size = Vector3(60, 60, 60)
+follow_camera_enabled = true
+
+[node name="AmbientMotes" type="GPUParticles3D" parent="Guardian"]
+amount = 90
+lifetime = 7.0
+preprocess = 7.0
+local_coords = false
+visibility_aabb = AABB(-20, -9, -20, 40, 18, 40)
+process_material = SubResource("MoteProcess")
+draw_pass_1 = SubResource("MoteMesh")
 
 [node name="Visual" type="Node3D" parent="Guardian"]
 

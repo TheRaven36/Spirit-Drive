@@ -3,7 +3,8 @@ extends Node
 ## Tag-/Nacht-Uhr + Wetter (Welt-Zustand, ein Knoten in world.tscn, kein Singleton).
 ## Zeit in Tagen (days, 0.5 = Mittag des ersten Tages). Phasen DAWN/DAY/DUSK/NIGHT nach Stunde,
 ## Wetter wird zu jedem neuen Tag reproduzierbar aus weather_seed gewuerfelt.
-## Wirkung: Sonne (Hoehe, Licht, Farbe), Himmel, Nebel – und monster_modifiers() als Abfrage fuer
+## Wirkung: Sonne (Hoehe, Licht, Farbe), Himmel + Nebel (Nacht dunkel, Morgen-/Abendrot warm), Regen –
+##   und monster_modifiers() als Abfrage fuer
 ##   Monster-Auftauchen/-Verhalten in den Sektoren (Spawn-Rate, Aggression, Sichtweite).
 ## ticked(days) treibt zeitabhaengige Systeme (Garten: Aussenwelt-Zeit).
 
@@ -39,6 +40,15 @@ const NIGHT_ENERGY := 0.12
 const MOON_COLOR := Color(0.55, 0.65, 1.0)
 const SUN_COLOR := Color(1.0, 0.95, 0.85)
 const NIGHT_SKY := Color(0.04, 0.06, 0.14)
+## Nachts verschwimmt die Welt in dunklem Blau statt in hellem Tagesnebel.
+const NIGHT_FOG := Color(0.1, 0.13, 0.21)
+const NIGHT_HORIZON := Color(0.13, 0.16, 0.28)
+## Morgen-/Abendrot: Horizont, Nebel und Sonne faerben sich warm, solange die Sonne tief steht.
+const DUSK_TINT := Color(1.0, 0.52, 0.28)
+## Sonnenhoehe (sin), bis zu der das Abendrot wirkt.
+const DUSK_WIDTH := 0.35
+## Regen-Partikel: Anteil der Tropfen je Wetter (0 = trocken).
+const WEATHER_RAIN := [0.0, 0.0, 0.0, 0.6, 1.0]
 ## Groesster Sonnen-Neigungswinkel (rad) mittags.
 const SUN_MAX_PITCH := 1.3
 
@@ -48,6 +58,8 @@ const SUN_MAX_PITCH := 1.3
 @export var weather_seed := 1
 @export var sun_path: NodePath
 @export var environment_path: NodePath
+## Regen-Emitter (GPUParticles3D, folgt dem Guardian); leer = kein sichtbarer Regen.
+@export var rain_path: NodePath
 
 var days := 0.0
 var phase := Phase.DAY
@@ -56,6 +68,9 @@ var weather := Weather.CLEAR
 var _sun: DirectionalLight3D
 var _env: Environment
 var _sky_day := Color.WHITE
+var _horizon_day := Color.WHITE
+var _fog_day := Color.WHITE
+var _rain: GPUParticles3D
 
 
 func _ready() -> void:
@@ -67,6 +82,10 @@ func _ready() -> void:
 	_env = we.environment if we != null else null
 	if _sky_material() != null:
 		_sky_day = _sky_material().sky_top_color
+		_horizon_day = _sky_material().sky_horizon_color
+	if _env != null:
+		_fog_day = _env.fog_light_color
+	_rain = get_node_or_null(rain_path) as GPUParticles3D
 
 
 func _process(delta: float) -> void:
@@ -141,16 +160,29 @@ func time_text() -> String:
 # --- Darstellung --------------------------------------------------------------
 func _apply_visuals() -> void:
 	var light := daylight()
+	var dusk := dusk_glow()
 	if _sun != null:
 		# Nachts steht derselbe Licht-Node als Mond flach am Himmel.
 		_sun.rotation.x = -maxf(absf(sun_elevation()), 0.15) * SUN_MAX_PITCH
 		_sun.rotation.y = 0.6 + (hour() - 12.0) / 24.0 * PI
 		_sun.light_energy = lerpf(NIGHT_ENERGY, 1.0, light) * WEATHER_LIGHT[weather]
-		_sun.light_color = MOON_COLOR.lerp(SUN_COLOR, light)
+		_sun.light_color = MOON_COLOR.lerp(SUN_COLOR, light).lerp(DUSK_TINT, dusk * light * 0.6)
 	if _env != null:
 		_env.fog_density = WEATHER_FOG[weather]
+		_env.fog_light_color = NIGHT_FOG.lerp(_fog_day, light).lerp(DUSK_TINT * 0.8, dusk * 0.35)
 	if _sky_material() != null:
-		_sky_material().sky_top_color = NIGHT_SKY.lerp(_sky_day, light)
+		var sky := _sky_material()
+		sky.sky_top_color = NIGHT_SKY.lerp(_sky_day, light)
+		sky.sky_horizon_color = NIGHT_HORIZON.lerp(_horizon_day, light).lerp(DUSK_TINT, dusk * 0.6)
+		sky.ground_horizon_color = sky.sky_horizon_color
+	if _rain != null:
+		_rain.emitting = WEATHER_RAIN[weather] > 0.0
+		_rain.amount_ratio = WEATHER_RAIN[weather]
+
+
+## 1 = Sonne genau am Horizont (Morgen-/Abendrot), 0 = hoch am Himmel oder tief in der Nacht.
+func dusk_glow() -> float:
+	return clampf(1.0 - absf(sun_elevation()) / DUSK_WIDTH, 0.0, 1.0)
 
 
 func _sky_material() -> ProceduralSkyMaterial:

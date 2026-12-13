@@ -4,6 +4,53 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-13 – Sanctuary statt Enge-Raum, logischer Wall-Run, Felsstürze am Eingang, Geister-Spirits, Atmosphäre
+**Wall-Run (Haltung korrigiert)**
+- Der Guardian lehnte sich bisher **in** die Wand. Jetzt wie beim echten Wandlauf: Füße stemmen sich gegen die Wand
+  (Modell rückt an die Wand), der Körper kippt **von der Wand weg**, die wandseitige Hand stützt sich an der Wand ab,
+  der äußere Arm balanciert. Die Kamera neigt sich ebenfalls leicht von der Wand weg.
+
+**HQ wird zum Sanctuary (`scenes/homebase_sanctuary.tscn`)**
+- Statt eines 26 × 26 m-Raums, in den alles gequetscht war, ist der **ganze HQ-Sektor Schutzraum** (SafeZone 150 × 150 m).
+  Jede Station hat ihr **eigenes Ruinen-Gebäude** auf der Fläche – Platz für spätere Gebäude-Aufträge mit Materialien:
+  - **Guardian-Halle** (NW): großes Gebäude mit Tor und Sturz, halbes Dach, Bett + Tisch – innen Truhe + Ausrüstungsstand.
+  - **Schrein** (NO): Plattform mit Rampe, Säulenring (teils gebrochen, eine umgestürzt) – Spirit-Altar in der Mitte.
+  - **Schmiede** (SO): überdachte Halle mit offener Front, Esse mit Feuer, 26 m hoher Schornstein als Grapple-Anker.
+  - **Markthalle** (SW): Dach auf Pfeilern, Rückwand, Kisten – Händler.
+  - **Garten** (W): niedrige Mauer um die Beete; **Auftragstafel** am zentralen Platz mit der **Heiligen Flamme**.
+  - **Nord-Tor** (Ankunft aus der Kathedralen-Höhle): Torpfeiler, heruntergefallener Sturz, Reste der Umfassungsmauer.
+- Pflasterwege vom Platz zu jedem Gebäude und zu den Ausgängen, Feuerbecken (Flammen, Glut, warmes Licht) an Wegen und Toren.
+- Geometrie in `scripts/homebase/sanctuary_ruins.gd`: ein StaticBody3D + ein MultiMesh, Wände in Stücke mit zerfallener
+  Oberkante zerlegt. Die Außenlager nutzen weiter das kompakte `homebase_outpost.tscn`.
+- Am Anfang sind die Stationen wie bisher Trümmer (Ausbau über Aufträge); die Gebäude stehen schon als Ruinen.
+
+**Gesperrte Wege: Felssturz direkt am Eingang**
+- Sperren (`ROCK_BLOCK`, `BURNABLE_GROWTH`, `CLASH_TREE`) sitzen jetzt an **beiden Eingängen** (6 m hinter dem Tor) statt
+  in der Mitte – man läuft nie mehr in eine Sackgasse. Fels/Gestrüpp ist ein **Haufen aus Brocken** über den ganzen
+  Querschnitt (später wegräumen/durchbohren); beim Freischalten sacken die Brocken weg.
+- **Einbahn-Abkürzungen** (Zentrum → HQ, Gipfel → Senke): Am falschen Eingang liegt **Geröll** – vom HQ aus kommt man
+  gar nicht erst in den Tunnel. Wer aus der richtigen Richtung durchkommt, stößt das Geröll von innen weg; danach ist die
+  Abkürzung **beidseitig** offen (`WorldMapManager.is_shortcut_open`).
+
+**Spirits als Geister (statt Tic-Tac-Kapsel)**
+- Halb durchsichtiger Leib mit nachschwingendem Schweif, dunkle Geisteraugen, wabernde **Fresnel-Aura**
+  (`assets/shaders/spirit_aura.gdshader`), aufsteigende Seelen-Funken und Licht in der Spirit-Farbe.
+- Schwebt sanft auf und ab und neigt sich in die Flugrichtung (nur Optik). Kollision/Hitbox unverändert.
+
+**Atmosphäre**
+- Nacht wird wirklich dunkel (Nebel + Horizont in tiefem Blau statt hellem Tagesnebel); Morgen-/Abendrot färbt Himmel,
+  Nebel und Sonne warm.
+- **Regen** (Wetter Regen/Sturm) als Partikel um den Guardian, Tropfen verschwinden an Dächern (Heightfield-Kollision).
+- Schwebender Staub/Pollen in der Luft rund um den Guardian; **volumetrischer Nebel** mit Lichtstrahlen (Forward+).
+
+**Juicy Treffer**
+- Jeder Treffer schlägt einen **Schockwellen-Ring** (größer mit Tempo).
+- **Todesstoß-Finisher**: längerer Hit-Stop (0,18 s), großer Ring, doppelte Funken, weißer Blitz, stärkeres Wackeln + FOV-Kick.
+
+**Tests:** Wall-Run-Haltung (Kopf weg von der Wand, Kamera-Neigung), Sperren an beiden Eingängen + Mitte frei,
+Einbahn-Geröll + Öffnen von innen, Sanctuary-Layout (Abstände, Dach über Truhe/Schmiede, Altar erhöht, SafeZone),
+Geister-Optik, Schockwellen-Ring + Todesstoß.
+
 ### 2026-12-12 – Guardian als Mensch mit Skelett, prozedurale Animationen, Grapple-Slash-Effekte, aufgeräumtes HUD
 **Guardian-Modell (statt Kapsel)**
 - Neues Low-Poly-Modell `assets/models/guardian.glb`: gepanzerter Mensch (Helm mit Visier, Schulter-/Knie-Panzer,

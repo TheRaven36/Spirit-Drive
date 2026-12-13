@@ -220,6 +220,8 @@ const FOV_KICK_DECAY := 7.0
 ## Kamera-Schraeglage (rad) bei voller Quer-Geschwindigkeit in der Luft – Kurven fuehlen sich schneller an.
 const CAM_ROLL_MAX := 0.07
 const CAM_ROLL_SPEED_REF := 45.0
+## Wall-Run: Kamera neigt sich von der Wand weg (wie der Kopf des Guardians).
+const CAM_WALL_ROLL := 0.12
 
 @onready var cam_rig: Node3D = $CameraRig
 @onready var cam_pitch: Node3D = $CameraRig/Pitch
@@ -1457,6 +1459,8 @@ func _update_camera_juice(delta: float) -> void:
 	# Schraeglage in der Luft/am Seil: neigt sich in die Querbewegung (rollt nur um die Blickachse).
 	var lateral := 0.0 if is_on_floor() else velocity.dot(cam_rig.global_basis.x) / CAM_ROLL_SPEED_REF
 	var roll := -clampf(lateral, -1.0, 1.0) * CAM_ROLL_MAX
+	if state == State.WALLRUN:
+		roll = -_wall_normal.dot(cam_rig.global_basis.x) * CAM_WALL_ROLL
 	camera.rotation.z = lerpf(camera.rotation.z, roll, 1.0 - exp(-4.0 * delta))
 
 

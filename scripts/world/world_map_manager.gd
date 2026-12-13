@@ -62,6 +62,7 @@ var _areas: Node3D
 var _guardian: Node3D
 var _blocks := {}   # SectorLink -> GateBlockType (Laufzeit)
 var _camps := {}    # Sektor-ID -> CampUnlockState
+var _opened := {}   # SectorLink -> true: Einbahn-Abkuerzung von innen geoeffnet (Geroell weg)
 var _loaded := {}   # Sektor-ID -> Node3D
 var _gates := {}    # SectorLink -> SeamlessLoadingGate
 var _travel_target: StringName
@@ -133,6 +134,7 @@ func _register_gate(gate: SeamlessLoadingGate, link: SectorLink) -> void:
 	_gates[link] = gate
 	gate.area_loaded.connect(func(end: int, node: Node3D) -> void: _on_sector_loaded(gate.sector_at(end), node))
 	gate.area_unloaded.connect(func(end: int) -> void: _on_sector_unloaded(gate.sector_at(end)))
+	gate.shortcut_opened.connect(func() -> void: _opened[link] = true)
 
 
 func _on_sector_loaded(id: StringName, node: Node3D) -> void:
@@ -189,7 +191,7 @@ func make_gate(link: SectorLink, from_id: StringName, from_node: Node3D) -> Seam
 	gate.scene_a = map.sector(from_id).scene_path
 	gate.scene_b = map.sector(to_id).scene_path
 	gate.block_type = _blocks[link]
-	gate.one_way_from = -1 if not link.one_way else \
+	gate.one_way_from = -1 if not link.one_way or is_shortcut_open(link) else \
 			(SeamlessLoadingGate.End.A if link.from_sector == from_id else SeamlessLoadingGate.End.B)
 	gate.area_a_path = NodePath("../" + str(from_node.name))
 	if _guardian != null:
@@ -207,6 +209,11 @@ func scene_for(link: SectorLink) -> String:
 
 
 # --- Sperren -----------------------------------------------------------------
+## Einbahn-Abkuerzung schon einmal durchquert (Geroell am falschen Eingang weggestossen)?
+func is_shortcut_open(link: SectorLink) -> bool:
+	return _opened.has(link)
+
+
 func block_of(link: SectorLink) -> SectorLink.GateBlockType:
 	return _blocks.get(link, SectorLink.GateBlockType.NONE)
 

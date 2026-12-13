@@ -27,6 +27,7 @@ func _run() -> void:
 	await _frames(20)
 	await _test_model()
 	await _test_animation()
+	await _test_wallrun_lean()
 	await _test_hook_shot()
 	await _test_auto_slash()
 	await _test_fx()
@@ -79,6 +80,37 @@ func _test_animation() -> void:
 		moved = maxf(moved, sk.get_bone_pose_rotation(arm).angle_to(rest))
 	_check(moved > 1.0, "Slash schwingt den Schwertarm (%.2f rad)" % moved)
 	await _frames(30)
+
+
+## Wall-Run: Fuesse an der Wand, Kopf von der Wand weg; Kamera neigt sich ebenfalls weg.
+func _test_wallrun_lean() -> void:
+	print("Wall-Run-Haltung")
+	var sk := _skeleton()
+	await _place(Vector3(14.9, 4.0, -18.0))
+	g.velocity = Vector3(2.0, 2.0, -14.0)
+	Input.action_press("move_forward")
+	Input.action_press("move_right")
+	var ran := false
+	for i in 30:
+		await physics_frame
+		if g.state == GuardianController.State.WALLRUN:
+			ran = true
+			break
+	await _process_frames(15)
+	var n := g.wall_normal()
+	var head := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin
+	var foot_l := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("LeftFoot"))).origin
+	var foot_r := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("RightFoot"))).origin
+	var feet := (foot_l + foot_r) * 0.5
+	var still := g.state == GuardianController.State.WALLRUN
+	var roll := g.camera.rotation.z
+	Input.action_release("move_forward")
+	Input.action_release("move_right")
+	_check(ran and still, "Wall-Run aktiv")
+	# Abstand zur Wand entlang der Normalen: Kopf weiter weg als die Fuesse.
+	_check((head - feet).dot(n) > 0.15, "Kopf kippt von der Wand weg (%.2f m)" % (head - feet).dot(n))
+	_check(roll * -n.dot(g.cam_rig.global_basis.x) > 0.02, "Kamera neigt sich von der Wand weg (%.2f)" % roll)
+	await _place(Vector3(0, 1.2, 0))
 
 
 func _test_hook_shot() -> void:
@@ -141,6 +173,17 @@ func _test_fx() -> void:
 	fx.dust(g.global_position, 6, 3.0)
 	var parts := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D)
 	_check(parts.size() >= 2, "Funken + Staub erzeugt")
+	fx.shockwave(g.global_position, Color.WHITE, 3.0)
+	var rings := fx.get_children().filter(func(c: Node) -> bool:
+		return c is MeshInstance3D and (c as MeshInstance3D).mesh is TorusMesh)
+	_check(rings.size() == 1, "Schockwellen-Ring am Treffer")
+	var scr := GDScript.new()
+	scr.source_code = "extends Node\nvar hp := 0.0\n"
+	scr.reload()
+	var dead := Node.new()
+	dead.set_script(scr)
+	_check(CombatFX.is_kill(dead) and not CombatFX.is_kill(null), "Todesstoss erkannt (Finisher)")
+	dead.free()
 	await _frames(60)
 	_check(fx.get_child_count() <= before, "Einmal-Effekte raeumen sich auf (%d -> %d)" % [before, fx.get_child_count()])
 	_check(Engine.time_scale == 1.0, "kein Hit-Stop im Headless-Test")
