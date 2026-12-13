@@ -36,7 +36,7 @@ func _run() -> void:
 	await _test_burn_and_weakened()
 	await _test_spirit_combo()
 	_test_temperature()
-	_test_heat()
+	await _test_heat()
 	_test_cold()
 	_test_counters()
 
@@ -193,7 +193,9 @@ func _test_heat() -> void:
 	var fast := hp0 - hc.hp
 	_check(fast > slow * 3.0, "Hitze II: deutlich staerker (%.1f in 10 s)" % fast)
 	_run_climate(44.0, 120.0)
-	_check(is_equal_approx(hc.hp, ClimateComponent.HEAT_MIN_HP) and not hc.is_dead(), "Hitze toetet nicht (1 HP)")
+	_check(hc.is_dead() and g.is_dead(), "anhaltende Hitze toetet (kein 1-HP-Halt)")
+	await g.respawned
+	_check(not g.is_dead() and hc.hp == hc.max_hp, "Wiedereinstieg mit vollem Leben")
 	_run_climate(20.0, 1.0)
 	_check(climate.heat_stage == 0, "Abkuehlen: Stufe weg")
 	hp0 = hc.hp
@@ -218,7 +220,7 @@ func _test_cold() -> void:
 	_check(climate.cold_stage == 3 and factors[0] > factors[1] and factors[1] > factors[2]
 			and g.climate_factor() == factors[2], "Kaelte I -> II -> III, Tempo %s (Deckel Stufe III)" % str(factors))
 	_check(is_equal_approx(g.winch_speed(), speed0 * factors[2]), "Seil-Winde gebremst (%.1f -> %.1f m/s)" % [speed0, g.winch_speed()])
-	_check(g.health.hp == g.health.max_hp, "Kaelte kostet keine HP, nur Dynamik")
+	_check(g.health.hp == g.health.max_hp, "Kaelte kostet keine HP, nur Dynamik (%.1f)" % g.health.hp)
 	_check(climate.status_text().begins_with("Kaelte III"), "HUD-Text: %s" % climate.status_text())
 	_run_climate(20.0, 1.0)
 	_check(climate.cold_stage == 0 and g.climate_factor() == 1.0, "Aufwaermen: volle Dynamik")

@@ -4,6 +4,47 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-13 – Feinschliff: EXE-Start, Zoom, Tod, Momentum, Crit, Loot-HUD, Ernte
+**Bugfixes**
+- **EXE startet nicht:** Das Spiel selbst läuft exportiert (Linux-Export hier 40 s ohne Fehler getestet).
+  Ursache auf Windows-Seite: fehlende/unpassende Export-Vorlagen (keine EXE gebaut) oder ein stiller Absturz
+  ohne sichtbare Meldung. Jetzt: `build_exe.bat` nennt Godot- und Vorlagen-Version, schreibt
+  `builds/windows/export.log` und zeigt die Fehlerzeilen; zusätzlich entsteht `SpiritDrive.console.exe`.
+  `start_game_exe.bat` prüft nach 6 s, ob das Spiel noch läuft – sonst startet es die Konsolen-EXE im selben
+  Fenster (Fehler sichtbar). `start_game_exe.bat debug` = Konsolen-EXE mit `--verbose`. `start_game.bat` unverändert.
+- **Kamera-Zoom stapelte sich:** Der FOV-Kick wurde jeden Frame auf das bereits gekickte FOV addiert.
+  Jetzt Basis-FOV + Kick getrennt, Kick hart gedeckelt (`max_zoom_offset` = 10°) und klingt mit
+  `zoom_return_speed` sauber zurück – Spammen addiert nicht mehr.
+- **Tod bei 1 HP:** Monster-Treffer und Hitze klemmten die HP bei 1. Jetzt voller Schaden; bei 0 HP stirbt der
+  Guardian (Seile los, Steuerung aus, Zeile „Du bist gefallen …“) und steht nach `death_respawn_delay` (2 s)
+  am Spawn des Sektors mit vollen HP wieder auf.
+
+**Momentum**
+- Seil-Schwung baut Tempo ~2× langsamer auf (`rope_momentum_gain` 0.5 oberhalb `rope_gain_from` 25 m/s),
+  dafür Höchsttempo 105 statt 75 m/s (`terminal_speed`) – lange Schwung-Ketten in weiten Arenen lohnen sich.
+  Messung: 60 m/s nach 4.9 s (vorher 2.7 s), 90 m/s nach 12 s (vorher unerreichbar).
+- Kampf-Dash (LMB auf Gegner): zusätzlicher Schub nach Entfernung (`combat_dash_per_m` 0.25, max 14 m/s).
+
+**Crit (aufgeladener Schlag)**
+- LMB beim Anflug halten (≥ 0.3 s) und kurz vor dem Gegner loslassen (≤ 0.35 s vor dem Einschlag, goldener
+  Blitz + Klick zeigt das Fenster) → Crit: +15 % Schaden (`crit_damage_mult`), goldene Zahl mit „!“, großer
+  Treffer-Burst, Druckwelle, Impact-Frame. Normale Klicks bleiben unverändert.
+
+**Loot-Meldungen & Auftrags-Hinweis (oben rechts)**
+- `+1 Stein (11)` unter dem Auftrag; gleiche Gegenstände kurz hintereinander zählen dieselbe Zeile hoch,
+  jede Zeile blendet nach ~3.6 s aus (höchstens 5 Zeilen).
+- Unter dem Auftrag stehen die Liefer-Bedingungen („Stein 2/3 · Holz 1/1 ✓“). Abgabebereite Aufträge
+  rutschen nach vorn und leuchten gold („✓ Abgabebereit“).
+
+**Grundlage: Ernte & Material**
+- Erntestellen (Kräuter, Eisenerz, Kristall) je Region in den Sektoren: davor `[F] Ernten` → der Guardian
+  hockt sich hin und schneidet mit dem Messer (0.7 s), +2 Material, Partikel-Stoß. Ohne Klinge keine Ernte.
+- Material-Kategorien (Gestein, Erz, Kristall, Kraut, Holz, Monster-Beute). Kräuter mit Wirkungs-Typen:
+  Heilkraut (Heilung), Windblatt (Haken-Boost), Glutwurz (Angriffs-Boost), Steinmoos (−10 % Schaden).
+- Datenbasis für Alchemie-Rezepte (4 Tränke) und Waffen-Pfade: **Tempo** (Flinke Klinge, schneller Schwung,
+  −15 % Schaden) gegen **Wucht** (Schwere Klinge, langsamer, +30 % Schaden). Flinke Klinge beim Schmied
+  (2 Eisenerz, 1 Holz, 50 Gold).
+
 ### 2026-12-13 – Spiel als EXE, Slam, Impact-Frames, Grapple-Shift
 **Spiel direkt als EXE (ohne Editor)**
 - Neu: `export_presets.cfg` mit Preset **„Windows Desktop“** (eine EXE, Spiel eingebettet, ohne Tests/Tools).

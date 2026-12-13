@@ -44,7 +44,8 @@ scripts/
                             Geladen/Geschwaecht, Combos, Partikel + Tint am Monster
   climate_component.gd      Klima am Guardian (Kind "Climate"): Temperatur aus Region/Tageszeit/Wetter,
                             Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
-  guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades)
+  guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades); Daten:
+                            Material-Kategorien, Kraut-Wirkungen, Alchemie-Rezepte, Waffen-Pfade (Tempo/Wucht)
   organic_transition_tunnel.gd  Tunnel: CSG-Roehre + Felsvorspruenge (extends SeamlessLoadingGate)
   world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren als Felssturz an beiden
                             Eingaengen, Einbahn-Geroell (von innen weggestossen -> beidseitig offen), Torrahmen,
@@ -55,7 +56,8 @@ scripts/
                             WorldMapData/WorldSectorData (LOOP_THEMES, SPOT_TAGS)/SectorLink (Graph-Daten,
                             Freischalt-Bedingungen), WorldMapManager (Uebergaenge setzen/freigeben, Sperren +
                             refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot),
-                            LootPickup (Material draussen; drop: Beute faellt zu Boden), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
+                            LootPickup (Material draussen; drop: Beute faellt zu Boden), HarvestNode (Erntestelle:
+                            Kraut/Erz/Kristall, [F] + Messer -> Ernte-Hocke), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
   homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
                             MultiMesh), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
@@ -68,7 +70,8 @@ scripts/
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             HealthBar3D (Lebensbalken ueber Gegnern, Billboard-Shader + Nachlauf),
                             MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
-                            StoryHUD + DayClock (kompakte Uhr + Auftrag oben rechts, Prolog-Zeilen)
+                            StoryHUD + DayClock (kompakte Uhr + Auftrag oben rechts, Abgabe-Hinweis gold,
+                            Loot-Meldungen "+1 Stein (11)", Prolog-/Tod-Zeilen)
   prologue/                 Prologue (Portal-Schluessel, Ruine, Guardian-Geschirr, Statuen + Konfrontationen,
                             Lichtimpuls, Ausgang), SpiritStatue (leuchtet mit Geschirr, [F] aktivieren)
   ecosystem/                CreatureData + FaunaCatalog (Arten-Daten), Creature (neutrale Fauna + Rudel:
@@ -113,7 +116,8 @@ tests/world_bounds_test.gd    Schleifen-Themen, aeussere Nischen, Arena-Ausbucht
 tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
 tests/health_bar_test.gd      Lebensbalken: Abzug pro Treffer, Ruestung, neutrale Tiere, Nachlauf-Segment
-tests/guardian_feel_test.gd   Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, FX, HUD/Uebersicht
+tests/guardian_feel_test.gd   Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, Crit, FX, HUD/Uebersicht
+tests/harvest_loot_test.gd    Loot-Meldungen (Stapeln, Ausblenden), Abgabe-Hinweis, Item-Daten, Waffen-Pfade, Ernte
 tools/, start_game.bat      Windows-Start (Editor; "play" = Spiel aus dem Projekt) + UID-Konflikt-Fix
 start_game_exe.bat          Spiel direkt als EXE: Pull, bei neuem Commit tools/build_exe.bat
                             (Export-Preset "Windows Desktop" in export_presets.cfg -> builds/windows/, nicht im Repo)
@@ -147,6 +151,6 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
    spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
    squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test,
-   prologue_test, flying_enemy_test, health_bar_test, guardian_feel_test.
+   prologue_test, flying_enemy_test, health_bar_test, guardian_feel_test, harvest_loot_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

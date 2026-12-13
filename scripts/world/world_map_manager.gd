@@ -16,7 +16,8 @@ extends Node
 ##   lueckenlosen Weltgrenzen).
 ## Lager: CampUnlockState je Sektor; Schnellreise nur aus einer SafeZone zu Lagern ab TIER_1
 ##   und erst mit Versorgungsweg (QuestLog-Ausbau "transport", ohne QuestLog frei).
-## Loot: beim Laden streut der Sektor Material seiner Region (LootPickup.scatter).
+## Loot: beim Laden streut der Sektor Material seiner Region (LootPickup.scatter) und Erntestellen
+## (HarvestNode.scatter: Kraeuter/Erz/Kristall, mit dem Messer zu ernten).
 
 signal sector_loaded(id: StringName, node: Node3D)
 signal sector_unloaded(id: StringName)
@@ -45,6 +46,15 @@ const REGION_LOOT := {
 	WorldSectorData.Region.LOOP_MOUNTAIN: ["stein", "riesen_splitter"],
 	WorldSectorData.Region.LOOP_DESERT: ["stein", "dung"],
 }
+## Erntestellen je Region (HarvestNode.scatter): Kraeuter, Erz, Kristall.
+const REGION_HARVEST := {
+	WorldSectorData.Region.STEM: ["heilkraut", "eisenerz"],
+	WorldSectorData.Region.CENTER: ["heilkraut", "eisenerz", "kristall"],
+	WorldSectorData.Region.LOOP_NATURE: ["heilkraut", "windblatt"],
+	WorldSectorData.Region.LOOP_SWAMP: ["steinmoos", "heilkraut"],
+	WorldSectorData.Region.LOOP_MOUNTAIN: ["eisenerz", "kristall"],
+	WorldSectorData.Region.LOOP_DESERT: ["glutwurz", "kristall"],
+}
 ## Hoehe ueber dem Spawn-Marker bei der Schnellreise-Ankunft (Kapsel-Mitte).
 const SPAWN_LIFT := 1.0
 ## So tief unter dem tiefsten geladenen Boden gilt ein Guardian als aus der Welt gefallen.
@@ -71,6 +81,7 @@ var _safe := {}     # Guardian -> letzte Position auf dem Boden
 
 
 func _ready() -> void:
+	add_to_group("world_map")
 	_areas = get_node(areas_path) as Node3D
 	_guardian = get_node_or_null(guardian_path) as Node3D
 	for l in map.links:
@@ -144,6 +155,7 @@ func _on_sector_loaded(id: StringName, node: Node3D) -> void:
 	_apply_camp(id)
 	if map.sector(id) != null:
 		LootPickup.scatter(node, REGION_LOOT.get(map.sector(id).region, []), hash(id))
+		HarvestNode.scatter(node, REGION_HARVEST.get(map.sector(id).region, []), hash(id) + 1)
 	for l in map.links_of(id):
 		if not l.monster_only and gate_for(l) == null:
 			_spawn_gate(l, id)
@@ -312,6 +324,13 @@ func rescue(body: CharacterBody3D) -> void:
 	body.velocity = Vector3.ZERO
 	body.global_position = target
 	body.reset_physics_interpolation()
+
+
+## Wiedereinstieg nach dem Tod: Spawn des Sektors, in dem man gefallen ist (INF = kein Sektor geladen).
+func death_point(body: Node3D) -> Vector3:
+	if _loaded.is_empty():
+		return Vector3.INF
+	return _spawn_point(current_sector(body))
 
 
 func _spawn_point(id: StringName) -> Vector3:

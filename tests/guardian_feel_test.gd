@@ -33,6 +33,7 @@ func _run() -> void:
 	await _test_rope_fling()
 	await _test_hook_shot()
 	await _test_auto_slash()
+	await _test_crit()
 	await _test_fx()
 	await _test_hud()
 	print("GUARDIAN FEEL TEST: %s" % ("OK" if _fails == 0 else "%d FEHLER" % _fails))
@@ -235,6 +236,36 @@ func _test_auto_slash() -> void:
 	await _frames(30)
 	_check(g.get_collision_exceptions().is_empty(), "Durchflug-Ausnahme laeuft ab")
 	g.release_hard_lock()
+
+
+func _test_crit() -> void:
+	print("Aufgeladener Crit")
+	var d := _dummy()
+	d.global_position = Vector3(0, 1.0, -45)
+	await _place(Vector3(0, 14, 0))
+	g.velocity = Vector3(0, 0, -45)
+	g._fire_combat_hook(d)
+	Input.action_press("attack")
+	g._attack_held_t = 1.0
+	var window := false
+	for i in 120:
+		await physics_frame
+		if g.crit_ready():
+			window = true
+			break
+	_check(window, "Crit-Fenster oeffnet sich kurz vor dem Ziel")
+	var hit := {}
+	g.knife.hit_landed.connect(func(_t: Node, _dmg: float, info: Dictionary) -> void:
+		if hit.is_empty():
+			hit.merge(info), CONNECT_ONE_SHOT)
+	Input.action_release("attack")
+	for i in 120:
+		await physics_frame
+		if not hit.is_empty():
+			break
+	_check(hit.get("crit", false), "Schlag bei Ankunft ist ein Crit")
+	_check(not g.knife.crit_next, "Crit verbraucht")
+	await _frames(30)
 
 
 func _test_fx() -> void:

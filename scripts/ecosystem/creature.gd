@@ -687,11 +687,11 @@ static func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
 
-## Schaden am Guardian (stoppt bei 1 HP, es gibt noch keinen Tod-/Respawn-Ablauf).
+## Schaden am Guardian (0 HP = Tod, Wiedereinstieg macht der GuardianController).
 static func hurt_guardian(g: Node, damage: float) -> void:
 	var hc := g.get("health") as HealthComponent
-	if hc != null and hc.hp > 1.0:
-		hc.take_damage(minf(damage, hc.hp - 1.0))
+	if hc != null:
+		hc.take_damage(damage)
 
 
 ## Treffer eines Fernkampf-Schusses: wenig Schaden, aber in der Luft/am Seil bleibt nur MOMENTUM_KEEP.

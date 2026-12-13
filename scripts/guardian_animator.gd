@@ -36,6 +36,9 @@ const KNIFE_GRIP := Transform3D(Basis.IDENTITY, Vector3(0, -0.07, -0.02))
 const WALL_LEAN := 0.45
 const WALL_FOOT_SHIFT := 0.35
 const WALL_HAND_REACH := 1.0
+## Ernte: Hocke (Huefte runter, m) und Saege-Zuege des Klingen-Arms je Ernte.
+const HARVEST_CROUCH := 0.35
+const HARVEST_STROKES := 2.0
 
 var guardian: GuardianController
 var skeleton: Skeleton3D
@@ -116,6 +119,8 @@ func _process(delta: float) -> void:
 		tilt = _pose_dash(vel)
 	elif guardian.is_slamming():
 		tilt = _pose_slam()
+	elif guardian.is_harvesting():
+		tilt = _pose_harvest()
 	elif guardian.state == GuardianController.State.HOOKED:
 		tilt = _pose_rope(vel, delta)
 	elif guardian.state == GuardianController.State.WALLRUN:
@@ -295,6 +300,22 @@ func _pose_slam() -> Vector3:
 	_mirror("LowerLeg", Vector3(-2.0, 0, 0))
 	_mirror("Foot", Vector3(0.4, 0, 0))
 	return Vector3(0.15, 0, 0)
+
+
+## Ernte: in die Hocke, Klingen-Arm saegt zweimal vor/zurueck am Boden (Kraut/Erz abschneiden).
+func _pose_harvest() -> Vector3:
+	var saw := sin(guardian.harvest_progress() * TAU * HARVEST_STROKES)
+	_rot("Spine", Vector3(0.55, 0, 0))
+	_rot("Chest", Vector3(0.25, 0, 0))
+	_rot("Head", Vector3(-0.35, 0, 0))
+	_mirror("UpperLeg", Vector3(1.4, 0, 0.18))
+	_mirror("LowerLeg", Vector3(-2.1, 0, 0))
+	_mirror("Foot", Vector3(0.6, 0, 0))
+	_rot("RightUpperArm", Vector3(1.1 + 0.35 * saw, 0, -0.2))
+	_rot("RightLowerArm", Vector3(0.5 - 0.3 * saw, 0, 0))
+	_rot("LeftUpperArm", Vector3(0.9, 0, 0.3))
+	_hips_y = -HARVEST_CROUCH
+	return Vector3.ZERO
 
 
 ## Wall-Run: Fuesse stemmen sich gegen die Wand, der Koerper kippt von ihr WEG (Kopf nach aussen) –

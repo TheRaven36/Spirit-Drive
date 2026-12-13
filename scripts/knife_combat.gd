@@ -75,6 +75,9 @@ enum Phase { IDLE, WINDUP, ACTIVE, RECOVERY }
 @export var plunge_base := 2.0
 @export var plunge_step := 10.0
 @export var turbo_bonus := 1.25
+@export_subgroup("Crit (aufgeladener Anflug-Schlag)")
+## Schadens-Faktor des aufgeladenen Schlags (LMB im Anflug halten, kurz vor dem Ziel loslassen).
+@export var crit_damage_mult := 1.15
 @export_subgroup("Treffer-Deckel")
 ## Weicher Deckel pro Treffer fuer normale Ziele (Dummies/Adds).
 @export var hit_soft_cap := 285.0
@@ -140,6 +143,9 @@ var _lock: Node3D = null
 ## damit ein Aufprall in den Frames danach den Bonus nicht verschluckt.
 var _swing_velocity := Vector3.ZERO
 var _swing_turbo := false
+## Naechster Schlag ist ein Crit (setzt der GuardianController vor request_slash).
+var crit_next := false
+var _swing_crit := false
 var _active_time := 0.12
 var _prev_pos := Vector3.ZERO
 ## Flugbahn seit Schlag-Start (fuer Piercing).
@@ -292,6 +298,8 @@ func _start_slash() -> void:
 		_swing_turbo = _guardian.is_turbo()
 		_prev_pos = _guardian.global_position
 		_path.append(_prev_pos)
+	_swing_crit = crit_next
+	crit_next = false
 	_active_time = slash_active + minf(_swing_velocity.length() * speed_active_per_mps, speed_active_max)
 	_queued = false
 	_already_hit.clear()
@@ -676,7 +684,9 @@ func _deal(target: Node, mult: float, dir: Vector3, hit_pos: Vector3, point: Nod
 	info["steel_bonus"] = is_steel_bonus()
 	info["armor_hit"] = SpiritRosterComponent.is_armored(target, point)
 	info["hit_cap"] = hit_cap_for(target)
-	info.damage = scale_for_target(info.raw_damage, target)
+	# Crit nach dem Deckel: der Bonus bleibt auch bei Riesen-Treffern spuerbar.
+	info.damage = scale_for_target(info.raw_damage, target) * (crit_damage_mult if _swing_crit else 1.0)
+	info["crit"] = _swing_crit
 	info["point_mult"] = point_mult
 	info["point"] = lp.label if lp else ""
 	info["hit_position"] = hit_pos

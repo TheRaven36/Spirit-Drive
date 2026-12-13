@@ -152,7 +152,14 @@ func _test_attack_reel_boost() -> void:
 	print("Anflug-Schub (LMB auf Hard-Lock, additiv)")
 	var term := g.terminal_speed
 	var accel := g.attack_reel_boost_accel
+	var dash := g.combat_dash_per_m
 	g.terminal_speed = 500.0
+	# Entfernungs-Dash beim Feuern: eigener Check, danach aus, damit nur der Halte-Schub gemessen wird.
+	var near_kick := await _dash_kick(10.0)
+	var far_kick := await _dash_kick(50.0)
+	_check(far_kick > near_kick and far_kick <= g.combat_pull_impulse + g.combat_dash_max + 0.01,
+			"Kampf-Dash waechst mit der Entfernung, gedeckelt (10 m: %.1f, 50 m: %.1f m/s)" % [near_kick, far_kick])
+	g.combat_dash_per_m = 0.0
 	var flat_off := await _boost_run(0.0, 0.0)
 	var flat_on := await _boost_run(0.0, accel)
 	_check(absf(flat_off - 100.0) < 2.0, "ohne Schub: Tempo bleibt ~100 (%.1f)" % flat_off)
@@ -170,7 +177,21 @@ func _test_attack_reel_boost() -> void:
 			"Schwerkraft-Differenz bleibt erhalten (v²: %.0f ohne / %.0f mit Schub)" % [grav_off, grav_on])
 	g.terminal_speed = term
 	g.attack_reel_boost_accel = accel
+	g.combat_dash_per_m = dash
 	await _place(Vector3(0, 1.2, 0), 0.0, 0.0)
+
+
+## Gemessener Sofort-Schub des ersten Combat-Seils aus dem Stand, dist Meter vor dem Ziel.
+func _dash_kick(dist: float) -> float:
+	var target := _dummy_near(Vector3(25, 12, 15))
+	target.global_position = BOOST_SPOT
+	await _place(target.get_lock_point() + Vector3(0, 0, dist), 0.0, 0.0)
+	g.velocity = Vector3.ZERO
+	g._fire_combat_hook(target)
+	var kick := g.velocity.length()
+	g._release_all_hooks()
+	target.global_position = Vector3(25, 12, 15)
+	return kick
 func _test_basic_movement() -> void:
 	print("Movement")
 	_check(g.is_on_floor(), "steht nach Spawn auf dem Boden")
@@ -808,8 +829,11 @@ func _enemy_carve(n: int) -> Dictionary:
 	var start := g.global_position
 	var line := start.direction_to(goal)
 	g.velocity = Vector3(12, 0, -14).normalized() * 22.0  # tangential am Ziel vorbei
+	var dash := g.combat_dash_per_m
+	g.combat_dash_per_m = 0.0  # Seil-Zug vergleichen, nicht den Entfernungs-Dash des ersten Seils
 	for i in n:
 		g._fire_combat_hook(d)
+	g.combat_dash_per_m = dash
 	var speed0 := g.velocity.length()
 	var res := {"n": n, "dual": g.is_dual_locked(), "pull": 0.0, "max_turn": 0.0, "max_dv": 0.0, "dv_bound": 0.0, "max_speed": 0.0, "min_speed": 1.0,
 			"radius": 0.0, "dev": 0.0, "drop": 0.0, "reached": false, "frames": 0}

@@ -15,6 +15,9 @@ const NUMBER_SCENE := preload("res://scenes/ui/damage_number.tscn")
 const REF_DAMAGE := 400.0
 const MAX_SCALE := 2.0
 const COL_MAX := Color(1.0, 0.1, 0.1)
+## Crit (aufgeladener Anflug-Schlag): Gold, groesser, mit "!".
+const CRIT_COLOR := Color(1.0, 0.82, 0.25)
+const CRIT_SCALE := 1.35
 ## Luft zwischen zwei Zahlen (px).
 const MARGIN_PX := 4.0
 const SPREAD_TRIES := 48
@@ -57,12 +60,16 @@ static func color_for(damage: float) -> Color:
 	return _gradient.sample(damage_t(damage))
 
 
-func spawn(damage: float, world_pos: Vector3) -> DamageNumber:
+func spawn(damage: float, world_pos: Vector3, crit := false) -> DamageNumber:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or damage <= 0.0:
 		return null
 	var n := NUMBER_SCENE.instantiate() as DamageNumber
-	n.setup(damage, world_pos, scale_for(damage), color_for(damage), cam)
+	if crit:
+		n.setup(damage, world_pos, scale_for(damage) * CRIT_SCALE, CRIT_COLOR, cam)
+		n.text += "!"
+	else:
+		n.setup(damage, world_pos, scale_for(damage), color_for(damage), cam)
 	add_child(n)  # _ready misst die Textgroesse
 	n.world_pos = free_position(n, cam)
 	return n
@@ -100,7 +107,7 @@ func is_free(p: Vector2, half: Vector2, self_n: DamageNumber, cam: Camera3D) -> 
 
 
 func _on_knife_hit(target: Node, damage: float, info: Dictionary) -> void:
-	spawn(damage, info.get("hit_position", GuardianController.hitbox_center(target as Node3D)))
+	spawn(damage, info.get("hit_position", GuardianController.hitbox_center(target as Node3D)), info.get("crit", false))
 
 
 func _on_spirit_hit(_target: Node, damage: float, _tag: String, hit_position: Vector3) -> void:

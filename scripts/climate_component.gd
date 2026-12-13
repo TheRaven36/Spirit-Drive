@@ -29,7 +29,6 @@ const DAY_SWING := 8.0
 const HEAT_DRAIN := [0.0, 0.5, 3.0]
 ## Tempo-Faktor je Kaelte-Stufe 0..3.
 const COLD_FACTORS := [1.0, 0.85, 0.7, 0.55]
-const HEAT_MIN_HP := 1.0
 const RECOVERY_RATE := 2.0
 
 @export var guardian_path := NodePath("..")
@@ -123,7 +122,7 @@ func _drain(delta: float) -> void:
 	var hc := _guardian.health if _guardian else null
 	if hc == null or heat_stage == 0:
 		return
-	hc.take_damage(minf(HEAT_DRAIN[heat_stage] * delta, hc.hp - HEAT_MIN_HP))
+	hc.take_damage(HEAT_DRAIN[heat_stage] * delta)
 
 
 ## Bremsfaktor fuer Lauf-Tempo und Seil-Winde (1.0 = keine Kaelte).

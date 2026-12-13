@@ -74,6 +74,8 @@ godot --headless --path . --script res://tests/flying_enemy_test.gd
 godot --headless --path . --script res://tests/health_bar_test.gd
 # Guardian-Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, FX, HUD-Uebersicht (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/guardian_feel_test.gd
+# Loot-Meldungen, Abgabe-Hinweis, Item-Daten (Kategorien/Kraeuter/Alchemie/Waffen-Pfade), Ernte (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/harvest_loot_test.gd
 ```
 
 ## Lokal starten (Windows)
@@ -88,8 +90,13 @@ godot --headless --path . --script res://tests/guardian_feel_test.gd
   Commit da ist; der gebaute Commit steht in `builds/windows/build_commit.txt`. `start_game_exe.bat nobuild`
   startet sofort ohne Pull/Build. `builds/` ist nicht im Repo.
   Einmalig nötig: Export-Vorlagen im Godot-Editor installieren (Editor > Export-Vorlagen verwalten >
-  Herunterladen und installieren). Fehlen sie, sagt `build_exe.bat` das; bis dahin startet
+  Herunterladen und installieren) – die Vorlagen-Version muss exakt zur Godot-Version passen
+  (`build_exe.bat` nennt beide). Fehlen sie, sagt `build_exe.bat` das; bis dahin startet
   `start_game.bat play` das Spiel ohne Editor direkt aus dem Projekt.
+- **Startet die EXE nicht:** Export-Ausgabe steht in `builds/windows/export.log`. `start_game_exe.bat` prüft
+  nach dem Start, ob das Spiel noch läuft; wenn nicht, startet es `SpiritDrive.console.exe` im selben Fenster
+  (Fehler sichtbar). `start_game_exe.bat debug` startet direkt die Konsolen-EXE mit `--verbose`.
+  Laufzeit-Log: `%APPDATA%\Godot\app_userdata\Spirit Drive\logs\godot.log`.
 - Einmal pro Klon: `git config core.hooksPath hooks` (sobald ein `hooks/`-Ordner existiert).
 
 ## Projektstruktur

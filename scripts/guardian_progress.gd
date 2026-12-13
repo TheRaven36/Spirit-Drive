@@ -5,8 +5,12 @@ extends Node
 ## Die Homebase-Stationen lesen/aendern nur diese Daten; Upgrades wirken sofort auf den Guardian.
 
 signal changed
+## Ein Gegenstand kam in den Rucksack (Beute, Ernte) – HUD-Meldung "+1 Stein (11)".
+signal item_added(id: String)
 
-## Gegenstaende: id -> {name, slot, power}. slot "" = Beute/Material ohne Ausruestungs-Platz.
+## Gegenstaende: id -> {name, slot, power, category, path, effect}. slot "" = Beute/Material ohne Ausruestungs-Platz.
+## category (Material): Schluessel aus CATEGORIES. path (Klinge): Schluessel aus WEAPON_PATHS.
+## effect (Kraut/Trank): {type, value, duration} – Typen siehe HERB_EFFECTS.
 ## power (optional, Standard 1.0): Staerke eines Werkzeugs – Klinge -> Messer-Grundschaden, Haken -> Seil-Reichweite.
 ## Haken und Klinge sitzen am Guardian-Geschirr (slot "harness"): ohne Geschirr kein Werkzeug (has_tool).
 ## Material liegt als einzelne Eintraege in Rucksack/Truhe; Kosten zaehlen beides (Truhen-Zugriff).
@@ -15,23 +19,60 @@ const ITEMS := {
 	"altes_messer": {"name": "Altes Jagdmesser", "slot": "weapon", "power": 0.7},
 	"alte_haken": {"name": "Alte Hueft-Haken", "slot": "hook", "power": 0.8},
 	"jagdmesser": {"name": "Jagdmesser", "slot": "weapon"},
-	"schwere_klinge": {"name": "Schwere Klinge", "slot": "weapon"},
+	"schwere_klinge": {"name": "Schwere Klinge", "slot": "weapon", "path": "wucht"},
+	"flinke_klinge": {"name": "Flinke Klinge", "slot": "weapon", "path": "tempo"},
 	"leder_set": {"name": "Leder-Set", "slot": "armor"},
 	"titan_set": {"name": "Titan-Set", "slot": "armor"},
 	"standard_haken": {"name": "Standard-Haken", "slot": "hook"},
 	"leicht_haken": {"name": "Leicht-Haken", "slot": "hook"},
-	"riesen_splitter": {"name": "Riesen-Splitter (Beute)", "slot": ""},
-	"holz": {"name": "Holz", "slot": ""},
-	"stein": {"name": "Stein", "slot": ""},
-	"dung": {"name": "Dung", "slot": ""},
+	"riesen_splitter": {"name": "Riesen-Splitter (Beute)", "slot": "", "category": "monster"},
+	"holz": {"name": "Holz", "slot": "", "category": "holz"},
+	"stein": {"name": "Stein", "slot": "", "category": "gestein"},
+	"dung": {"name": "Dung", "slot": "", "category": "monster"},
+	# Ernte (Messer an Erntestellen): Erze/Kristalle fuer die Schmiede, Kraeuter fuer Traenke.
+	"eisenerz": {"name": "Eisenerz", "slot": "", "category": "erz"},
+	"kristall": {"name": "Kristall", "slot": "", "category": "kristall"},
+	"heilkraut": {"name": "Heilkraut", "slot": "", "category": "kraut", "effect": {"type": "heal", "value": 20.0}},
+	"windblatt": {"name": "Windblatt", "slot": "", "category": "kraut",
+			"effect": {"type": "grapple_boost", "value": 0.1, "duration": 30.0}},
+	"glutwurz": {"name": "Glutwurz", "slot": "", "category": "kraut",
+			"effect": {"type": "attack_boost", "value": 0.1, "duration": 30.0}},
+	"steinmoos": {"name": "Steinmoos", "slot": "", "category": "kraut",
+			"effect": {"type": "guard", "value": 0.1, "duration": 30.0}},
 	# Oekosystem: neutrale Fauna (Alltag/Garten) und Alpha-Predatoren (hochwertiger Jagd-Loot).
-	"fell": {"name": "Fell", "slot": ""},
-	"chitin": {"name": "Chitin", "slot": ""},
-	"alpha_fell": {"name": "Alpha-Fell", "slot": ""},
-	"alpha_horn": {"name": "Alpha-Horn", "slot": ""},
-	"alpha_kern": {"name": "Alpha-Kern", "slot": ""},
-	"feder": {"name": "Feder", "slot": ""},
+	"fell": {"name": "Fell", "slot": "", "category": "monster"},
+	"chitin": {"name": "Chitin", "slot": "", "category": "monster"},
+	"alpha_fell": {"name": "Alpha-Fell", "slot": "", "category": "monster"},
+	"alpha_horn": {"name": "Alpha-Horn", "slot": "", "category": "monster"},
+	"alpha_kern": {"name": "Alpha-Kern", "slot": "", "category": "monster"},
+	"feder": {"name": "Feder", "slot": "", "category": "monster"},
 	"portal_schluessel": {"name": "Portal-Schluessel", "slot": ""},
+}
+## Material-Kategorien (Truhe/Haendler/Rezepte koennen danach filtern).
+const CATEGORIES := {
+	"gestein": "Gestein", "erz": "Erz", "kristall": "Kristall", "kraut": "Kraut",
+	"holz": "Holz", "monster": "Monster-Beute",
+}
+## Wirkungs-Typen von Kraeutern/Traenken: heal = HP sofort; grapple_boost = Winden-Tempo +value;
+## attack_boost = Schaden +value; guard = erlittener Schaden -value (je fuer duration Sekunden).
+const HERB_EFFECTS := {
+	"heal": "Heilung", "grapple_boost": "Haken-Boost", "attack_boost": "Angriffs-Boost", "guard": "Schutz",
+}
+## Alchemie (Datenbasis, Station folgt): id -> {name, cost, effect}. Traenke = gebuendelte Kraut-Wirkung.
+const ALCHEMY := {
+	"heiltrank": {"name": "Heiltrank", "cost": {"heilkraut": 3}, "effect": {"type": "heal", "value": 60.0}},
+	"windtrank": {"name": "Windtrank", "cost": {"windblatt": 2, "kristall": 1},
+			"effect": {"type": "grapple_boost", "value": 0.2, "duration": 60.0}},
+	"gluttrank": {"name": "Gluttrank", "cost": {"glutwurz": 2, "kristall": 1},
+			"effect": {"type": "attack_boost", "value": 0.2, "duration": 60.0}},
+	"steintrank": {"name": "Steintrank", "cost": {"steinmoos": 2, "eisenerz": 1},
+			"effect": {"type": "guard", "value": 0.1, "duration": 90.0}},
+}
+## Waffen-Pfade: Schwungtempo gegen Wucht. swing = Faktor auf Ausholen/Erholen (kleiner = schneller),
+## damage = Faktor auf den Grundschaden. Klingen ohne path sind neutral (1.0 / 1.0).
+const WEAPON_PATHS := {
+	"tempo": {"name": "Tempo", "swing": 0.75, "damage": 0.85},
+	"wucht": {"name": "Wucht", "swing": 1.3, "damage": 1.3},
 }
 const SLOTS := ["harness", "weapon", "armor", "hook"]
 
@@ -46,6 +87,7 @@ const UPGRADES := {
 ## Schmiede-Rezepte: Ausruestung herstellen (landet in der Truhe). tier = noetige Schmied-Stufe.
 const RECIPES := {
 	"schwere_klinge": {"tier": 1, "cost": {"stein": 3, "holz": 1, "gold": 50}},
+	"flinke_klinge": {"tier": 1, "cost": {"eisenerz": 2, "holz": 1, "gold": 50}},
 	"leicht_haken": {"tier": 2, "cost": {"stein": 2, "riesen_splitter": 1, "gold": 80}},
 	"titan_set": {"tier": 3, "cost": {"stein": 4, "riesen_splitter": 2, "gold": 200}},
 }
@@ -102,6 +144,7 @@ func count(id: String) -> int:
 ## Aufgesammelte Beute landet im Rucksack.
 func add_item(id: String) -> void:
 	backpack.append(id)
+	item_added.emit(id)
 	changed.emit()
 
 
@@ -130,12 +173,23 @@ func equip(id: String) -> bool:
 		source.append(old)
 	equipped[slot] = id
 	_apply_power(slot, power_of(old) if old != "" else 1.0, power_of(id))
+	if slot == "weapon":
+		_apply_path(old, id)
 	changed.emit()
 	return true
 
 
 func power_of(id: String) -> float:
 	return ITEMS.get(id, {}).get("power", 1.0)
+
+
+func category(id: String) -> String:
+	return ITEMS.get(id, {}).get("category", "")
+
+
+## Waffen-Pfad einer Klinge ({} = neutral).
+func path_of(id: String) -> Dictionary:
+	return WEAPON_PATHS.get(ITEMS.get(id, {}).get("path", ""), {})
 
 
 ## Werkzeug (Klinge "weapon" / Haken "hook") nutzbar: Geschirr angelegt und Werkzeug daran.
@@ -145,6 +199,7 @@ func has_tool(slot: String) -> bool:
 
 ## Prolog-Start: Geschirr, Klinge und Haken fehlen noch (leerer Slot = Staerke 1.0).
 func strip_tools() -> void:
+	_apply_path(equipped["weapon"], "")
 	for slot: String in ["harness", "weapon", "hook"]:
 		_apply_power(slot, power_of(equipped[slot]), 1.0)
 		equipped[slot] = ""
@@ -160,6 +215,18 @@ func _apply_power(slot: String, old_power: float, new_power: float) -> void:
 			_guardian.knife.min_damage *= new_power / old_power
 		"hook":
 			_guardian.grapple_range *= new_power / old_power
+
+
+## Klingen-Wechsel: Schwungzeiten und Grundschaden relativ zum alten Pfad umrechnen.
+func _apply_path(old_id: String, new_id: String) -> void:
+	if _guardian == null:
+		return
+	var o := path_of(old_id)
+	var n := path_of(new_id)
+	var swing: float = n.get("swing", 1.0) / o.get("swing", 1.0)
+	_guardian.knife.slash_windup *= swing
+	_guardian.knife.slash_recovery *= swing
+	_guardian.knife.min_damage *= n.get("damage", 1.0) / o.get("damage", 1.0)
 
 
 # --- Schmiede / Haendler ---------------------------------------------------

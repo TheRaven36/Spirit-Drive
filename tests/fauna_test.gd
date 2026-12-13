@@ -143,7 +143,8 @@ func _test_ranged() -> void:
 			"Treffer nimmt Momentum (%.1f -> %.1f m/s)" % [14.0, guardian.velocity.length()])
 	_hc().hp = 1.0
 	Creature.disrupt_momentum(guardian, 5.0)
-	_check(_hc().hp == 1.0, "toetet nicht (stoppt bei 1 HP)")
+	_check(_hc().is_dead(), "Treffer bei 1 HP toetet (kein 1-HP-Halt)")
+	_hc().reset()
 
 
 # --- Wandklammern -----------------------------------------------------------------------

@@ -14,6 +14,8 @@ extends Node3D
 ##                    Todesstoss = Finisher (langer Hit-Stop, grosser Ring, doppelte Funken);
 ##                    schwere Treffer/Kill/Slam = Impact-Frame (Bild kurz invertiert)
 ##   Slam ........... Sturz: Nachbilder + Speedlines; Aufschlag: Bodenrisse, Brocken-Ring, Staubpilz, Druckwellen
+##   Crit ........... Fenster offen (LMB halten, Ziel nah): Gold-Blitz an der Klinge + Ton = jetzt loslassen;
+##                    Crit-Treffer: Gold-Funken, grosser Ring, Impact-Frame
 ##   Grapple-Shift .. Einrasten an der Welt: Zug-Ring + FOV-Stoss; Ausklinken mit Schwung: Druckring + Nachbilder
 ## Haengt als Kind "CombatFX" am Guardian und hoert nur auf dessen Signale.
 
@@ -83,6 +85,7 @@ const KILL_SHAKE := 0.3
 ## Impact-Frame (Bild invertiert) bei schweren Treffern ab diesem Tempo-Anteil; Dauer in Echtzeit.
 const IMPACT_FRAME_FROM := 0.8
 const IMPACT_FRAME_TIME := 0.06
+const CRIT_COLOR := Color(1.0, 0.8, 0.25)
 ## Speedline-Stoss (Abklingrate je s) fuer Tempo-Wechsel (Einrasten, Ausklinken, Slam).
 const SPEED_PULSE_DECAY := 2.5
 ## Bodenrisse: Anzahl Aeste (min, max), Lebensdauer, Farben (dunkler Riss, glimmender Kern).
@@ -128,6 +131,7 @@ var _wind: AudioStreamPlayer
 var _speed_pulse := 0.0
 var _ghost_force := 0.0
 var _impact_rect: ColorRect
+var _crit_cue := false
 static var _headless := DisplayServer.get_name() == "headless"
 
 
@@ -172,6 +176,17 @@ func _process(delta: float) -> void:
 	_wind.pitch_scale = lerpf(0.8, 1.5, wind_k)
 	var fast_slash := guardian.knife.swing_progress >= 0.0 and guardian.knife.swing_speed() > fx_speed_min
 	_update_ghosts(delta, dash or fast_slash or guardian.is_slamming() or _ghost_force > 0.0)
+	_update_crit_cue()
+
+
+## Crit-Fenster geht auf (LMB gehalten, Ankunft kurz bevor): einmal Gold-Blitz an der Klinge + heller Ton.
+func _update_crit_cue() -> void:
+	var in_window := Input.is_action_pressed("attack") and guardian.crit_ready()
+	if in_window and not _crit_cue:
+		var blade := guardian.knife_tp.global_position if guardian.knife_tp.visible else guardian.global_position
+		flash(blade, CRIT_COLOR, 0.5, 0.12)
+		sfx("hook_latch", -6.0, 1.7)
+	_crit_cue = in_window
 
 
 ## Nachbild der aktuellen Pose (Skinning eingefroren), blendet schnell aus.
@@ -512,6 +527,13 @@ func _on_hit(target: Node, _damage: float, info: Dictionary) -> void:
 	var k := clampf(float(info.get("speed", 0.0)) / fx_speed_max, 0.0, 1.0)
 	if info.get("is_plunge", false):
 		k = minf(k + 0.3, 1.0)
+	var crit: bool = info.get("crit", false)
+	if crit:
+		k = maxf(k, 0.7)
+		col = CRIT_COLOR
+		burst(pos, CRIT_COLOR, 40, 18.0)
+		shockwave(pos, CRIT_COLOR, RING_RADIUS.y * 1.6)
+		sfx("hook_latch", 0.0, 1.4)
 	sfx("hit_heavy" if k > 0.5 else "hit", lerpf(-4.0, 2.0, k), randf_range(0.92, 1.08))
 	burst(pos, col, int(lerpf(14, 60, k)), lerpf(6.0, 16.0, k))
 	burst(pos, Color.WHITE, int(lerpf(6, 24, k)), lerpf(8.0, 22.0, k))
@@ -523,7 +545,7 @@ func _on_hit(target: Node, _damage: float, info: Dictionary) -> void:
 	if kill:
 		burst(pos, col, 70, 20.0)
 		flash(pos, Color.WHITE, 1.6, 0.2)
-	if kill or k >= IMPACT_FRAME_FROM:
+	if kill or crit or k >= IMPACT_FRAME_FROM:
 		impact_frame()
 	_speed_pulse = maxf(_speed_pulse, k * 0.5)
 	if _headless:

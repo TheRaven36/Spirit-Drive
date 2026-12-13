@@ -50,6 +50,9 @@ signal hard_lock_changed(target: Node3D)
 ## Slam: Sturz beginnt / schlaegt auf (pos = Fuesse, strength 0..1 aus dem Aufprall-Tempo).
 signal slam_started
 signal slammed(pos: Vector3, strength: float)
+## Leben auf 0: Tod (Steuerung aus), nach death_respawn_delay Wiedereinstieg mit vollem Leben.
+signal died
+signal respawned
 ## Seil mit Schwung ausgeklinkt (FX: Druckring entlang der Flugrichtung).
 signal rope_flung(velocity: Vector3)
 
@@ -75,7 +78,8 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var air_accel := 28.0
 @export var air_control_speed := 15.0
 @export var air_drag := 0.04
-@export var terminal_speed := 75.0
+## Spitzen-Tempo (m/s): hoch, damit lange Schwung-Ketten in weiten Arenen weiter aufbauen.
+@export var terminal_speed := 105.0
 
 # --- Seil (RMB / LT) ------------------------------------------------------
 @export_group("Rope")
@@ -100,6 +104,10 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var rope_response := 40.0
 ## Gauss-Seidel-Iterationen fuer die Seil-Constraints (zwei Seile loesen sich gegenseitig auf).
 @export var rope_solver_iterations := 4
+## Momentum-Aufbau am Seil: oberhalb von rope_gain_from (m/s) zaehlt nur dieser Anteil jedes Tempo-
+## Zuwachses -> der Schwung baut sich etwa doppelt so lange auf (Bremsen/Lenken bleibt unveraendert).
+@export var rope_momentum_gain := 0.5
+@export var rope_gain_from := 25.0
 ## Ab dieser Restlaenge stoppt die Winde – man haengt am Anker.
 @export var hang_length := 2.5
 @export var rope_min_length := 1.5
@@ -119,6 +127,10 @@ enum AimKind { NONE, POINT, ENEMY }
 ## Windengeschwindigkeit des Combat-Seils = reel_speed * combat_reel_mult (W/S wirken auch hier).
 @export var combat_reel_mult := 1.0
 @export var combat_pull_impulse := 6.0
+## Zusaetzlicher Dash-Schub je Meter Abstand zum Ziel (m/s pro m), gedeckelt: lange Anfluege
+## schiessen spuerbar schneller los.
+@export var combat_dash_per_m := 0.25
+@export var combat_dash_max := 14.0
 ## Max. Seillaenge des Combat-Seils = grapple_range * diesem Faktor.
 @export var lock_keep_range_mult := 1.3
 ## Zeitfenster (s): Der Schlag nutzt das staerkste Anflug-Momentum dieser Spanne,
@@ -187,6 +199,23 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var wall_jump_push := 12.0
 @export var wall_jump_up := 10.0
 
+# --- Crit -------------------------------------------------------------------
+## Aufgeladener Anflug-Schlag: LMB mindestens crit_charge_time am Gegner-Seil halten und loslassen,
+## wenn die Ankunft hoechstens crit_window_time entfernt ist -> Schlag bei Ankunft = Crit
+## (Faktor: KnifeCombat.crit_damage_mult). Frueher losgelassen = normaler Schlag wie bisher.
+@export_group("Crit")
+@export var crit_charge_time := 0.3
+@export var crit_window_time := 0.35
+
+# --- Tod --------------------------------------------------------------------
+@export_group("Death")
+## Sekunden zwischen Tod und Wiedereinstieg am Spawn des aktuellen Sektors.
+@export var death_respawn_delay := 2.0
+
+@export_group("Harvest")
+## Dauer einer Ernte mit dem Messer (s): so lange steht der Guardian und schneidet.
+@export var harvest_time := 0.7
+
 # --- Slam -----------------------------------------------------------------
 ## Slam (Strg / B in der Luft): senkrechter Sturz, beim Aufschlag Flaechenschaden + Krater.
 @export_group("Slam")
@@ -222,6 +251,11 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var base_fov_fp := 85.0
 @export var max_fov_fp := 108.0
 @export var fov_speed_ref := 45.0
+## Hartes Maximum fuer kurzzeitige FOV-Stoesse (Grad ueber dem Tempo-FOV): schnelles Spammen von
+## Treffern/Dashes/Anvisieren hebt den Zoom hoechstens bis hierhin an, nie weiter.
+@export var max_zoom_offset := 10.0
+## Rueckfuehr-Tempo (1/s) des FOV-Stosses zum Basiswert.
+@export var zoom_return_speed := 9.0
 ## Fluggeschwindigkeit des sichtbaren Hakens (m/s) – nur Optik, die Physik haengt sofort.
 @export var hook_shot_speed := 600.0
 
@@ -240,9 +274,8 @@ const PITCH_MAX := 1.35
 const ROPE_COLOR := Color(0.55, 0.95, 1.0)
 const ROPE_COLOR_COMBAT := Color(1.0, 0.45, 0.25)
 const ROPE_COLOR_TURBO := Color(1.0, 0.8, 0.3)
-## Abklingen von Kamera-Wackeln (Einheiten/s) und FOV-Kick (1/s).
+## Abklingen von Kamera-Wackeln (Einheiten/s).
 const SHAKE_DECAY := 3.5
-const FOV_KICK_DECAY := 7.0
 ## Kamera-Schraeglage (rad) bei voller Quer-Geschwindigkeit in der Luft – Kurven fuehlen sich schneller an.
 const CAM_ROLL_MAX := 0.07
 const CAM_ROLL_SPEED_REF := 45.0
@@ -331,9 +364,16 @@ var _auto_slashed := false
 ## Kamera-Feedback (nur Optik): Wackeln (m) und FOV-Kick (Grad), klingen von selbst ab.
 var _shake := 0.0
 var _fov_kick := 0.0
+## Tempo-FOV ohne Stoesse (geglaettet) – der Stoss kommt nur obendrauf, nie in die Glaettung.
+var _fov_base := 0.0
 ## Slam laeuft (Sturz bis zum Aufschlag); Fall-Tempo vor dem letzten move_and_slide.
 var _slamming := false
 var _slam_fall := 0.0
+var _dead := false
+## Restzeit der laufenden Ernte (> 0 = Guardian schneidet an einer Erntestelle).
+var _harvest_t := 0.0
+## Crit scharf: LMB im Crit-Fenster losgelassen, Schlag folgt bei Ankunft.
+var _crit_armed := false
 
 
 func _ready() -> void:
@@ -344,6 +384,7 @@ func _ready() -> void:
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.spring_length = tp_distance
 	camera.fov = base_fov
+	_fov_base = base_fov
 	_yaw = rotation.y
 	rotation = Vector3.ZERO
 	_build_rope_renderer()
@@ -353,6 +394,8 @@ func _ready() -> void:
 		h.fired.connect(hook_fired.emit)
 		h.released.connect(hook_released.emit)
 	knife.hit_landed.connect(_on_knife_hit)
+	if health:
+		health.died.connect(_on_died)
 	if spirit_roster:
 		spirit_roster.weapon_spirit_changed.connect(knife.set_weapon_spirit)
 		knife.set_weapon_spirit(spirit_roster.weapon_spirit())
@@ -426,6 +469,23 @@ func _process_locked(delta: float) -> void:
 	move_and_slide()
 
 
+## Ernte starten (HarvestNode): nur am Boden, frei und mit Klinge. true = Schnitt laeuft.
+func start_harvest() -> bool:
+	if _harvest_t > 0.0 or _dead or not is_on_floor() or state != State.NORMAL or not has_tool("weapon"):
+		return false
+	_harvest_t = harvest_time
+	return true
+
+
+func is_harvesting() -> bool:
+	return _harvest_t > 0.0
+
+
+## 0..1 durch die laufende Ernte (Animation).
+func harvest_progress() -> float:
+	return 1.0 - clampf(_harvest_t / maxf(harvest_time, 0.001), 0.0, 1.0)
+
+
 ## Werkzeug am Geschirr (GuardianProgress.has_tool); ohne Progress-Komponente immer da.
 func has_tool(slot: String) -> bool:
 	return progress == null or progress.has_tool(slot)
@@ -449,7 +509,11 @@ func hooks_out() -> int:
 # Physics
 # =========================================================================
 func _physics_process(delta: float) -> void:
-	if controls_locked:
+	if controls_locked or _dead:
+		_process_locked(delta)
+		return
+	if _harvest_t > 0.0:
+		_harvest_t -= delta
 		_process_locked(delta)
 		return
 	_tick_timers(delta)
@@ -735,6 +799,11 @@ func _handle_attack_input(delta: float) -> void:
 		_combat_tap_t += delta
 		if _combat_tap_t > double_tap_window:
 			_release_combat_slash()
+	if _crit_armed:
+		if combat_hook() == null:
+			_crit_armed = false
+		elif _arrived_for_slash():
+			_release_combat_slash(true)
 	if Input.is_action_just_pressed("attack"):
 		_attack_held_t = 0.0
 		_auto_slashed = false
@@ -746,6 +815,8 @@ func _handle_attack_input(delta: float) -> void:
 	elif Input.is_action_just_released("attack"):
 		if _attack_held_t < double_tap_window and combat_hooks_out() == 1:
 			_combat_tap_t = 0.0
+		elif crit_ready():
+			_crit_armed = true  # Seil zieht weiter, Schlag kommt bei Ankunft
 		else:
 			_release_combat_slash()
 	elif Input.is_action_pressed("attack"):
@@ -772,24 +843,37 @@ func _on_knife_hit(target: Node, _damage: float, info: Dictionary) -> void:
 
 ## Combat-Anflug: liegt das Ziel (inkl. Ausholzeit des Messers) in Schlag-Reichweite?
 func _arrived_for_slash() -> bool:
+	return strike_eta() <= 0.0
+
+
+## Sekunden bis das Ziel (inkl. Ausholzeit) in Schlag-Reichweite ist; INF = kein Anflug.
+func strike_eta() -> float:
 	var ch := combat_hook()
 	if ch == null or not is_instance_valid(ch.target) or _combat_tap_t >= 0.0:
-		return false
+		return INF
 	var to := enemy_goal() - global_position
 	if to == Vector3.INF or velocity.dot(to) <= 0.0:
-		return false
+		return INF
 	var speed := velocity.length()
 	var reach := knife.lock_strike_reach + minf(speed * knife.speed_reach_time, knife.speed_reach_max) \
 			+ speed * knife.slash_windup
-	return to.length() <= reach
+	var closing := velocity.dot(to.normalized())
+	return maxf(to.length() - reach, 0.0) / maxf(closing, 0.001)
 
 
-## Combat-Seile loesen und den Momentum-Schlag auf ihr Ziel ausfuehren.
-func _release_combat_slash() -> void:
+## LMB lange genug gehalten und Ankunft kurz bevor -> Loslassen jetzt ergibt einen Crit.
+func crit_ready() -> bool:
+	return _attack_held_t >= crit_charge_time and strike_eta() <= crit_window_time
+
+
+## Combat-Seile loesen und den Momentum-Schlag auf ihr Ziel ausfuehren (crit = aufgeladen).
+func _release_combat_slash(crit := false) -> void:
 	_combat_tap_t = -1.0
+	_crit_armed = false
 	var ch := combat_hook()
 	if ch == null:
 		return
+	knife.crit_next = crit
 	var tgt: Node3D = ch.target if is_instance_valid(ch.target) else null
 	_release_combat_hooks()
 	knife.request_slash(tgt)
@@ -911,7 +995,9 @@ func _fire_combat_hook(target) -> bool:
 	var first := combat_hooks_out() == 0  # Dash-Kick nur beim ersten Combat-Seil
 	h.attach(p, target, global_position, true)
 	if first:
-		velocity += (p - global_position).normalized() * combat_pull_impulse
+		var dist := global_position.distance_to(p)
+		var kick := combat_pull_impulse + minf(dist * combat_dash_per_m, combat_dash_max)
+		velocity += (p - global_position).normalized() * kick
 	if is_on_floor():
 		velocity.y = maxf(velocity.y, 6.0)
 	_refresh_state()
@@ -963,6 +1049,7 @@ func hip_position(h: GrappleHook) -> Vector3:
 
 
 func _process_hooked(wish: Vector3, delta: float) -> void:
+	var speed_before := velocity.length()
 	var space := get_world_3d().direct_space_state
 	var ex: Array[RID] = [get_rid()]
 	for h in hooks:
@@ -981,6 +1068,17 @@ func _process_hooked(wish: Vector3, delta: float) -> void:
 	if is_on_floor():
 		_try_ground_jump()
 	_solve_ropes(delta)
+	if on_enemy == 0:
+		_damp_rope_gain(speed_before)
+
+
+## Langsamerer Schwung-Aufbau: Tempo-Zuwachs ueber rope_gain_from zaehlt nur anteilig (Richtung bleibt).
+func _damp_rope_gain(speed_before: float) -> void:
+	var speed := velocity.length()
+	var floor_speed := maxf(speed_before, rope_gain_from)
+	if speed <= floor_speed:
+		return
+	velocity = velocity.normalized() * (floor_speed + (speed - floor_speed) * rope_momentum_gain)
 
 
 ## Seil-Physik mit echter Vektor-Summe:
@@ -1474,12 +1572,39 @@ func _set_state(new_state: State) -> void:
 	state_changed.emit(state)
 
 
-func _respawn() -> void:
+## Leben auf 0: Steuerung aus, Seile los, nach death_respawn_delay Wiedereinstieg.
+func _on_died() -> void:
+	if _dead:
+		return
+	_dead = true
+	_slamming = false
+	_release_all_hooks()
+	release_hard_lock()
+	died.emit()
+	get_tree().create_timer(death_respawn_delay, false, false, true).timeout.connect(_respawn_after_death)
+
+
+func is_dead() -> bool:
+	return _dead
+
+
+## Wiedereinstieg am Spawn des Sektors, in dem man gefallen ist (ohne Welt-Karte: Reset-Punkt).
+func _respawn_after_death() -> void:
+	if not is_inside_tree():
+		return
+	var wm := get_tree().get_first_node_in_group("world_map") as WorldMapManager
+	var at := wm.death_point(self) if wm != null else Vector3.INF
+	_dead = false
+	_respawn(_spawn if at == Vector3.INF else at)
+	respawned.emit()
+
+
+func _respawn(at := Vector3.INF) -> void:
 	_slamming = false
 	_release_all_hooks()
 	release_hard_lock()
 	_lock_hold_t = -1.0
-	global_position = _spawn
+	global_position = _spawn if at == Vector3.INF else at
 	velocity = Vector3.ZERO
 	_vel_history.clear()
 	_set_state(State.NORMAL)
@@ -1512,7 +1637,10 @@ func _process(delta: float) -> void:
 	var speed := velocity.length()
 	var k := clampf(speed / fov_speed_ref, 0.0, 1.0)
 	var target_fov := lerpf(lerpf(base_fov, base_fov_fp, b), lerpf(max_fov, max_fov_fp, b), k)
-	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-6.0 * delta)) + _fov_kick
+	# Basis glaetten, Stoss getrennt addieren: sonst summiert sich der Stoss jedes Frame in die Glaettung
+	# und die Kamera zoomt bei vielen Treffern/Dashes immer weiter heraus.
+	_fov_base = lerpf(_fov_base, target_fov, 1.0 - exp(-6.0 * delta))
+	camera.fov = _fov_base + minf(_fov_kick, max_zoom_offset)
 	_update_camera_juice(delta)
 
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
@@ -1535,12 +1663,12 @@ func add_camera_shake(amount: float) -> void:
 
 ## Kurzer FOV-Stoss (Grad), z. B. beim Einrasten am Gegner.
 func add_fov_kick(deg: float) -> void:
-	_fov_kick = maxf(_fov_kick, deg)
+	_fov_kick = clampf(maxf(_fov_kick, deg), 0.0, max_zoom_offset)
 
 
 func _update_camera_juice(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, SHAKE_DECAY * delta)
-	_fov_kick = lerpf(_fov_kick, 0.0, 1.0 - exp(-FOV_KICK_DECAY * delta))
+	_fov_kick = lerpf(_fov_kick, 0.0, 1.0 - exp(-zoom_return_speed * delta))
 	camera.h_offset = randf_range(-1.0, 1.0) * _shake
 	camera.v_offset = randf_range(-1.0, 1.0) * _shake
 	# Schraeglage in der Luft/am Seil: neigt sich in die Querbewegung (rollt nur um die Blickachse).

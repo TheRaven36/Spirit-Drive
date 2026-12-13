@@ -205,9 +205,10 @@ func _test_slam() -> void:
 	_check(hit, "Schlag trifft den Guardian in Reichweite")
 	g.health.hp = 1.0
 	m.set("_slam_cd", 0.0)
-	await _frames(120)
-	_check(g.health.hp == 1.0, "toetet nicht (stoppt bei 1 HP)")
-	g.health.reset()
+	var died := await _wait_until(func() -> bool: return g.is_dead(), 120)
+	_check(died and g.health.hp <= 0.0, "Schlag bei 1 HP toetet den Guardian")
+	await g.respawned
+	_check(not g.is_dead() and g.health.hp == g.health.max_hp, "Wiedereinstieg mit vollem Leben")
 
 
 # --- Rueckzug -------------------------------------------------------------------------------
