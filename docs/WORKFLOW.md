@@ -91,8 +91,8 @@ godot --headless --path . --script res://tests/harvest_loot_test.gd
   startet sofort ohne Pull/Build. `builds/` ist nicht im Repo.
   Einmalig nötig: Export-Vorlagen im Godot-Editor installieren (Editor > Export-Vorlagen verwalten >
   Herunterladen und installieren) – die Vorlagen-Version muss exakt zur Godot-Version passen
-  (`build_exe.bat` nennt beide). Fehlen sie, sagt `build_exe.bat` das; bis dahin startet
-  `start_game.bat play` das Spiel ohne Editor direkt aus dem Projekt.
+  (`build_exe.bat` nennt beide). Fehlen sie, sagt `build_exe.bat` das, und `start_game_exe.bat` startet
+  das Spiel ersatzweise ohne Editor direkt aus dem Projekt (wie `start_game.bat play`).
 - **Startet die EXE nicht:** Export-Ausgabe steht in `builds/windows/export.log`. `start_game_exe.bat` prüft
   nach dem Start, ob das Spiel noch läuft; wenn nicht, startet es `SpiritDrive.console.exe` im selben Fenster
   (Fehler sichtbar). `start_game_exe.bat debug` startet direkt die Konsolen-EXE mit `--verbose`.

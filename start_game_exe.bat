@@ -32,6 +32,16 @@ echo [Spirit Drive] Neuer Stand - baue die Spiel-EXE ...
 call "%~dp0tools\build_exe.bat"
 if not errorlevel 1 goto run
 if exist "%EXE%" goto run
+rem Ohne EXE (z.B. Vorlagen fehlen nach Godot-Update) trotzdem spielen: direkt aus dem Projekt.
+set "GODOT_EXE="
+if exist "godot_path.local" set /p GODOT_EXE=<"godot_path.local"
+if defined GODOT_EXE if exist "%GODOT_EXE%" (
+    echo.
+    echo [Spirit Drive] Keine Spiel-EXE - starte das Spiel direkt aus dem Projekt ^(ohne Export^) ...
+    start "" "%GODOT_EXE%" --path "%~dp0."
+    timeout /t 15
+    exit /b 0
+)
 echo.
 echo [Spirit Drive] Keine Spiel-EXE vorhanden. Ohne Export spielen: start_game.bat play
 pause

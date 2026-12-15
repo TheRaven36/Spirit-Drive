@@ -4,6 +4,12 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-15 – EXE-Start: Fallback ohne Export-Vorlagen
+**Bugfixes**
+- **`start_game_exe.bat` brach ab, wenn keine EXE gebaut werden konnte** (z.B. nach Godot-Update auf 4.7.2
+  ohne passende Export-Vorlagen). Jetzt startet es in dem Fall das Spiel direkt aus dem Projekt
+  (wie `start_game.bat play`); der Hinweis auf die fehlenden Vorlagen bleibt sichtbar.
+
 ### 2026-12-13 – Feinschliff: EXE-Start, Zoom, Tod, Momentum, Crit, Loot-HUD, Ernte
 **Bugfixes**
 - **EXE startet nicht:** Das Spiel selbst läuft exportiert (Linux-Export hier 40 s ohne Fehler getestet).
