@@ -15,7 +15,7 @@ extends Node3D
 ## Die Huelle wirft keine Schatten (sonst laege die ganze Hoehle im Sonnen-Schatten).
 ## Seed ist fix -> Layout ist reproduzierbar.
 
-const GRID_SHADER := preload("res://assets/shaders/proto_grid.gdshader")
+const STONE_SHADER := preload("res://assets/shaders/world_stone.gdshader")
 const DUMMY_SCENE := preload("res://scenes/props/training_dummy.tscn")
 ## Halbe Kantenlaenge des Bodens (300 x 300 in test_arena.tscn).
 const CAVE_HALF := 150.0
@@ -175,7 +175,7 @@ func _unit_cylinder() -> CylinderMesh:
 func _spawn_instances(node_name: String, items: Array[Dictionary], mesh: PrimitiveMesh,
 		shadows: bool, body: StaticBody3D) -> void:
 	var mat := ShaderMaterial.new()
-	mat.shader = GRID_SHADER
+	mat.shader = STONE_SHADER
 	mat.set_shader_parameter("use_instance_tint", true)
 	mesh.material = mat
 	var mm := MultiMesh.new()

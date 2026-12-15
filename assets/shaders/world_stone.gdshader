@@ -1,0 +1,72 @@
+// Stylized Dark-Fantasy-Stein (triplanar im Weltraum) fuer alle Greybox-Geometrie.
+// Style-Regeln: gedaempfte Welt (entsaettigt, Flecken, Moos/Schmutz = Verfall), damit Spirits,
+// Anker, Loot und Gefahren als Akzente herausstechen; grobe Steinfugen statt Mikro-Detail
+// (geben bei hohem Tempo weiter Geschwindigkeits-Feedback wie das alte Raster); Rim-Light fuer
+// klare Silhouetten. Nutzt die MultiMesh-Instanzfarbe (COLOR) als Tint.
+shader_type spatial;
+
+uniform vec3 base_color : source_color = vec3(0.42, 0.44, 0.48);
+uniform vec3 line_color : source_color = vec3(0.08, 0.08, 0.09);
+uniform vec3 moss_color : source_color = vec3(0.17, 0.22, 0.15);
+// Blockhoehe in m; Mauersteine sind doppelt so breit, Bodenplatten quadratisch.
+uniform float cell_size = 2.0;
+uniform float line_width = 0.05;
+uniform float desaturate : hint_range(0.0, 1.0) = 0.45;
+uniform float moss_amount : hint_range(0.0, 1.0) = 0.6;
+uniform float rim_amount : hint_range(0.0, 1.0) = 0.3;
+uniform bool use_instance_tint = false;
+
+varying vec3 world_pos;
+varying vec3 world_normal;
+varying vec3 instance_tint;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(vec2 p) {
+	return noise(p) * 0.55 + noise(p * 2.1) * 0.3 + noise(p * 4.3) * 0.15;
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	instance_tint = use_instance_tint ? COLOR.rgb : vec3(1.0);
+}
+
+void fragment() {
+	vec3 n = abs(world_normal);
+	bool top = n.y > 0.5;
+	vec2 uv = top ? world_pos.xz : (n.x > n.z ? world_pos.zy : world_pos.xy);
+
+	// Mauerverband: jede zweite Reihe um einen halben Stein versetzt.
+	vec2 cell = vec2(top ? cell_size : cell_size * 2.0, cell_size);
+	vec2 q = uv / cell;
+	q.x += mod(floor(q.y), 2.0) * 0.5;
+	vec2 edge = (0.5 - abs(fract(q) - 0.5)) * cell;
+	float d = min(edge.x, edge.y);
+	float aa = fwidth(d);
+	float joint = 1.0 - smoothstep(line_width - aa, line_width + aa, d);
+	float block = hash(floor(q));
+
+	vec3 col = base_color * instance_tint;
+	col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), desaturate);
+	col *= mix(0.72, 1.08, fbm(uv * 0.12)) * mix(0.88, 1.06, block);
+	// Moos/Schmutz sammelt sich auf Oberseiten.
+	float moss = smoothstep(0.55, 0.95, world_normal.y) * smoothstep(0.45, 0.72, fbm(uv * 0.3 + 7.0));
+	col = mix(col, moss_color * mix(0.8, 1.2, block), moss * moss_amount);
+	col = mix(col, line_color, joint * 0.85);
+
+	ALBEDO = col;
+	ROUGHNESS = 0.9;
+	RIM = rim_amount;
+	RIM_TINT = 0.4;
+}

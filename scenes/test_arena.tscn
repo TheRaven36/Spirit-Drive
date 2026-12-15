@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/test_arena.gd" id="1_arena"]
-[ext_resource type="Shader" path="res://assets/shaders/proto_grid.gdshader" id="4_grid"]
+[ext_resource type="Shader" path="res://assets/shaders/world_stone.gdshader" id="4_grid"]
 
 [sub_resource type="ShaderMaterial" id="FloorMat"]
 shader = ExtResource("4_grid")

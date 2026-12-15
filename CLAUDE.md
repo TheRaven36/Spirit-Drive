@@ -89,7 +89,7 @@ data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
 data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 3 Flieger, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
-assets/shaders              health_bar, proto_grid, slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
+assets/shaders              health_bar, world_stone (Welt-Stein aller Greybox-Geometrie), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)

@@ -39,7 +39,7 @@ const PILLAR_SPACING := 14.0
 const EDGE_MARGIN := 10.0
 const MAX_TRIES := 400
 const COL_PILLAR := Color(1.15, 1.15, 1.2)
-const GRID_SHADER := preload("res://assets/shaders/proto_grid.gdshader")
+const STONE_SHADER := preload("res://assets/shaders/world_stone.gdshader")
 
 @export var size := Vector2(160, 160)
 @export var theme_color := Color(0.45, 0.47, 0.5)
@@ -104,7 +104,7 @@ static func add_box_cluster(parent: Node3D, cluster_name: String, boxes: Array[D
 		mm.set_instance_color(i, boxes[i].color)
 	var body := _add_body(parent, cluster_name, boxes)
 	var mat := ShaderMaterial.new()
-	mat.shader = GRID_SHADER
+	mat.shader = STONE_SHADER
 	mat.set_shader_parameter("base_color", base_color)
 	mat.set_shader_parameter("cell_size", 4.0)
 	mat.set_shader_parameter("use_instance_tint", true)

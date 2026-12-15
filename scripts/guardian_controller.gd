@@ -289,6 +289,9 @@ const CAM_ROLL_SPEED_REF := 45.0
 const CAM_WALL_ROLL := 0.12
 ## Nach Slam-Start so lange kein neuer Wall-Run (s).
 const SLAM_WALL_LOCKOUT := 0.6
+## Rim-Light am Modell: Silhouette hebt sich von der gedaempften Welt ab (Style-Regel Silhouette/Licht).
+const MODEL_RIM := 0.6
+const MODEL_RIM_TINT := 0.3
 
 @onready var cam_rig: Node3D = $CameraRig
 @onready var cam_pitch: Node3D = $CameraRig/Pitch
@@ -396,6 +399,7 @@ func _ready() -> void:
 	_yaw = rotation.y
 	rotation = Vector3.ZERO
 	_build_rope_renderer()
+	_apply_model_rim()
 	_apply_camera_blend(0.0)
 	for h in hooks:
 		h.cooldown_time = hook_cooldown
@@ -1748,6 +1752,21 @@ func _apply_camera_blend(b: float) -> void:
 					if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	knife_tp.visible = not fp
 	knife_fp.visible = fp
+
+
+## Rim-Light auf Kopien der Modell-Materialien (glTF kennt kein Rim, daher zur Laufzeit).
+func _apply_model_rim() -> void:
+	for node in visual.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var mat := mi.get_active_material(i) as BaseMaterial3D
+			if mat == null:
+				continue
+			mat = mat.duplicate() as BaseMaterial3D
+			mat.rim_enabled = true
+			mat.rim = MODEL_RIM
+			mat.rim_tint = MODEL_RIM_TINT
+			mi.set_surface_override_material(i, mat)
 
 
 ## Koerper (Visual) + Effekte (CombatFX, Slash-Boegen) blenden aus, wenn die Third-Person-Kamera nah am

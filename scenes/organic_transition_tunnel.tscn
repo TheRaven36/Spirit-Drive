@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/organic_transition_tunnel.gd" id="1_tunnel"]
-[ext_resource type="Shader" path="res://assets/shaders/proto_grid.gdshader" id="2_grid"]
+[ext_resource type="Shader" path="res://assets/shaders/world_stone.gdshader" id="2_grid"]
 
 [sub_resource type="ShaderMaterial" id="RockMat"]
 shader = ExtResource("2_grid")

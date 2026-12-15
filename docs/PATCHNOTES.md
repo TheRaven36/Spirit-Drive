@@ -4,6 +4,19 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-15 – Grafik: Dark-Fantasy-Stein statt Prototyp-Raster
+Erster Schritt zum Stil aus dem Grafik-Prompt (5 Style-Regeln). Bisher lag auf aller Geometrie das
+Prototyp-Raster – deshalb sah das Spiel aus wie der Editor.
+- **Neuer Welt-Shader `world_stone.gdshader`** ersetzt `proto_grid` überall (Sektoren, Pässe, Arena, Tunnel, Lager):
+  entsättigte Grundfarbe (gedämpfte Welt), Steinblöcke im Mauerverband / Bodenplatten statt Gitterlinien
+  (grobe Formen statt Mikro-Detail, weiter Tempo-Feedback), Flecken + Moos/Schmutz auf Oberseiten (Verfall),
+  Rim-Light an Kanten.
+- **Guardian mit Rim-Light** (Silhouette hebt sich von der Welt ab).
+- **Licht/Atmosphäre:** gedämpfter, kühlerer Himmel und Nebel; doppelt so dichter volumetrischer Nebel
+  (deutlichere Lichtkegel); etwas mehr SSAO, Kontrast und Bloom. Die Sättigung bleibt bei 1.0 – gedämpft wird nur
+  die Welt, damit Spirits, Anker, Loot und Gefahren als Akzente herausstechen.
+- Noch offen: neue Karte (Kathedrale, Felsbogen, Küsten-/Flusspfad) – wartet auf die Karten-Zeichnung.
+
 ### 2026-12-15 – Kamera nah am Guardian: Körper + Effekte blenden aus
 - Rückt die Third-Person-Kamera näher als 3 m an den Guardian (typisch: Blick von unten, Kamera-Arm stößt
   an den Boden), werden Guardian, Klinge und seine Effekte (Slash-Bögen, Nachbilder, Spur, Funken, Staub,

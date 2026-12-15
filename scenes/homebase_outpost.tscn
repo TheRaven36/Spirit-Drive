@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/homebase/homebase_outpost.gd" id="1_base"]
-[ext_resource type="Shader" path="res://assets/shaders/proto_grid.gdshader" id="2_grid"]
+[ext_resource type="Shader" path="res://assets/shaders/world_stone.gdshader" id="2_grid"]
 [ext_resource type="Script" path="res://scripts/homebase/station_window.gd" id="3_window"]
 [ext_resource type="Script" path="res://scripts/homebase/spirit_altar.gd" id="4_altar"]
 [ext_resource type="Script" path="res://scripts/homebase/equipment_stash.gd" id="5_stash"]
