@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 	var k := speed_factor()
 	_speed_pulse = move_toward(_speed_pulse, 0.0, SPEED_PULSE_DECAY * delta)
 	_ghost_force -= delta
-	var goal := clampf(k + (0.35 if dash else 0.0) + _speed_pulse, 0.0, 1.0)
+	var goal := clampf(k + (0.35 if dash else 0.0) + _speed_pulse, 0.0, 1.0) * (1.0 - guardian.near_fade)
 	var cur: float = _speed_mat.get_shader_parameter("strength")
 	_speed_mat.set_shader_parameter("strength", lerpf(cur, goal, 1.0 - exp(-8.0 * delta)))
 	_speed_mat.set_shader_parameter("tint", Color.WHITE.lerp(guardian.knife.trail_color, 0.35) if dash else Color.WHITE)
@@ -823,6 +823,9 @@ func _build_impact_frame() -> void:
 
 ## Anime-Impact: Bild fuer einen Wimpernschlag invertiert (Echtzeit, unabhaengig vom Hit-Stop).
 func impact_frame() -> void:
+	# Kamera nah am Guardian (Blick von unten): kein Bild-Invertieren, das ist dort nur Reizueberflutung.
+	if guardian.near_fade > 0.5:
+		return
 	var mat := _impact_rect.material as ShaderMaterial
 	_impact_rect.visible = true
 	mat.set_shader_parameter("amount", 0.85)

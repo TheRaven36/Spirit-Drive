@@ -4,6 +4,14 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-15 – Kamera nah am Guardian: Körper + Effekte blenden aus
+- Rückt die Third-Person-Kamera näher als 3 m an den Guardian (typisch: Blick von unten, Kamera-Arm stößt
+  an den Boden), werden Guardian, Klinge und seine Effekte (Slash-Bögen, Nachbilder, Spur, Funken, Staub,
+  Bodenrisse, Brocken, Ringe) zunehmend durchsichtig – ab 1 m zu 90 %. Speedlines werden mit gedämpft, der
+  Impact-Frame (Bild-Invertieren) entfällt in der Nähe. Seile, Regen, Schwebstaub und der Feld-Spirit bleiben sichtbar.
+  Werte im Inspector am Guardian: `near_fade_start`, `near_fade_end`, `near_fade_max`.
+- **Tests:** `guardian_feel_test` prüft das Ausblenden (nah: durchsichtig, Seile bleiben; zurück: wieder sichtbar).
+
 ### 2026-12-15 – EXE-Start: Fallback ohne Export-Vorlagen
 **Bugfixes**
 - **`start_game_exe.bat` brach ab, wenn keine EXE gebaut werden konnte** (z.B. nach Godot-Update auf 4.7.2

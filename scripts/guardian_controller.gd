@@ -258,6 +258,12 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var zoom_return_speed := 9.0
 ## Fluggeschwindigkeit des sichtbaren Hakens (m/s) – nur Optik, die Physik haengt sofort.
 @export var hook_shot_speed := 600.0
+## Nah-Ausblenden: Rueckt die Kamera (z. B. Blick von unten, Arm am Boden) naeher als near_fade_start (m)
+## an den Guardian, werden Koerper + Effekte durchsichtig, bei near_fade_end voll (near_fade_max) –
+## sonst verdecken sie Fadenkreuz und Ziel.
+@export var near_fade_start := 3.0
+@export var near_fade_end := 1.0
+@export_range(0.0, 1.0) var near_fade_max := 0.9
 
 const RESPAWN_Y := -40.0
 const MAX_ROPE_SEGMENTS := 160
@@ -302,6 +308,8 @@ var state: State = State.NORMAL
 ## true = Stations-Fenster offen (set_controls_locked).
 var controls_locked := false
 var first_person := false
+## Nah-Ausblenden 0..1 (0 = voll sichtbar); CombatFX daempft damit auch die Bildschirm-Effekte.
+var near_fade := 0.0
 
 ## Auto-Aim-Ergebnis (unsichtbar, nur fuer den Grapple).
 var aim_kind: AimKind = AimKind.NONE
@@ -1654,6 +1662,7 @@ func _process(delta: float) -> void:
 	_animate_knife()
 	_advance_hook_shots(delta)
 	_update_ropes(t.origin, b)
+	_update_near_fade(pivot, b)
 
 
 ## Kamera-Wackeln (Treffer, Einrasten) – Staerke in Metern Versatz.
@@ -1739,6 +1748,28 @@ func _apply_camera_blend(b: float) -> void:
 					if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	knife_tp.visible = not fp
 	knife_fp.visible = fp
+
+
+## Koerper (Visual) + Effekte (CombatFX, Slash-Boegen) blenden aus, wenn die Third-Person-Kamera nah am
+## Guardian klebt. Seile, Regen, Schwebstaub und Feld-Spirit bleiben. First-Person regelt _apply_camera_blend.
+func _update_near_fade(pivot: Vector3, b: float) -> void:
+	var dist := camera.global_position.distance_to(pivot)
+	var goal := 0.0
+	if b <= 0.0:
+		goal = inverse_lerp(near_fade_start, near_fade_end, dist)
+	goal = clampf(goal, 0.0, 1.0)
+	if goal == 0.0 and near_fade == 0.0:
+		return
+	near_fade = goal
+	# Jedes Frame neu: Effekte entstehen laufend (Funken, Staub, Risse) und sollen gleich mit ausgeblendet sein.
+	var faded: Array = visual.find_children("*", "GeometryInstance3D", true, false)
+	var fx := get_node_or_null("CombatFX")
+	if fx:
+		faded.append_array(fx.find_children("*", "GeometryInstance3D", true, false))
+	# Slash-Boegen haengen direkt am Guardian (einzige direkten MeshInstance3D-Kinder).
+	faded.append_array(get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D))
+	for c in faded:
+		(c as GeometryInstance3D).transparency = near_fade * near_fade_max
 
 
 ## First-Person-Klinge; die Third-Person-Klinge fuehrt der GuardianAnimator in der Hand.

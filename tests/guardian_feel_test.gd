@@ -35,6 +35,7 @@ func _run() -> void:
 	await _test_auto_slash()
 	await _test_crit()
 	await _test_fx()
+	await _test_near_fade()
 	await _test_hud()
 	print("GUARDIAN FEEL TEST: %s" % ("OK" if _fails == 0 else "%d FEHLER" % _fails))
 	quit(1 if _fails > 0 else 0)
@@ -296,6 +297,27 @@ func _test_fx() -> void:
 	await _frames(60)
 	_check(fx.get_child_count() <= before, "Einmal-Effekte raeumen sich auf (%d -> %d)" % [before, fx.get_child_count()])
 	_check(Engine.time_scale == 1.0, "kein Hit-Stop im Headless-Test")
+
+
+## Kamera nah am Guardian (Blick von unten): Koerper + Effekte durchsichtig, Seile bleiben.
+func _test_near_fade() -> void:
+	print("Nah-Ausblenden")
+	var fx := g.get_node("CombatFX") as CombatFX
+	var body := g.find_children("Body", "MeshInstance3D", true, false).front() as GeometryInstance3D
+	var ropes := g.get_node("Ropes") as GeometryInstance3D
+	await _process_frames(5)
+	_check(g.near_fade == 0.0 and body.transparency == 0.0, "normaler Abstand: voll sichtbar")
+	var dist := g.tp_distance
+	g.tp_distance = 1.2
+	fx.dust(g.global_position, 4, 2.0)
+	await _process_frames(5)
+	var dust := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D)
+	_check(g.near_fade > 0.5 and body.transparency > 0.4, "Kamera nah: Koerper durchsichtig (%.2f)" % body.transparency)
+	_check(not dust.is_empty() and (dust.back() as GeometryInstance3D).transparency > 0.4, "Effekte durchsichtig")
+	_check(ropes.transparency == 0.0, "Seile bleiben sichtbar")
+	g.tp_distance = dist
+	await _process_frames(5)
+	_check(g.near_fade == 0.0 and body.transparency == 0.0, "zurueck auf Abstand: wieder sichtbar")
 
 
 func _test_hud() -> void:
