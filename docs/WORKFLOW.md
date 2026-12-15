@@ -40,6 +40,8 @@ godot --headless --path . --script res://tests/spirit_entity_test.gd
 # Homebase-Stationen + Tunnel-Loading-Gate (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/homebase_test.gd
 godot --headless --path . --script res://tests/tunnel_test.gd
+# Vertical Slice: Kathedralen-Areal, Kreaturen, Core Loop, Quest-Tafel (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/vertical_slice_test.gd
 ```
 
 ## Lokal starten (Windows)
@@ -58,9 +60,10 @@ scripts/         GDScript-Logik (Guardian, Injects, Mobs …)
 scripts/spirits/ Spirit-Daten, Roster-Komponente, Feld-Avatar
 scripts/ui/      HUD-Skripte und -Widgets
 data/spirits/    Die 9 Basis-Spirits (.tres)
+data/creatures/  Kreaturen-Datenblaetter (CreatureData)
 assets/          shaders/, models/, textures/ …
 tests/           Headless-Tests
-docs/            WORKFLOW.md, PATCHNOTES.md
+docs/            WORKFLOW.md, PATCHNOTES.md, DESIGN.md
 ```
 
 ## Performance-Regeln

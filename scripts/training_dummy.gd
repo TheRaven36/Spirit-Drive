@@ -28,6 +28,7 @@ var _base_color := Color(0.95, 0.45, 0.25)
 func _ready() -> void:
 	add_to_group("lock_target")
 	add_to_group("damageable")
+	add_to_group("hostile")  # Fadenkreuz: feindliches Symbol
 	hp = max_hp
 	_mat = StandardMaterial3D.new()
 	_mat.albedo_color = _base_color

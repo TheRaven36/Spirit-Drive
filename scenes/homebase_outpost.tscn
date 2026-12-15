@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/homebase/equipment_stash.gd" id="5_stash"]
 [ext_resource type="Script" path="res://scripts/homebase/forge_station.gd" id="6_forge"]
 [ext_resource type="Script" path="res://scripts/homebase/merchant_station.gd" id="7_merchant"]
+[ext_resource type="Script" path="res://scripts/homebase/quest_board.gd" id="8_quests"]
 
 [sub_resource type="ShaderMaterial" id="ShellMat"]
 shader = ExtResource("2_grid")
@@ -110,6 +111,12 @@ operation = 2
 size = Vector3(10, 10, 4)
 material = SubResource("ShellMat")
 
+[node name="DoorReach" type="CSGBox3D" parent="Shell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 13)
+operation = 2
+size = Vector3(10, 10, 4)
+material = SubResource("ShellMat")
+
 [node name="SafeZone" type="Area3D" parent="." groups=["safe_zone"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
 collision_layer = 0
@@ -209,6 +216,11 @@ mesh = SubResource("AwningMesh")
 
 [node name="Shape" type="CollisionShape3D" parent="Merchant/Prop"]
 shape = SubResource("CounterShape")
+
+[node name="QuestBoard" type="Area3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12, 0, -4)
+script = ExtResource("8_quests")
+title = "Quest-Tafel"
 
 [node name="StationWindow" type="CanvasLayer" parent="."]
 script = ExtResource("3_window")

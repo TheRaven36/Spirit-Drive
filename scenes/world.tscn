@@ -28,11 +28,15 @@
 
 [ext_resource type="Script" path="res://scripts/guardian_progress.gd" id="16_progress"]
 
+[ext_resource type="PackedScene" path="res://scenes/areas/cathedral_reach.tscn" id="17_reach"]
+
+[ext_resource type="Script" path="res://scripts/quest_log.gd" id="18_quests"]
+
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
-sky_top_color = Color(0.32, 0.5, 0.78, 1)
-sky_horizon_color = Color(0.72, 0.78, 0.86, 1)
-ground_horizon_color = Color(0.72, 0.78, 0.86, 1)
-ground_bottom_color = Color(0.25, 0.27, 0.3, 1)
+sky_top_color = Color(0.1, 0.11, 0.16, 1)
+sky_horizon_color = Color(0.36, 0.37, 0.4, 1)
+ground_horizon_color = Color(0.36, 0.37, 0.4, 1)
+ground_bottom_color = Color(0.08, 0.08, 0.1, 1)
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMat")
@@ -44,8 +48,13 @@ ambient_light_source = 3
 tonemap_mode = 2
 glow_enabled = true
 fog_enabled = true
-fog_light_color = Color(0.72, 0.78, 0.86, 1)
-fog_density = 0.0025
+fog_light_color = Color(0.34, 0.36, 0.4, 1)
+fog_density = 0.0032
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0
+volumetric_fog_albedo = Color(0.7, 0.75, 0.8, 1)
+adjustment_enabled = true
+adjustment_saturation = 0.8
 
 [sub_resource type="CapsuleShape3D" id="GuardianShape"]
 radius = 0.4
@@ -92,6 +101,9 @@ radius = 0.25
 
 [node name="TestArena" parent="Areas" instance=ExtResource("14_arena")]
 
+[node name="CathedralReach" parent="Areas" instance=ExtResource("17_reach")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 317)
+
 [node name="Tunnel" parent="Areas" instance=ExtResource("15_tunnel")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 150)
 area_a_path = NodePath("../TestArena")
@@ -102,6 +114,8 @@ environment = SubResource("Env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.95, 0.6, 0)
+light_color = Color(0.78, 0.82, 0.95, 1)
+light_energy = 0.7
 shadow_enabled = true
 directional_shadow_max_distance = 150.0
 
@@ -141,6 +155,9 @@ spirits = Array[Resource]([ExtResource("8_fire"), ExtResource("9_light"), ExtRes
 
 [node name="Progress" type="Node" parent="Guardian"]
 script = ExtResource("16_progress")
+
+[node name="QuestLog" type="Node" parent="Guardian"]
+script = ExtResource("18_quests")
 
 [node name="SpiritEntity" parent="Guardian" instance=ExtResource("11_spirit")]
 

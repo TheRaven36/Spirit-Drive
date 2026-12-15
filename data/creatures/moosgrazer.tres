@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CreatureData" format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/creature_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "moosgrazer"
+display_name = "Moosgrazer"
+role = 0
+behavior = 0
+max_hp = 120.0
+move_speed = 3.0
+wander_radius = 14.0
+body_size = Vector3(1.1, 0.8, 1.6)
+color = Color(0.3, 0.36, 0.27, 1)
+accent = Color(0.55, 0.95, 0.6, 1)
+drops = {"moos": 2}
+essence = 2
+concept = "Pflanzenfresser der Ufer und Ruinenwiesen. Breiter, flacher Ruecken voller Moos, langsam, flieht bei Gefahr. Leuchtende Moos-Augen (gruen) = harmlos. Jagd-Ziel fuer Sumpfmoos und Anker zum Heranziehen."

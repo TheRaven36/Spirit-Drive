@@ -15,7 +15,6 @@ extends Node3D
 ## Die Huelle wirft keine Schatten (sonst laege die ganze Hoehle im Sonnen-Schatten).
 ## Seed ist fix -> Layout ist reproduzierbar.
 
-const GRID_SHADER := preload("res://assets/shaders/proto_grid.gdshader")
 const DUMMY_SCENE := preload("res://scenes/props/training_dummy.tscn")
 ## Halbe Kantenlaenge des Bodens (300 x 300 in test_arena.tscn).
 const CAVE_HALF := 150.0
@@ -70,9 +69,9 @@ func _ready() -> void:
 	var body := StaticBody3D.new()
 	body.name = "BlocksCollision"
 	add_child(body)
-	_spawn_instances("BlocksMultiMesh", _boxes, BoxMesh.new(), true, body)
-	_spawn_instances("CaveShell", _shell, BoxMesh.new(), false, body)
-	_spawn_instances("CaveColumns", _cylinders, _unit_cylinder(), true, body)
+	Greybox.build(self, "BlocksMultiMesh", _boxes, BoxMesh.new(), true, body)
+	Greybox.build(self, "CaveShell", _shell, BoxMesh.new(), false, body)
+	Greybox.build(self, "CaveColumns", _cylinders, Greybox.unit_cylinder(), true, body)
 	_spawn_dummies()
 	_spawn_giants()
 
@@ -161,53 +160,6 @@ func _add_door_wall(off: float, h: float, t: float, span: float) -> void:
 
 func _add_cylinder(pos: Vector3, radius: float, height: float) -> void:
 	_cylinders.append({"pos": pos, "size": Vector3(radius * 2.0, height, radius * 2.0), "color": COL_ROCK})
-
-
-func _unit_cylinder() -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = 0.5
-	c.bottom_radius = 0.5
-	c.height = 1.0
-	return c
-
-
-## Ein MultiMesh (1 Draw Call) fuer alle Eintraege + passende Collision-Shapes im gemeinsamen Body.
-func _spawn_instances(node_name: String, items: Array[Dictionary], mesh: PrimitiveMesh,
-		shadows: bool, body: StaticBody3D) -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = GRID_SHADER
-	mat.set_shader_parameter("use_instance_tint", true)
-	mesh.material = mat
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = items.size()
-	for i in items.size():
-		var b: Dictionary = items[i]
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(b.size), b.pos))
-		mm.set_instance_color(i, b.color)
-		var col := CollisionShape3D.new()
-		col.shape = _shape_for(mesh, b.size)
-		col.position = b.pos
-		body.add_child(col)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = node_name
-	mmi.multimesh = mm
-	if not shadows:
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-
-
-func _shape_for(mesh: PrimitiveMesh, size: Vector3) -> Shape3D:
-	if mesh is CylinderMesh:
-		var c := CylinderShape3D.new()
-		c.radius = size.x * 0.5
-		c.height = size.y
-		return c
-	var b := BoxShape3D.new()
-	b.size = size
-	return b
 
 
 func _spawn_dummies() -> void:

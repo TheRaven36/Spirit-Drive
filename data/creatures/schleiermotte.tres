@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CreatureData" format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/creature_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "schleiermotte"
+display_name = "Schleiermotte"
+role = 0
+behavior = 2
+max_hp = 80.0
+move_speed = 7.0
+wander_radius = 18.0
+hover_height = 14.0
+body_size = Vector3(0.9, 0.7, 1.4)
+color = Color(0.32, 0.3, 0.36, 1)
+accent = Color(0.75, 0.85, 1, 1)
+wings = true
+drops = {"chitin": 2}
+essence = 2
+concept = "Grosses, traege kreisendes Insekt mit fahl leuchtenden Schleier-Fluegeln. Kreist um Tuerme und ueber dem Sumpf – bewegliches Grapple-Ziel fuer Schwuenge. Harmlos, flieht nach oben."

@@ -187,6 +187,8 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var fov_speed_ref := 45.0
 
 const RESPAWN_Y := -40.0
+## Rueckstoss (m/s) bei Monster-Treffern.
+const HIT_KNOCKBACK := 8.0
 const MAX_ROPE_SEGMENTS := 32
 ## Hueft-Werfer relativ zur Spieler-Mitte (seitlich / Hoehe).
 const HIP_SIDE := 0.38
@@ -210,6 +212,7 @@ const ROPE_COLOR_TURBO := Color(1.0, 0.8, 0.3)
 @onready var health: HealthComponent = get_node_or_null("Health") as HealthComponent
 @onready var spirit_roster: SpiritRosterComponent = get_node_or_null("SpiritRoster") as SpiritRosterComponent
 @onready var progress: GuardianProgress = get_node_or_null("Progress") as GuardianProgress
+@onready var quest_log: QuestLog = get_node_or_null("QuestLog") as QuestLog
 
 var state: State = State.NORMAL
 ## true = Stations-Fenster offen (set_controls_locked).
@@ -276,6 +279,7 @@ var _combat_tap_t := -1.0
 
 func _ready() -> void:
 	GuardianInput.ensure_actions()
+	add_to_group("guardian")  # Monster finden ihre Beute ueber die Gruppe
 	_spawn = global_position
 	cam_rig.top_level = true
 	cam_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -293,7 +297,19 @@ func _ready() -> void:
 	if spirit_roster:
 		spirit_roster.weapon_spirit_changed.connect(knife.set_weapon_spirit)
 		knife.set_weapon_spirit(spirit_roster.weapon_spirit())
+	if health:
+		health.died.connect(_respawn)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Monster-Treffer: Ruestung (GuardianProgress) daempft, kleiner Rueckstoss weg vom Angreifer.
+func receive_hit(amount: float, from: Node3D) -> void:
+	if health == null:
+		return
+	var dmg := progress.reduce_damage(amount) if progress else amount
+	var away := (global_position - from.global_position) * Vector3(1, 0, 1)
+	velocity += away.normalized() * HIT_KNOCKBACK + Vector3.UP * HIT_KNOCKBACK * 0.4
+	health.take_damage(dmg)
 
 
 # =========================================================================

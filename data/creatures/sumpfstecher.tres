@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CreatureData" format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/creature_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "sumpfstecher"
+display_name = "Sumpfstecher"
+role = 1
+behavior = 2
+max_hp = 110.0
+move_speed = 9.0
+wander_radius = 10.0
+hover_height = 6.0
+aggro_range = 20.0
+attack_damage = 9.0
+attack_range = 2.0
+attack_windup = 0.35
+attack_cooldown = 2.2
+body_size = Vector3(0.5, 0.4, 1.0)
+color = Color(0.18, 0.22, 0.2, 1)
+accent = Color(1, 0.55, 0.1, 1)
+spikes = 1
+wings = true
+drops = {"chitin": 1}
+essence = 3
+concept = "Feindliches Flug-Insekt im Sumpfnebel: kreist tief, stoesst im Sturzflug auf den Guardian. Orange Stachel-Glut. Fliegendes Ziel zum Abfangen per Combat-Grapple."

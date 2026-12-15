@@ -52,6 +52,8 @@ extends Node
 ##   Ziel eine Saeule hat (Methode get_spirit_pillar() -> SpiritData.Pillar).
 ##   Leere Waffe (null, reiner Stahl): Silber-Trail, kein Saeulen-Faktor, dafuer
 ##   +steel_momentum_bonus bei High-Speed-Treffern (Schlag-Tempo >= steel_bonus_min_speed).
+## AUSRUESTUNG (gear_factor, GuardianProgress): Schaden nach dem Deckel x Waffen-Power, gegen Ziele
+##   mit hoeherem Rang (get_tier()) zusaetzlich x TIER_PENALTY je Stufe – Core Loop: erst aufruesten.
 ## RUESTUNG (Ziel mit is_armored()): Elementar-Faktoren prallen ab (gesockelt = 1.0x),
 ##   reiner Stahl bricht sie mit armor_break_multiplier. Gebrochen -> Saeulen-Faktor wieder voll.
 
@@ -203,8 +205,22 @@ func element_multiplier(target: Node) -> float:
 	if weapon_spirit == null:
 		var armor := armor_break_multiplier if SpiritRosterComponent.is_armored(target) else 1.0
 		return armor * (1.0 + steel_momentum_bonus if is_steel_bonus() else 1.0)
-	return weapon_spirit.weapon_damage_multiplier \
+	return weapon_spirit.weapon_damage_multiplier * _spirit_power() \
 			* SpiritRosterComponent.pillar_factor_against(weapon_spirit.pillar, target)
+
+
+## Level + Split-Fusion des gesockelten Spirits (GuardianProgress), ohne Progress 1.0.
+func _spirit_power() -> float:
+	var prog := _guardian.progress if _guardian else null
+	return prog.spirit_power(weapon_spirit.element) if prog else 1.0
+
+
+## Ausruestungs-Faktor: Waffen-Power, Strafe gegen Ziele mit hoeherem Rang (get_tier()).
+func gear_factor(target: Node) -> float:
+	var prog := _guardian.progress if _guardian else null
+	if prog == null:
+		return 1.0
+	return prog.weapon_factor(target.get_tier() if target.has_method("get_tier") else 1)
 
 
 ## Leere Waffe + aktueller Schlag schnell genug -> Stahl-Bonus.
@@ -634,7 +650,9 @@ func _deal(target: Node, mult: float, dir: Vector3, hit_pos: Vector3, point: Nod
 	info["steel_bonus"] = is_steel_bonus()
 	info["armor_hit"] = SpiritRosterComponent.is_armored(target)
 	info["hit_cap"] = hit_cap_for(target)
-	info.damage = scale_for_target(info.raw_damage, target)
+	info["gear_mult"] = gear_factor(target)
+	# Gear nach dem Deckel: Starter-Messer gegen einen Alpha bleibt auch im Top-Sturzflug schwach.
+	info.damage = scale_for_target(info.raw_damage, target) * info.gear_mult
 	info["point_mult"] = point_mult
 	info["point"] = lp.label if lp else ""
 	info["hit_position"] = hit_pos

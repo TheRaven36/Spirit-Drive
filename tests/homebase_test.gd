@@ -45,8 +45,9 @@ func _test_layout() -> void:
 	print("Aufbau")
 	var st := base.stations()
 	var kinds := st.map(func(s: InteractionStation) -> String: return s.get_script().get_global_name())
-	_check(st.size() == 4 and kinds.has("SpiritAltar") and kinds.has("EquipmentStash")
-			and kinds.has("ForgeStation") and kinds.has("MerchantStation"), "4 Stationen: %s" % [kinds])
+	_check(st.size() == 5 and kinds.has("SpiritAltar") and kinds.has("EquipmentStash")
+			and kinds.has("ForgeStation") and kinds.has("MerchantStation") and kinds.has("QuestBoard"),
+			"5 Stationen (inkl. Quest-Tafel): %s" % [kinds])
 	var zone: Area3D = base.get_node("SafeZone")
 	var size: Vector3 = (zone.get_node("Shape") as CollisionShape3D).shape.size
 	_check(zone.is_in_group("safe_zone") and size == Vector3(26, 10, 26), "SafeZone 26 x 26 x 10 m")
@@ -86,8 +87,8 @@ func _test_altar() -> void:
 	var roster := g.spirit_roster
 	await _stand_at(altar)
 	altar.open()
-	_check(win._tabs.get_tab_count() == 1 and win._tabs.get_child(0).get_child_count() == 10,
-			"9 Spirits + Uebernehmen-Zeile")
+	_check(win._tabs.get_tab_count() == 2 and win._tabs.get_child(0).get_child_count() == 10
+			and win._tabs.get_tab_title(1) == "Wachstum", "9 Spirits + Uebernehmen-Zeile, Tab Wachstum")
 	var all := SpiritLibrary.load_all()
 	var combos := 0
 	var ok := 0
@@ -131,9 +132,10 @@ func _test_forge() -> void:
 	var p := g.progress
 	await _stand_at(forge)
 	forge.open()
-	_check(win._tabs.get_tab_count() == 3 and win._tabs.get_tab_title(0) == "Grappling Hook"
+	_check(win._tabs.get_tab_count() == 4 and win._tabs.get_tab_title(3) == "Fertigung"
+			and win._tabs.get_tab_title(0) == "Grappling Hook"
 			and win._tabs.get_tab_title(1) == "Waffe" and win._tabs.get_tab_title(2) == "Ruestung / Set",
-			"Kategorien Grappling Hook / Waffe / Ruestung")
+			"Kategorien Grappling Hook / Waffe / Ruestung + Fertigung")
 	var gold0 := p.gold()
 	var range0 := g.grapple_range
 	var ab0 := g.knife.armor_break_multiplier

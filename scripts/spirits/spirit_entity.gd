@@ -218,8 +218,16 @@ func _hit_position(receiver: Node) -> Vector3:
 	return best
 
 
+## Besitzer (Beute/Quest-Fortschritt fuer Spirit-Treffer).
+func guardian() -> GuardianController:
+	return _guardian
+
+
 func _deal_hit(receiver: Node, hit_pos: Vector3) -> void:
 	var mult := SpiritRosterComponent.pillar_factor_against(spirit.pillar, receiver)
+	var prog := _guardian.progress if _guardian else null
+	if prog:
+		mult *= prog.spirit_power(spirit.element)  # Level + Split-Fusion
 	var dmg := base_damage * mult
 	receiver.take_hit(dmg, -global_basis.z, self)
 	hits_dealt += 1

@@ -2,6 +2,60 @@
 
 Neueste Einträge immer oben.
 
+## Unreleased
+
+### 2026-12-15 – Phase 4A: Vertical Slice – Kathedralen-Areal, Core Loop, Quest-Tafel, Spirit-Wachstum
+Bestand bleibt vollständig erhalten (Höhle, Tunnel, Homebase, Riesen, Dummies, 9 Spirits); alles Neue
+hängt als eigenes Areal bzw. eigene Komponenten daneben. Konzepte und Style-Regeln: `docs/DESIGN.md`.
+
+**Look (Dark-Gothic)**
+- `world.tscn`: dunkler, entsättigter Himmel, kühle schwächere Sonne, dichterer Distanz-Nebel,
+  volumetrischer Nebel (nur über FogVolumes), Sättigung 0,8. Wirkt auch in der Höhle.
+
+**Kathedralen-Areal (`scenes/areas/cathedral_reach.tscn`, `CathedralReach`)**
+- Hinter einem zweiten Homebase-Tor (+Z). Geröll-Pass → Tal → erhöhtes Kathedralen-Plateau (12 m) mit
+  Vorhof (5–8 m Mauern), zerfallener Kathedrale (intakter + gebrochener Turm, Säulen, Querbalken als Anker,
+  Lichtschächte, Strebebögen, Apsis).
+- Rechts sichelförmiger Bergbogen mit Pilgerpfad bis 61 m und Felsvorsprung, der wie eine Hand über das
+  Schiff ragt (Wurzel im Gestein). Links Wendel-Abstieg um eine Felsnadel in den Sumpf (-25 m), Geröll-Tunnel
+  als Alternative, Schleuse quer durch das Becken, tote Bäume mit Ästen als Anker, Bodennebel.
+- Warm = hinauf/Kathedrale, kalt = hinab/Sumpf. Greybox über den neuen gemeinsamen Baustein `Greybox`
+  (ein MultiMesh je Form, ein StaticBody3D) – `test_arena.gd` nutzt ihn jetzt ebenfalls (gleiches Ergebnis).
+
+**Kreaturen (`CreatureData` + `data/creatures/*.tres`, `Creature`, `AlphaPredator`)**
+- Passiv: Moosgrazer (grast, flieht), Schleiermotte (großes Flug-Insekt, bewegliches Grapple-Ziel).
+- Klein: Grabkralle (Rudel, Telegraph → Biss), Sumpfstecher (Flieger, Sturzangriff).
+- Alpha: Moorschlund (Wasser, Rang 2, 1,3×): 2× Hieb nach vorn, dann Schockwelle am Boden – Glow wird vor
+  jedem Angriff rot, Springen/Schwingen weicht der Welle aus.
+- Alle sind Lock-/Grapple-Ziele; Beute (Material, Spirit-Essenz, Quest-Fortschritt) geht an den Guardian,
+  der trifft (auch über den Feld-Spirit). Guardian nimmt jetzt Monster-Schaden (`receive_hit`, Rüstung
+  dämpft, Rückstoß) und respawnt bei 0 HP.
+- `OreDeposit` (Dämmererz-Adern, wachsen nach) und `SpiritShard` (Feuer-Splitter auf dem Felsvorsprung).
+
+**Core Loop / Gear-Scaling**
+- Ausrüstung hat Werte: Waffen-Rang + Power, Rüstungs-Schutz. Starter-Messer gegen Rang-2-Alpha: 12 %
+  Schaden (nach dem Treffer-Deckel). Schmied → neuer Tab **Fertigung**: Dämmererz-Klinge (Rang 2, ×1,4),
+  Krallenknochen-Set (35 %).
+
+**Guardian-Rang, Spirit-Level, Split-Fusion (`GuardianProgress`)**
+- Essenz → XP → Level, Deckel = Rang × 5. Am Deckel bleibt höchstens ein Level vorgemerkt; Rang-Aufstieg
+  zieht genau ein Level nach. +6 % Spirit-Schaden je Level (Waffen-Sockel und Feld-Spirit).
+- Splitter befreien → am Altar (neuer Tab **Wachstum**) ab Level 3 fusionieren → ASPIRANT, ×1,35.
+
+**Quest-Tafel (`QuestBoard` + `QuestLog`)**
+- Neue Station in der Homebase. [F]: Kamera fährt in 1,5 s vor die Tafel, Flügeltüren öffnen in 0,5 s,
+  Quest-Zettel ploppen versetzt auf. F/ESC bricht jederzeit ab (Kamera fährt in 0,35 s zurück).
+- Abgabebereit = Haken + Gold-Schrift + Gold-Rahmen. 4 Quests inkl. Alpha-Jagd (Belohnung: Rang +1).
+
+**Fadenkreuz**
+- `TargetIcon`: Struktur = kein Symbol, passives Ziel = grünes Blatt, feindliches Ziel = rote Zacken-Raute.
+  Dummies und Riesen zählen als feindlich.
+
+**Tests**
+- Neue Suite `tests/vertical_slice_test.gd` (Areal-Collision, Kreaturen, Core Loop, Spirit-Deckel, Fusion,
+  QuestLog, Tafel-Timing inkl. Abbruch, Fadenkreuz, Alpha-Muster).
+- Homebase-Test: 5 Stationen, Tabs Wachstum/Fertigung.
+
 ## v0.10 – Release 2026-11-18
 
 ### 2026-11-18 – Phase 3B: Damage-Number-Entzerrung, großer Tunnel, Elementar-Riesen

@@ -69,6 +69,7 @@ const POINTS := [
 
 
 func _ready() -> void:
+	add_to_group("hostile")  # Fadenkreuz: feindliches Symbol
 	hp = max_hp
 	armor_integrity = max_armor
 	var col := element_color()

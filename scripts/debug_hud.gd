@@ -7,6 +7,7 @@ extends CanvasLayer
 ## Nur bei gewaehltem Ziel (Mausrad-Klick) markiert ein Rahmen (LockReticle,
 ## ohne Text) exakt den gewaehlten Punkt: farbig = in Grapple-Reichweite,
 ## grau = ausserhalb. Ab 3x Reichweite verschwindet die Auswahl samt Rahmen.
+## Neben dem Fadenkreuz: TargetIcon (Struktur = nichts, passiv = Blatt, feindlich = Zacken).
 
 @export var guardian_path: NodePath
 
@@ -14,11 +15,14 @@ const STATE_NAMES := ["NORMAL", "HOOKED", "WALLRUN"]
 const COL_POINT := Color(0.3, 1.0, 0.5, 0.9)
 const COL_ENEMY := Color(1.0, 0.55, 0.2, 0.9)
 const COL_IDLE := Color(1, 1, 1, 0.5)
+## Symbol rechts unterhalb der Fadenkreuz-Mitte (px).
+const ICON_OFFSET := Vector2(12, 8)
 
 var _guardian: GuardianController
 var _crosshair: Label
 var _info: Label
 var reticle: LockReticle
+var target_icon: TargetIcon
 
 
 func _ready() -> void:
@@ -28,6 +32,12 @@ func _ready() -> void:
 	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_crosshair.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_crosshair.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+	target_icon = TargetIcon.new()
+	target_icon.name = "TargetIcon"
+	target_icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	target_icon.position += ICON_OFFSET
+	add_child(target_icon)
 
 	reticle = LockReticle.new()
 	reticle.name = "LockReticle"
@@ -66,6 +76,8 @@ func _process(_delta: float) -> void:
 	elif g.aim_kind != GuardianController.AimKind.NONE:
 		col = COL_POINT
 	_crosshair.modulate = col
+	var subject: Node = g.aim_target if g.aim_kind == GuardianController.AimKind.ENEMY else g.combat_grab_target()
+	target_icon.kind = TargetIcon.kind_of(subject)
 
 	var extra := ""
 	if g.is_turbo():

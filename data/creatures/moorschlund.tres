@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CreatureData" format=3]
+
+[ext_resource type="Script" path="res://scripts/creatures/creature_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "moorschlund"
+display_name = "MOORSCHLUND"
+role = 2
+behavior = 1
+tier = 2
+max_hp = 4000.0
+aggro_range = 45.0
+attack_damage = 45.0
+color = Color(0.2, 0.3, 0.32, 1)
+accent = Color(0.3, 0.9, 1, 1)
+drops = {"alpha_essenz": 1, "kralle": 4}
+essence = 25
+concept = "Alpha-Praedator des Sumpfes, Wasser-Element. Massiger Koerper, Kopf-Schwachpunkt. Muster: zwei Hiebe nach vorn, dann Schockwelle am Boden (Springen/Schwingen weicht aus). Glow wird vor jedem Angriff rot. Rang 2 – mit Starter-Messer kaum Schaden."
