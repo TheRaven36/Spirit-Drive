@@ -16,8 +16,10 @@ extends Node3D
 ##   DONE     Lichtimpuls -> der Chronist zieht in die Basis (QuestLog-Infrastruktur CHRONICLER). Das Portal
 ##            im Norden fuehrt an den Startpunkt der Welt zurueck; danach entlaedt sich das Areal.
 ##
-## Die Ruine ist ein Durchgang in einer Querwand ueber die ganze Feldbreite (so hoch wie die Randwand):
-## Nord-Teil mit Statuen und Grapple-Pfeilern ist nur durch die Ruine erreichbar.
+## Ort: ein ummauerter Ruinenhof weit vor der Kueste (eigener Boden, Umfassungsmauer, unsichtbare Decke) –
+## bewusst abgeschlossen, der Prolog ist kein Teil der offenen Welt. Die Ruine ist ein Durchgang in einer
+## Querwand ueber die ganze Hofbreite (so hoch wie die Umfassungsmauer): der Nord-Teil mit Statuen und
+## Grapple-Pfeilern ist nur durch die Ruine erreichbar.
 ## start_active = false (world.tscn, bestehende Tests): das Areal entfernt sich sofort. main.tscn startet damit.
 
 signal step_changed(step: Step)
@@ -50,6 +52,12 @@ const PULSE_TIME := 2.5
 const PULSE_HEIGHT := 120.0
 const LIGHT_COLOR := Color(1.0, 0.92, 0.6)
 const RUIN_COLOR := Color(0.42, 0.4, 0.37)
+## Hof: Kantenlaenge, Hoehe und Staerke der Umfassungsmauer.
+const FIELD_SIZE := 220.0
+const WALL_HEIGHT := 60.0
+const WALL_THICKNESS := 2.0
+## Boden-Toenung (Tint auf RUIN_COLOR): moosig gruen.
+const GROUND_TINT := Color(0.95, 1.15, 0.9)
 ## Ruine: Mitte (z), Tiefe, Hallen-Breite/-Hoehe; Sockel quer in der Halle.
 const RUIN_Z := 20.0
 const RUIN_DEPTH := 16.0
@@ -84,8 +92,6 @@ var wave: Array[Creature] = []
 var _return_point := Vector3.ZERO
 var _exit_portal: Node3D
 
-@onready var field: WhiteboxSector = $Field
-
 
 func _ready() -> void:
 	if not start_active:
@@ -94,6 +100,7 @@ func _ready() -> void:
 	add_to_group("prologue")
 	if catalog == null:
 		catalog = FaunaCatalog.load_default()
+	_build_field()
 	_build_ruin()
 	_build_gear()
 	_build_exit()
@@ -176,11 +183,23 @@ func _on_key_taken(g: GuardianController) -> bool:
 	return true
 
 
-# --- Ruine ---------------------------------------------------------------------------
+# --- Hof + Ruine -----------------------------------------------------------------------
+## Boden (Oberkante y = 0), Umfassungsmauer und unsichtbare Decke (nur Weltgrenze, Haken frei).
+func _build_field() -> void:
+	var outer := FIELD_SIZE + WALL_THICKNESS * 2.0
+	var boxes: Array[Dictionary] = [BoxCluster.box(Vector3(0, -1, 0), Vector3(outer, 2, outer), GROUND_TINT)]
+	for i in 4:
+		var turn := Basis(Vector3.UP, PI * 0.5 * i)
+		boxes.append(BoxCluster.box(turn * Vector3(0, WALL_HEIGHT * 0.5, (FIELD_SIZE + WALL_THICKNESS) * 0.5),
+				Vector3(outer, WALL_HEIGHT, WALL_THICKNESS), Color.WHITE, turn))
+	BoxCluster.add(self, "Field", boxes, RUIN_COLOR)
+	BoxCluster.add_boundary(self, [BoxCluster.box(Vector3(0, WALL_HEIGHT + 0.5, 0), Vector3(outer, 1, outer), Color.WHITE)])
+
+
 ## Querwand mit Halle (Durchgang), Sockel und Grapple-Pfeiler als ein Cluster; die Tore extra.
 func _build_ruin() -> void:
-	var h := field.wall_height()
-	var half := field.size.x * 0.5 + WhiteboxSector.WALL_THICKNESS
+	var h := WALL_HEIGHT
+	var half := FIELD_SIZE * 0.5 + WALL_THICKNESS
 	var side := half - HALL_WIDTH * 0.5
 	var boxes: Array[Dictionary] = []
 	for dir: float in [-1.0, 1.0]:
@@ -190,10 +209,10 @@ func _build_ruin() -> void:
 		boxes.append(_box(Vector3(x, PEDESTAL_SIZE.y * 0.5, RUIN_Z), PEDESTAL_SIZE))
 	for a: Vector3 in ANCHORS:
 		boxes.append(_box(Vector3(a.x, a.z * 0.5, a.y), Vector3(3, a.z, 3)))
-	WhiteboxSector.add_box_cluster(self, "Ruin", boxes, RUIN_COLOR)
+	BoxCluster.add(self, "Ruin", boxes, RUIN_COLOR)
 	for gate: String in ["SouthGate", "NorthGate"]:
 		var z := RUIN_Z + RUIN_DEPTH * 0.5 * (1.0 if gate == "SouthGate" else -1.0)
-		WhiteboxSector.add_box_cluster(self, gate, [_box(Vector3(0, HALL_HEIGHT * 0.5, z),
+		BoxCluster.add(self, gate, [_box(Vector3(0, HALL_HEIGHT * 0.5, z),
 				Vector3(HALL_WIDTH, HALL_HEIGHT, 1.0))], RUIN_COLOR.darkened(0.3))
 	var lock := Area3D.new()
 	lock.name = "GateLock"

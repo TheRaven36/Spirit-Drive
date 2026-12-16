@@ -58,11 +58,10 @@ func _test_start_state() -> void:
 	_check(hud.tracker.text.begins_with("Auftrag: Erwachen"), "HUD zeigt den Prolog-Auftrag")
 
 
-## Wie die Schnellreise: HQ in den Ursprung laden, Guardian an den Spawn (in der SafeZone).
+## Wie die Schnellreise: Guardian an den Spawn der Zuflucht (in der SafeZone).
 func _test_arrival() -> void:
 	print("Ankunft in der Ruinen-Basis")
-	wm._travel_guardian = g
-	wm._arrive(&"hq", (load("res://scenes/areas/world/hq.tscn") as PackedScene).instantiate())
+	wm.arrive(&"hq", g)
 	await _frames(8)
 	base = wm.sector_node(&"hq").get_node("Camp")
 	_check(ql.state("arrival") == S.DONE, "Erwachen erledigt beim Betreten der HQ-SafeZone")
@@ -198,29 +197,26 @@ func _test_fast_travel_rules() -> void:
 	_check(ql.turn_in("supply_route", p) and wm.has_supply_route() and wm.can_fast_travel(g, &"forecourt"),
 			"Versorgungsweg gebaut: Schnellreise frei")
 	_check(not wm.can_fast_travel(g, &"estuary"), "nur zu gebauten Lagern")
-	_place(hq.global_position + Vector3(-200, 1.2, 0))  # ganzes HQ ist SafeZone -> westlich daneben
+	_place(wm.ground_point(hq.global_position + Vector3(-200, 0, 0)) + Vector3.UP * 1.2)  # ganzes HQ ist SafeZone -> westlich daneben
 	await _frames(4)
 	_check(not wm.is_in_safe_zone(g) and not wm.can_fast_travel(g, &"forecourt"), "ausserhalb der SafeZone gesperrt")
 
 
 func _test_loot_pickup() -> void:
 	print("Loot")
-	var stem := (load("res://scenes/areas/world/causeway.tscn") as PackedScene).instantiate() as Node3D
-	stem.position = Vector3(2000, 0, 0)
-	world.get_node("Areas").add_child(stem)
-	LootPickup.scatter(stem, ["holz", "stein"], 7)
+	var stem := wm.sector_node(&"causeway")
+	var radius := wm.map.sector(&"causeway").radius
 	var loot := stem.find_children("Loot_*", "LootPickup", false, false)
-	var half := (stem as WhiteboxSector).size * 0.5
-	_check(loot.size() == (stem as WhiteboxSector).exits().size() * LootPickup.PER_EXIT
-			and loot.all(func(l: LootPickup) -> bool: return absf(l.position.x) < half.x and absf(l.position.z) < half.y),
-			"%d Pickups vor den Exits, alle im Sektor" % loot.size())
+	_check(loot.size() == LootPickup.PER_ZONE and loot.all(func(l: LootPickup) -> bool:
+			return (Vector2(l.position.x, l.position.z).length() < radius
+				and absf(l.global_position.y - LootPickup.HEIGHT - wm.ground_point(l.global_position).y) < 0.5)),
+			"%d Pickups in der aktiven Zone Hals, alle auf dem Gelaende" % loot.size())
 	var pick := loot[0] as LootPickup
 	var item := pick.item
 	var before := p.backpack.count(item)
 	_place(pick.global_position)
 	await _frames(4)
 	_check(not is_instance_valid(pick) and p.backpack.count(item) > before, "Pickup eingesammelt -> Rucksack (%s)" % item)
-	stem.queue_free()
 
 
 func _test_survives_reload() -> void:

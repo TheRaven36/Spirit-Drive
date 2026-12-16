@@ -1,8 +1,8 @@
 class_name WorldMapData
 extends Resource
-## Datengetriebener Welt-Graph (z. B. Kathedralen-Karte): Areale als Knoten, SectorLinks als Kanten.
-## Keine feste Groesse: Sektoren/Links im Inspector ergaenzen oder entfernen genuegt.
-## Reine Abfragen ohne Laufzeit-Zustand (Sperren/Lager haelt der WorldMapManager).
+## Datengetriebener Welt-Graph (Kathedralen-Karte): Zonen als Knoten, SectorLinks als Kanten.
+## Keine feste Groesse: Zonen/Links im Inspector ergaenzen oder entfernen genuegt.
+## Reine Abfragen ohne Laufzeit-Zustand (Bann/Lager haelt der WorldMapManager).
 
 @export var map_id: StringName
 @export var display_name := ""
@@ -43,24 +43,22 @@ func link_between(a: StringName, b: StringName) -> SectorLink:
 	return null
 
 
-## Nachbarn, die von id aus betretbar sind (Einbahnstrassen + monster_only beachtet).
-func neighbors(id: StringName, is_monster := false) -> Array[StringName]:
+func neighbors(id: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
 	for l in links_of(id):
-		if l.allows(id, is_monster):
-			out.append(l.other(id))
+		out.append(l.other(id))
 	return out
 
 
-## Kuerzester Weg (Breitensuche) als Sektor-Liste inkl. Start/Ziel; leer = unerreichbar.
-func find_path(from: StringName, to: StringName, is_monster := false) -> Array[StringName]:
+## Kuerzester Weg (Breitensuche) als Zonen-Liste inkl. Start/Ziel; leer = unerreichbar.
+func find_path(from: StringName, to: StringName) -> Array[StringName]:
 	var came := {from: from}
 	var queue: Array[StringName] = [from]
 	while not queue.is_empty():
 		var cur: StringName = queue.pop_front()
 		if cur == to:
 			return _unwind(came, to)
-		for n in neighbors(cur, is_monster):
+		for n in neighbors(cur):
 			if not came.has(n):
 				came[n] = cur
 				queue.append(n)

@@ -59,8 +59,8 @@ func _test_world_spread() -> void:
 	print("Verbreitung auf der Kathedralen-Karte")
 	var map := load("res://data/world/cathedral_world.tres") as WorldMapData
 	var air := map.sectors.filter(func(s: WorldSectorData) -> bool:
-			return Ecosystem.has_airspace(s) and s.camp == WorldSectorData.CampKind.NONE)
-	_check(air.size() >= 5, "%d offene/vertikale Wildnis-Sektoren mit Luftraum" % air.size())
+			return Ecosystem.has_airspace(s) and s.region != WorldSectorData.Region.HEADQUARTERS)
+	_check(air.size() >= 5, "%d offene/vertikale Wildnis-Zonen mit Luftraum" % air.size())
 	_check(air.all(func(s: WorldSectorData) -> bool: return not cat.in_region(K.FLYER, s.region).is_empty()),
 			"jeder davon hat eine Flieger-Art seiner Region")
 	var kinds := {}

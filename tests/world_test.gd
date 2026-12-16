@@ -1,0 +1,318 @@
+extends SceneTree
+## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Felsbogen genau
+## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Bogen im Boden verankert,
+## Hand ueber dem Dach, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken, Zonen-Graph +
+## Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im Budget),
+## Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
+## Aufruf: godot --headless --path . --script res://tests/world_test.gd
+## Exit-Code 0 = alles ok, 1 = Fehler.
+
+## Zonenwechsel: Ziel und Budget (ms) fuer den Aufbau einer Zone (headless, inkl. Tiere).
+const SWITCH_MS := 200.0
+const BUILD_MS := 25.0
+## Zu Fuss: max. Steigung (Hoehe je m) zwischen zwei Proben, Probenabstand (m).
+const MAX_SLOPE := 1.0
+const PROBE_STEP := 4.0
+## Rundgang (Zonen in Lauf-Reihenfolge).
+const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"arc", &"north", &"nave",
+		&"descent", &"river", &"hq", &"forest"]
+
+var _fails := 0
+var world: Node
+var wm: WorldMapManager
+var pen: Peninsula
+var g: GuardianController
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	world = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	wm = world.get_node("WorldMap")
+	pen = world.get_node("Peninsula")
+	g = world.get_node("Guardian")
+	g.get_node("SpiritEntity").process_mode = Node.PROCESS_MODE_DISABLED
+	await _frames(10)
+
+	_test_landmarks()
+	_test_arch_anchored()
+	_test_no_box_rooms()
+	_test_graph()
+	_test_on_foot_links()
+	await _test_sight_lines()
+	await _test_zone_switch()
+	await _test_hysteresis()
+	await _test_bann()
+	await _test_rescue()
+	await _test_creatures_grounded()
+	_test_placeholder_map()
+
+	print("WORLD TEST: %s" % ("OK" if _fails == 0 else "%d FEHLER" % _fails))
+	quit(1 if _fails > 0 else 0)
+
+
+# --- Landmarken ---------------------------------------------------------------
+func _test_landmarks() -> void:
+	print("Feste Landmarken")
+	var cathedrals := world.find_children("*", "Cathedral", true, false)
+	var arches := world.find_children("*", "RockArch", true, false)
+	_check(cathedrals.size() == 1 and arches.size() == 1, "genau eine Kathedrale und ein Felsbogen in der Welt")
+	var c := cathedrals[0] as Cathedral
+	_check(c.global_position == Peninsula.CATHEDRAL_SITE and c.get_parent() == pen,
+			"Kathedrale fest bei %s, Teil der statischen Welt (nicht einer Zone)" % str(Peninsula.CATHEDRAL_SITE))
+	_check(absf(pen.height_at(c.global_position.x, c.global_position.z) - Peninsula.PLATEAU) < 0.5,
+			"Kathedrale steht auf dem erhoehten Plateau (%.0f m)" % Peninsula.PLATEAU)
+	_check(c.find_children("*", "StaticBody3D", true, false).size() >= 2, "Kathedrale hat Kollision (Pfeiler, Boegen, Helme)")
+	var nave_len := Cathedral.HALF_LEN * 2.0
+	_check(nave_len >= 150.0 and Cathedral.TOWER.y >= 100.0 and Cathedral.PILLAR.y >= 40.0,
+			"monumental: Schiff %.0f m, Pfeiler %.0f m, Turm %.0f m (Guardian ~1,8 m)" % [nave_len, Cathedral.PILLAR.y, Cathedral.TOWER.y])
+
+
+func _test_arch_anchored() -> void:
+	print("Felsbogen verankert")
+	var foot := RockArch.SPINE[0]
+	_check(foot.y < pen.height_at(foot.x, foot.z) - 5.0, "Fuss steckt im Boden/Wasser (y %.0f)" % foot.y)
+	for r: Array in RockArch.ROOTS:
+		var end: Vector3 = r[2]
+		_check(end.y < pen.height_at(end.x, end.z) - 5.0, "Stuetzwurzel endet im Gelaende (y %.0f)" % end.y)
+	var wrist := RockArch.SPINE[-1]
+	var site := Peninsula.CATHEDRAL_SITE
+	var over := absf(wrist.x - site.x) < Cathedral.AISLE_X * 2.0 and absf(wrist.z - site.z) < Cathedral.HALF_LEN
+	_check(over and wrist.y > site.y + Cathedral.RIDGE, "Hand ragt ueber die Kathedrale (ueber dem First)")
+	var hit := _ray(wrist + Vector3.UP * 60.0, wrist)
+	_check(not hit.is_empty() and _owner_of(hit.collider) is RockArch, "Hand ist fest (Kollision fuer Haken)")
+
+
+## Keine Kasten-Raeume: das alte System ist weg, Zonen haben keinen eigenen Boden, ueber den
+## Lagerplaetzen ist offener Himmel.
+func _test_no_box_rooms() -> void:
+	print("Keine Kasten-Raeume")
+	for path in ["res://scripts/world/whitebox_sector.gd", "res://scripts/world/seamless_loading_gate.gd",
+			"res://scenes/organic_transition_tunnel.tscn", "res://scenes/areas/world"]:
+		_check(not ResourceLoader.exists(path) and not DirAccess.dir_exists_absolute(path), "entfernt: %s" % path)
+	for id in wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id):
+		var a := wm.anchor_point(id) + Vector3(0, 30, 0)
+		var sky := _ray(a, a + Vector3.UP * 300.0)
+		if id == &"nave":
+			continue  # im Kirchenschiff: Gewoelbe und Dach (offene Joche siehe Sichtlinien)
+		_check(sky.is_empty(), "%s: offener Himmel ueber dem Anker" % id)
+
+
+# --- Zonen-Graph --------------------------------------------------------------
+func _test_graph() -> void:
+	print("Zonen-Graph")
+	var ids := wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id)
+	_check(ids.size() >= 8 and ids.size() <= 14, "%d benannte Zonen (nicht mehr als sinnvoll)" % ids.size())
+	for id: StringName in ids:
+		_check(wm.zone_at(wm.anchor_point(id)) == id, "%s: Anker liegt in der eigenen Zone" % id)
+		_check(not wm.map.find_path(&"hq", id).is_empty(), "%s vom HQ erreichbar" % id)
+	for s in wm.map.sectors:
+		if s.camp != WorldSectorData.CampKind.NONE:
+			var a := wm.anchor_point(s.id)
+			var flat := absf(wm.ground_point(a + Vector3(8, 0, 0)).y - a.y) + absf(wm.ground_point(a + Vector3(0, 0, 8)).y - a.y)
+			_check(flat < 0.5 and a.y > Peninsula.SEA_LEVEL, "%s: Lager auf ebenem, trockenem Bauplatz" % s.id)
+	_check(wm.zone_at(Vector3(-2000, 150, 0)) == &"", "ausserhalb der Landzunge (Prolog) keine Zone")
+
+
+## Zu Fuss: Gelaende zwischen den Ankern ohne Steilwand und ohne tiefes Wasser.
+func _test_on_foot_links() -> void:
+	print("Natuerliche Uebergaenge")
+	for l in wm.map.links:
+		var a := wm.anchor_point(l.from_sector)
+		var b := wm.anchor_point(l.to_sector)
+		var worst := 0.0
+		var low := INF
+		var steps := int(a.distance_to(b) / PROBE_STEP)
+		var prev := a
+		for i in range(1, steps + 1):
+			var p := wm.ground_point(a.lerp(b, float(i) / steps))
+			worst = maxf(worst, absf(p.y - prev.y) / Vector2(p.x - prev.x, p.z - prev.z).length())
+			low = minf(low, p.y)
+			prev = p
+		var name := "%s - %s (%s)" % [l.from_sector, l.to_sector, SectorLink.Kind.keys()[l.kind]]
+		if l.on_foot():
+			_check(worst <= MAX_SLOPE and low > Peninsula.SEA_LEVEL - WorldMapManager.DROWN_DEPTH + 1.0,
+					"%s zu Fuss begehbar (Steigung %.2f, tiefster Punkt %.1f m)" % [name, worst, low])
+		else:
+			_check(worst > MAX_SLOPE or l.kind == SectorLink.Kind.ROCK_RIB, "%s braucht Haken/Sprung (Steigung %.2f)" % [name, worst])
+
+
+## Von jedem Zonen-Spawn aus ist der Felsbogen zu sehen – oder die Kathedrale davor (gleiche Landmarken,
+## gleiche Richtung ueberall; nur Gelaende/Baeume duerfen nicht dazwischen).
+func _test_sight_lines() -> void:
+	print("Sichtlinien")
+	var elbow := RockArch.SPINE[4]
+	for s in wm.map.sectors:
+		if s.id == &"nave" or s.id == &"north":
+			continue  # unter dem Bogen bzw. im Gewoelbe
+		var eye := wm.spawn_point(s.id) + Vector3.UP * 1.5
+		var hit := _ray(eye, elbow, _bodies())
+		var seen := hit.is_empty() or _owner_of(hit.collider) != null
+		_check(seen, "%s: Felsbogen bzw. Kathedrale davor sichtbar (Richtung %s)" % [s.id,
+				str(Vector2(elbow.x - eye.x, elbow.z - eye.z).normalized().snapped(Vector2.ONE * 0.01))])
+	await _frames(1)
+
+
+# --- Zonen-Streaming ----------------------------------------------------------
+## Rundgang: beim Betreten ist die Zone schon aktiv (Nachbar), Nachbarn stehen spaetestens nach
+## SWITCH_MS, keine Zone baut sich laenger als BUILD_MS auf; Kathedrale bleibt unveraendert.
+func _test_zone_switch() -> void:
+	print("Zonenwechsel")
+	var cathedral := pen.get_node("Cathedral") as Node3D
+	var xf := cathedral.global_transform
+	_place(wm.spawn_point(TOUR[0]))
+	await _until_ready(60)
+	var worst_ms := 0.0
+	var worst_build := 0.0
+	for i in range(1, TOUR.size()):
+		var id := TOUR[i]
+		var pre := wm.sector_node(id) != null
+		_place(wm.spawn_point(id))
+		var t0 := Time.get_ticks_usec()
+		var frame_max := 0.0
+		for f in 60:
+			var u := Time.get_ticks_usec()
+			await physics_frame
+			frame_max = maxf(frame_max, (Time.get_ticks_usec() - u) / 1000.0)
+			if _all_active():
+				break
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		worst_ms = maxf(worst_ms, ms)
+		worst_build = maxf(worst_build, frame_max)
+		_check(pre and wm.current_sector(g) == id and _all_active(),
+				"%s: beim Betreten schon aktiv, Nachbarn nach %.0f ms" % [id, ms])
+	_check(worst_ms <= SWITCH_MS, "laengster Wechsel %.0f ms <= %.0f ms" % [worst_ms, SWITCH_MS])
+	_check(worst_build <= BUILD_MS * WorldMapManager.BUILDS_PER_FRAME + 16.0,
+			"laengster Frame beim Aufbau %.1f ms (Budget %d Zone/Frame)" % [worst_build, WorldMapManager.BUILDS_PER_FRAME])
+	_check(cathedral.global_transform == xf and pen.get_node("Cathedral") == cathedral,
+			"Kathedrale nach dem Rundgang unveraendert (0 verschobene Kathedralen)")
+	var far := wm.loaded_sectors().filter(func(id: StringName) -> bool: return not wm.wanted_zones().has(id))
+	_check(far.is_empty() and wm.loaded_sectors().size() <= 6, "nur Zone + Nachbarn aktiv (%s)" % str(wm.loaded_sectors()))
+	var forest := wm.sector_node(&"forest")
+	_check(forest != null and forest.get_node_or_null("Props") is StaticBody3D and forest.get_node_or_null("Trunk") is MultiMeshInstance3D,
+			"Wald: Baeume als MultiMesh + ein Kollisionskoerper")
+	for id: StringName in wm.loaded_sectors():
+		var t := Time.get_ticks_usec()
+		wm._deactivate(id)
+		wm._activate(id)
+		var ms := (Time.get_ticks_usec() - t) / 1000.0
+		_check(ms <= BUILD_MS, "%s: Aufbau %.1f ms <= %.0f ms" % [id, ms, BUILD_MS])
+
+
+func _test_hysteresis() -> void:
+	print("Hysterese an der Grenze")
+	var a := wm.map.sector(&"forecourt").anchor
+	var b := wm.map.sector(&"nave").anchor
+	var mid := (a + b) * 0.5
+	_place(wm.ground_point(Vector3(a.x, 0, a.y)) + Vector3.UP)
+	await _frames(3)
+	var over := mid + (b - a).normalized() * (WorldMapManager.HYSTERESIS * 0.25)
+	_place(wm.ground_point(Vector3(over.x, 0, over.y)) + Vector3.UP * 1.2)
+	await _frames(3)
+	_check(wm.zone_at(g.global_position) == &"nave" and wm.current_sector(g) == &"forecourt",
+			"knapp ueber der Grenze bleibt die alte Zone")
+	var deep := mid + (b - a).normalized() * WorldMapManager.HYSTERESIS
+	_place(wm.ground_point(Vector3(deep.x, 0, deep.y)) + Vector3.UP * 1.2)
+	await _frames(3)
+	_check(wm.current_sector(g) == &"nave", "weiter drinnen wechselt sie")
+
+
+# --- Bann, Rettung, Tiere -------------------------------------------------------
+func _test_bann() -> void:
+	print("Bann")
+	_check(wm.is_locked(&"estuary") and wm.is_locked(&"coast"), "Muendung + Wrackbucht starten unter Bann")
+	_check(world.find_child("Bann_estuary", true, false) is FogVolume, "Bann-Nebel ueber der Muendung")
+	var inside := wm.anchor_point(&"estuary") + Vector3(-20, 1.5, 0)
+	_place(inside)
+	await _frames(2)
+	var away := Vector2(g.velocity.x, g.velocity.z).dot(Vector2(-1, 0))
+	_check(away > 10.0, "Bann stoesst zurueck (%.0f m/s nach aussen)" % away)
+	g.spirit_roster.recover_essence(SpiritData.Element.WATER)
+	await _frames(2)
+	_check(not wm.is_locked(&"estuary") and world.find_child("Bann_estuary", true, false) == null,
+			"eine Essenz loest den Bann (Nebel weg)")
+
+
+func _test_rescue() -> void:
+	print("Rettung")
+	_place(wm.spawn_point(&"forecourt"))
+	await _frames(20)
+	var safe := g.global_position
+	_place(Vector3(-400, -10, -100))  # Meer westlich der Klippe
+	await _frames(2)
+	_check(g.global_position.distance_to(safe) < 3.0, "aus dem tiefen Wasser zurueck an die letzte sichere Stelle")
+	_check(wm.death_point(g) != Vector3.INF and wm.zone_at(wm.death_point(g)) == wm.current_sector(g),
+			"Wiedereinstieg am Spawn der aktuellen Zone")
+
+
+func _test_creatures_grounded() -> void:
+	print("Tiere auf dem Boden")
+	_place(wm.spawn_point(&"causeway"))
+	await _until_ready(60)
+	await _frames(30)
+	var walkers := get_nodes_in_group("creature").filter(func(c: Creature) -> bool:
+			return c.data.kind != CreatureData.Kind.FLYER)
+	_check(walkers.size() >= 3, "Tiere in den aktiven Zonen (%d am Boden)" % walkers.size())
+	var bad := walkers.filter(func(c: Node3D) -> bool:
+			return absf(c.global_position.y - wm.ground_point(c.global_position).y) > 3.0)
+	_check(bad.is_empty(), "alle stehen auf dem Gelaende (%d daneben)" % bad.size())
+	var c: Node3D = walkers[0]
+	c.global_position.y = wm.ground_point(c.global_position).y - 20.0
+	await _frames(2)
+	_check(c.global_position.y >= wm.ground_point(c.global_position).y - 1.0, "unter das Gelaende geraten -> zurueck auf den Boden")
+
+
+func _test_placeholder_map() -> void:
+	var hc: WorldMapData = load("res://data/world/hardcore_contrast_map.tres")
+	_check(hc != null and not hc.enabled and wm.hardcore_map == hc, "Hardcore-Kontrast-Map bleibt deaktivierter Platzhalter")
+
+
+# --- Helfer ---------------------------------------------------------------
+func _all_active() -> bool:
+	return wm.wanted_zones().all(func(id: StringName) -> bool: return wm.sector_node(id) != null)
+
+
+func _until_ready(max_frames: int) -> void:
+	for i in max_frames:
+		await physics_frame
+		if _all_active():
+			return
+
+
+## Zonen-Inhalt (Tiere, Lager, Props) und Guardian: stehen zufaellig im Strahl, sind aber keine Landmarke.
+func _bodies() -> Array[RID]:
+	var out: Array[RID] = [g.get_rid()]
+	for b in world.get_node("Areas").find_children("*", "CollisionObject3D", true, false):
+		out.append((b as CollisionObject3D).get_rid())
+	return out
+
+
+func _ray(from: Vector3, to: Vector3, exclude: Array[RID] = []) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1, exclude)
+	return g.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+func _owner_of(n: Node) -> Node:
+	while n != null and not (n is Cathedral or n is RockArch):
+		n = n.get_parent()
+	return n
+
+
+func _place(pos: Vector3) -> void:
+	g.global_position = pos
+	g.velocity = Vector3.ZERO
+	g.reset_physics_interpolation()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _check(ok: bool, label: String) -> void:
+	print(("  [OK]   " if ok else "  [FAIL] ") + label)
+	if not ok:
+		_fails += 1

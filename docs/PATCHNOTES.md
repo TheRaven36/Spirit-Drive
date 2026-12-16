@@ -2,6 +2,62 @@
 
 Neueste Einträge immer oben.
 
+## Unreleased
+
+### 2026-12-16 – Welt-Neustart: durchgehende Landzunge statt Kasten-Räume
+- **Entfernt (Altsystem):**
+  - Kasten-Sektoren (`WhiteboxSector`, 19 Sektor-Szenen unter `scenes/areas/world/`) mit Randwänden und Decke.
+  - Ladetore, Tunnel und Felspässe (`SeamlessLoadingGate`, `RockPassTransition`, `SlopedCaveShortcut`,
+    Grapple-Tunnel, `scenes/transitions/`).
+  - Kathedralen-Kulissen je Sektor (die Kathedrale sprang beim Wechsel mit), Kasten-Bäume, Felsbogen aus Quaderketten.
+  - Sperren an Verbindungen (Felssturz, Einbahn-Geröll, Monster-Pfade).
+- **Landzunge (`Peninsula`, statisch in `world.tscn`):**
+  - Ein Gelände von 1,6 km aus einer gebackenen Höhenkarte (ein `HeightMapShape3D`), Meer ringsum.
+  - Erhöhtes Plateau (72 m) mit der Kathedrale. Ein schmaler Hals führt hinab zum Festland mit der Zuflucht im Süden.
+  - Im Westen der Wurzelwald, im Norden die Steilküste.
+  - Asymmetrischer Osthang mit Fluss, der in eine Mündung ins Meer und den Sumpf läuft.
+  - Neues Werkzeug `tools/build_peninsula.gd` backt die Höhenkarte.
+- **Kathedrale (`Cathedral`):** genau einmal, an fester Weltposition auf dem Plateau.
+  - Gotisches Schiff (180 m, Pfeiler 50 m) mit Spitzbögen, Obergaden, Seitenschiffen und Strebebögen.
+  - Fassade mit Portal und zwei Türmen (einer eingestürzt), Fensterrose, offene Apsis.
+  - Teile eingestürzt; verbrannte Joche zeigen den offenen Dachstuhl, Trümmer liegen herum.
+  - Pfeiler und Bögen dienen als Grapple- und Schwungpunkte.
+- **Felsbogen (`RockArch`):** organischer Felsarm statt Quaderkette.
+  - Der Fuß steht im Meer westlich des Plateaus, gestützt von einer Wurzel.
+  - Er schwingt um die Kathedrale und ragt mit einer Klauen-Hand über das Dach.
+  - Facettierte Röhren mit Trimesh-Kollision.
+- **Zonen (11, `cathedral_world.tres`):** Zuflucht, Wurzelwald, Hals, Vorhof, Kathedrale, Felsbogen, Windhorst,
+  Osthang, Flusstal, Mündung, Wrackbucht.
+  - Jede Zone hat einen Anker und einen Radius; die Zonengrenzen ergeben sich aus dem nächsten Anker.
+  - Übergänge: Grat, Hang, Bresche und Ufer sind zu Fuß gangbar; Klippe und Felsrippe gehen nur mit dem Haken.
+- **Zonen-Streamer (`WorldMapManager`):** Gelände und Landmarken bleiben immer stehen.
+  - Gestreamt wird nur der Inhalt der aktuellen Zone und ihrer Nachbarn: Lager, Props, Loot, Erntestellen, Tiere.
+  - Höchstens eine Zone wird pro Frame aufgebaut.
+  - Gemessen (headless): Zonenwechsel max. ~34 ms, Aufbau einer Zone 2–20 ms.
+  - 12 m Hysterese verhindern Flackern an den Grenzen.
+- **Bann:** Gesperrte Zonen (Mündung und Wrackbucht bis zur ersten Essenz) zeigen eine violette Nebelwand und stoßen zurück.
+- **Rettung:** Aus tiefem Wasser oder unter dem Gelände geht es zurück zum letzten sicheren Bodenpunkt.
+  Tiere, die unter das Gelände geraten, werden wieder auf den Boden gesetzt.
+- **Props (`ZoneProps`):** organische Bäume (Stamm + Krone), tote Bäume im Sumpf, Felsbrocken, Säulenstümpfe in Ruinen.
+  - Je Mesh ein MultiMesh, je Zone ein Kollisions-Body.
+- **Ökosystem:**
+  - Tiere stehen auf dem Gelände.
+  - In Lager-Zonen bleibt das Lager friedlich; Rudel und Groß-Monster leben am Gegenrand der Zone.
+  - Rückzug in eine Ausbuchtung des Reviers oder über den Zonen-Graphen in die nächste Schlafzone.
+- **Start:** im Vorhof vor der Kathedrale; „Erwachen“ führt über den Hals zur Zuflucht.
+- **Prolog:** eigener ummauerter Hof abseits der Landzunge.
+- **Licht und Nebel:**
+  - Nebel für die offene Welt ausgedünnt (Höhennebel statt Dunst).
+  - Schattendistanz 350 m, Kamera-Sichtweite 4 km.
+- **Tests:**
+  - Neue Suite `world_test`.
+  - `tunnel_test`, `transition_test`, `world_bounds_test` und `world_map_test` entfernt.
+  - Bewegungs- und Kampf-Suites laufen in `scenes/training_cave.tscn`; die übrigen Suites sind auf Zonen portiert.
+- **Bekannte Grenzen:**
+  - Optik noch grob: Streifen an den Steilwänden, der Fluss wirkt von oben dunkel, die Hand ist noch klobig.
+  - Das Wrack der Wrackbucht ist noch nicht neu gebaut.
+  - Die Höhlen-Arena gibt es nur noch als Testszene.
+
 ## v0.11 – Release 2026-12-16
 
 ### 2026-12-16 – Küste und Fluss ausgearbeitet: bewegtes Wasser, Wasserfall, Felstor, Schiffswrack

@@ -24,7 +24,7 @@ func _run() -> void:
 	_test_resources()
 	_test_pillar_matrix()
 
-	world = load("res://scenes/world.tscn").instantiate()
+	world = load("res://scenes/training_cave.tscn").instantiate()
 	root.add_child(world)
 	arena = world.get_node("Areas/TestArena")
 	g = world.get_node("Guardian")

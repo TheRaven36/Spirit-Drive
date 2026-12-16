@@ -11,6 +11,8 @@ extends SceneTree
 const STEP := Prologue.Step
 const B := CreatureData.Behavior
 const LIFT := Vector3(0, 1.2, 0)
+## Weltstart (Guardian in world.tscn): Vorhof vor der Kathedrale.
+const WORLD_START := &"forecourt"
 
 var _fails := 0
 var world: Node
@@ -164,13 +166,15 @@ func _test_exit() -> void:
 	print("Ausgang")
 	await _put(_marker("Exit") + Vector3.UP * (Prologue.PORTAL_HEIGHT - LIFT.y))
 	_check(_events.finished == 1, "Prolog abgeschlossen")
-	_check(_flat(g.global_position, Vector3(0, 0, 0)) < 2.0, "zurueck am Startpunkt der Welt (Kathedralen-Hoehle)")
+	var wm := world.get_node("WorldMap") as WorldMapManager
+	var start := wm.spawn_point(WORLD_START)
+	_check(_flat(g.global_position, start) < 2.0, "zurueck am Startpunkt der Welt (Vorhof der Kathedrale)")
 	await _frames(2)
 	_check(not is_instance_valid(pro), "Prolog-Areal entladen")
 	_check(hud.tracker.text.begins_with("Auftrag: Erwachen"), "HUD wechselt zum ersten Auftrag")
 	g.global_position += Vector3(10, 0, 0)
 	g.call("_respawn")
-	_check(_flat(g.global_position, Vector3.ZERO) < 1.0, "Reset fuehrt jetzt zum Weltstart")
+	_check(_flat(g.global_position, start) < 2.0, "Reset fuehrt jetzt zum Weltstart")
 	_check(g.has_tool("hook") and g.spirit_roster.spirits.size() == 3, "Werkzeuge und Spirits bleiben")
 
 

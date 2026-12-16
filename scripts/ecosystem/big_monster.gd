@@ -14,9 +14,9 @@ extends TrainingGiant
 ##                 max_adds_in_room Rudel-Tiere im Raum. Schaden >= INTERRUPT_FRACTION der Max-HP oder
 ##                 ein Zonen-Bruch im Telegraph bricht den Ruf ab (verkuerzter Cooldown).
 ## Jagd            Alphas reissen alle HUNT_INTERVAL Sekunden ein neutrales Tier im Umkreis.
-## Rueckzug        Unter RETREAT_RATIO HP: zum retreat_point (Ecosystem: Rand Richtung naechster
-##                 Schlafnische, auch ueber monster_only-Wege). Mit retreat_sector verlaesst es den
-##                 Sektor (retreated), sonst ruht es dort und regeneriert bis REST_HEAL_TO.
+## Rueckzug        Unter RETREAT_RATIO HP: zum retreat_point (Ecosystem: Ausbuchtung im Revier oder Grenze
+##                 Richtung naechster Schlafzone). Mit retreat_sector verlaesst es die Zone (retreated),
+##                 sonst ruht es dort und regeneriert bis REST_HEAL_TO.
 
 signal fight_started
 signal call_started(style: CreatureData.CallStyle)

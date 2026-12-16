@@ -3,21 +3,22 @@ extends Node
 ## Lebendiges Oekosystem der Weltkarte (Welt-Zustand, ein Knoten in world.tscn, kein Singleton
 ## -> alle Guardians teilen Populationen, Boss-Fortschritt und ruhende Monster).
 ##
-## Besiedlung: Laedt der WorldMapManager einen Sektor, bekommt er eine neutrale Gruppe seiner Region
-##   und (ausser in Lager-Sektoren) ein Rudel sowie ggf. ein Gross-Monster – bewusst wenige Tiere
-##   (MAX_PER_SECTOR). Offene oder vertikale Sektoren (AIR_TAGS) bekommen zusaetzlich einen Schwarm
-##   Luft-Adds ihrer Region in Flughoehe. Regionen ohne Wildnis (HQ, Kathedrale) bleiben leer.
-##   Entladen = Tiere weg, ihre Population bleibt.
+## Besiedlung: Aktiviert der WorldMapManager eine Zone, bekommt sie eine neutrale Gruppe ihrer Region,
+##   ein Rudel und ggf. ein Gross-Monster – in Lager-Zonen bleibt das Lager friedlich (dort nur die
+##   neutrale Gruppe), Rudel und Gross-Monster leben am Gegenrand der Zone. Bewusst wenige Tiere
+##   (MAX_PER_SECTOR), alle auf dem Gelaende abgesetzt (WorldMapManager.ground_point). Offene oder
+##   vertikale Zonen (AIR_TAGS) bekommen zusaetzlich einen Schwarm Luft-Adds ihrer Region in Flughoehe.
+##   Die Zuflucht (HQ) bleibt leer. Deaktivieren = Tiere weg, ihre Population bleibt.
 ## Population: je Art; Erlegen senkt sie, je Spieltag waechst sie nach (DayNightCycle.ticked), sie
 ##   faellt nie unter population_min – auch nach dem Boss-Sieg bleibt seine Art Teil der Welt.
 ##   Gruppengroesse = Datenbereich x Populationsanteil x Spawn-Faktor der Tageszeit/des Wetters.
 ## Hauptbosse: LOCKED -> AVAILABLE (Vorgaenger besiegt + unlock_quest erledigt) -> DEFEATED.
 ##   Sieg -> Essenz fuer den zugehoerigen Spirit an jeden Guardian (SpiritRosterComponent.recover_essence).
-## Rueckzug: Gross-Monster bekommen beim Spawnen den Weg zur naechsten Schlafnische (sleep_spot) ueber
-##   den Monster-Graphen (monster_only erlaubt). Verlassen sie den Sektor, ruhen sie dort weiter und
-##   tauchen beim naechsten Laden des Nischen-Sektors schlafend auf. Hat der Sektor eine Rueckzugs-
-##   Ausbuchtung (Kampf-Arena, WhiteboxSector "Retreats/"), zieht es sich in die naechste davon zurueck
-##   und ruht dort – es verlaesst seine Arena nicht.
+## Rueckzug (Territoriumswechsel): Gross-Monster bekommen beim Spawnen den Weg zur naechsten Schlafzone
+##   (sleep_spot) ueber den Zonen-Graphen. Sie laufen bis zur Grenze Richtung Nachbarzone (Mitte zwischen
+##   den Ankern), ruhen dann in der Schlafzone weiter und tauchen beim naechsten Aktivieren dort schlafend
+##   auf. Hat die Zone Rueckzugsplaetze (WorldSectorData.retreats, Boss-Revier), zieht es sich zum
+##   naechsten davon zurueck und ruht dort – es verlaesst sein Revier nicht.
 
 signal boss_unlocked(id: StringName)
 signal boss_defeated(id: StringName, element: SpiritData.Element)
@@ -29,12 +30,16 @@ const NEUTRAL_OFFSET := Vector3(12, 0, 8)
 const PACK_OFFSET := Vector3(-12, 0, -6)
 const BIG_OFFSET := Vector3(0, 0, -16)
 const AIR_OFFSET := Vector3(0, 0, 14)
+## Lager-Zonen: Wildtiere an diesem Rand (Richtung Kathedrale), fern vom Lager am Anker.
+const CAMP_WILD_DIR := Vector2(0, -1)
 ## Sektoren mit diesen Tags sind offen oder vertikal genug fuer Luft-Adds (Wiese, Duenen, Fels, Gipfel ...).
 const AIR_TAGS := ["flying_grapple_minions", "meadow", "dunes", "sea", "hub", "mountain", "rock", "monolith_anchors"]
 const GROUP_SPREAD := 3.0
 const MAX_PER_SECTOR := 10
-## Rueckzugspunkt so weit innerhalb des Sektor-Rands.
-const EDGE_INSET := 8.0
+## Rueckzugspunkt am Rand: Anteil des Zonen-Radius.
+const EDGE_SHARE := 0.8
+## Tiere so hoch ueber dem Gelaende absetzen.
+const GROUND_LIFT := 0.5
 const SLEEP_TAG := "sleep_spot"
 
 @export var catalog: FaunaCatalog
@@ -97,12 +102,12 @@ func populate(id: StringName, node: Node3D) -> void:
 	budget -= _spawn_group(_pick(catalog.in_region(CreatureData.Kind.NEUTRAL, sector.region), rng),
 			node, base + NEUTRAL_OFFSET, budget, rng)
 	if sector.camp != WorldSectorData.CampKind.NONE:
-		return  # Lager bleiben friedlich (nur neutrale Tiere)
+		base = _edge_point(id, CAMP_WILD_DIR)  # Lager friedlich: Wildtiere am Gegenrand
 	budget -= _spawn_group(_pick(catalog.in_region(CreatureData.Kind.PACK, sector.region), rng),
 			node, base + PACK_OFFSET, budget, rng)
 	if has_airspace(sector):
 		_spawn_group(_pick(catalog.in_region(CreatureData.Kind.FLYER, sector.region), rng),
-				node, base + AIR_OFFSET + Vector3.UP * Creature.FLY_HEIGHT, budget, rng)
+				node, base + AIR_OFFSET, budget, rng)
 	var big := big_monster_for(id)
 	if big != null:
 		_spawn_big(big, node, id, base + BIG_OFFSET)
@@ -126,12 +131,13 @@ func _spawn_group(d: CreatureData, sector: Node3D, center: Vector3, budget: int,
 	if d == null or budget <= 0:
 		return 0
 	var n := mini(group_size(d, rng), budget)
+	var lift := Creature.FLY_HEIGHT if d.kind == CreatureData.Kind.FLYER else 0.0
 	var box := Node3D.new()
 	box.name = "Group_" + String(d.id)
 	sector.add_child(box)
 	for i in n:
 		var c := Creature.create(d)
-		c.position = box.to_local(center + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * GROUP_SPREAD + Vector3.UP * 0.5)
+		c.position = box.to_local(_ground(center + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * GROUP_SPREAD, lift))
 		if _cycle != null:
 			c.sight_mult = _cycle.monster_modifiers().sight
 		c.died.connect(func(cr: Creature, _k: Node) -> void: _on_killed(cr.data))
@@ -154,7 +160,7 @@ func big_monster_for(id: StringName) -> CreatureData:
 
 func _spawn_big(d: CreatureData, sector: Node3D, id: StringName, pos: Vector3) -> BigMonster:
 	var m := BigMonster.create(d)
-	m.position = sector.to_local(pos)
+	m.position = sector.to_local(_ground(pos, 0.0))
 	sector.add_child(m)
 	m.defeated.connect(_on_big_defeated.bind(m, id))
 	m.retreated.connect(_on_retreated.bind(m))
@@ -177,13 +183,13 @@ func resting_sector(d: CreatureData) -> StringName:
 
 
 # --- Rueckzug -------------------------------------------------------------------------
-## Kuerzester Monster-Weg (monster_only erlaubt) zur naechsten Schlafnische; [from] = hier ist eine.
+## Kuerzester Weg zur naechsten Schlafzone; [from] = hier ist eine.
 func retreat_path(from: StringName) -> Array[StringName]:
 	var best: Array[StringName] = []
 	for s in _map.map.sectors:
 		if not s.tags.has(SLEEP_TAG):
 			continue
-		var path := _map.map.find_path(from, s.id, true)
+		var path := _map.map.find_path(from, s.id)
 		if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
 			best = path
 	return best
@@ -191,15 +197,15 @@ func retreat_path(from: StringName) -> Array[StringName]:
 
 func plan_retreat(m: BigMonster, id: StringName, sector: Node3D) -> void:
 	var alcoves: Array[Vector3] = []
-	if sector is WhiteboxSector:
-		alcoves = (sector as WhiteboxSector).retreat_points()
+	for r in _map.map.sector(id).retreats:
+		alcoves.append(_map.ground_point(Vector3(r.x, 0, r.y)))
 	if not alcoves.is_empty():
 		m.retreat_point = _nearest(alcoves, m.global_position)
 		m.retreat_sector = &""
 		return
 	var path := retreat_path(id)
 	if path.size() <= 1:
-		m.retreat_point = _edge_point(sector, Vector2(0, 1))  # eigene Nische: an den Rand, dort ruhen
+		m.retreat_point = _edge_point(id, Vector2(0, 1))  # eigene Schlafzone: an den Rand, dort ruhen
 		m.retreat_sector = &""
 		return
 	m.retreat_point = exit_toward(sector, id, path[1])
@@ -214,20 +220,21 @@ func _nearest(points: Array[Vector3], from: Vector3) -> Vector3:
 	return best
 
 
-## Ausgang Richtung Nachbar: Exit-Marker (Spieler-Weg) oder – fuer monster_only-Wege ohne Marker –
-## der Sektor-Rand in Kartenrichtung des Nachbarn.
-func exit_toward(sector: Node3D, from: StringName, to: StringName) -> Vector3:
-	var marker := sector.get_node_or_null("Exits/" + String(to)) as Node3D
-	if marker != null:
-		return marker.global_position
-	var dir := _map.map.sector(to).map_position - _map.map.sector(from).map_position
-	return _edge_point(sector, dir.normalized())
+## Grenze Richtung Nachbarzone: Mitte zwischen den beiden Ankern (auf dem Gelaende).
+func exit_toward(_sector: Node3D, from: StringName, to: StringName) -> Vector3:
+	return (_map.anchor_point(from) + _map.anchor_point(to)) * 0.5
 
 
-func _edge_point(sector: Node3D, dir: Vector2) -> Vector3:
-	var half := (sector as WhiteboxSector).size * 0.5 if sector is WhiteboxSector else Vector2(60, 60)
-	var local := Vector3(dir.x * (half.x - EDGE_INSET), 0.0, dir.y * (half.y - EDGE_INSET))
-	return sector.global_transform * local
+func _edge_point(id: StringName, dir: Vector2) -> Vector3:
+	var data := _map.map.sector(id)
+	var p := data.anchor + dir * data.radius * EDGE_SHARE
+	return _map.ground_point(Vector3(p.x, 0, p.y))
+
+
+## Auf das Gelaende (+ lift ueber Boden, z. B. Flughoehe) setzen; ohne Weltkarte ueber p.
+func _ground(p: Vector3, lift: float) -> Vector3:
+	var ground := _map.ground_point(p) if _map != null else p
+	return ground + Vector3.UP * (lift + GROUND_LIFT)
 
 
 func _on_retreated(to_sector: StringName, m: BigMonster) -> void:

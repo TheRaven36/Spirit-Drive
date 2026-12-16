@@ -1,24 +1,25 @@
 class_name WorldSectorData
 extends Resource
-## Ein Areal (Knoten) der Weltkarte: Region, Whitebox-Szene, optionales Lager.
-## Die Verbindungen stehen als SectorLink in WorldMapData.links (kein festes Array pro Sektor).
+## Eine Zone (Knoten) der Weltkarte: ein benanntes Territorium der durchgehenden Landzunge – kein eigener
+## Raum, keine eigene Szene. Die Zone ist dort, wo ihr Anker am naechsten ist (WorldMapManager.zone_at).
+## Die Verbindungen stehen als SectorLink in WorldMapData.links (natuerliche Uebergaenge im Gelaende).
 
-## Region auf der Kathedralen-Karte: HEADQUARTERS = Homebase + Hoehle, STEM = Landzunge (Aufstieg zur
-## Kathedrale), CENTER = Kathedrale (Vorhof, Friedhof, Kirchenschiff, Dach); Aussenbereiche mit Thema in
-## LOOP_THEMES: LOOP_NATURE = Festland-Wald, LOOP_MOUNTAIN = Felsbogen, LOOP_SWAMP = Kueste + Fluss.
+## Region auf der Kathedralen-Karte: HEADQUARTERS = Zuflucht auf dem Festland, STEM = Hals (Aufstieg zur
+## Kathedrale), CENTER = Kathedralen-Bezirk; Aussenbereiche mit Thema in LOOP_THEMES: LOOP_NATURE =
+## Festland-Wald, LOOP_MOUNTAIN = Felsbogen + Nordspitze, LOOP_SWAMP = Osthang, Fluss, Muendung, Kueste.
 ## LOOP_DESERT ist auf dieser Karte unbelegt. HARDCORE_* gehoeren zur spaeteren Kontrast-Map (Feuer vs. Eis).
 enum Region {
 	HEADQUARTERS, STEM, CENTER,
 	LOOP_NATURE, LOOP_SWAMP, LOOP_MOUNTAIN, LOOP_DESERT,
 	HARDCORE_FIRE, HARDCORE_ICE,
 }
-## Thematisches Profil je Aussenbereich: Name + Biome, die seine Areale (tags) gemeinsam abdecken.
+## Thematisches Profil je Aussenbereich: Name + Biome, die seine Zonen (tags) gemeinsam abdecken.
 const LOOP_THEMES := {
 	Region.LOOP_NATURE: {"name": "Festland-Wald", "biomes": ["forest"]},
 	Region.LOOP_SWAMP: {"name": "Kueste und Fluss", "biomes": ["sea", "swamp", "river"]},
 	Region.LOOP_MOUNTAIN: {"name": "Felsbogen", "biomes": ["mountain", "rock"]},
 }
-## Zweck einer aeusseren Nische (dead_end): Ruhe/Rueckzug, Rohstoffe, Futter, Anomalie.
+## Zweck einer abseitigen Zone (dead_end): Ruhe/Rueckzug, Rohstoffe, Futter, Anomalie.
 const SPOT_TAGS := ["sleep_spot", "resource_spot", "feeding_spot", "anomaly_spot"]
 enum CampKind { NONE, HEADQUARTERS, CENTER_CAMP, OUTPOST }
 ## Ausbaustufen eines Lagers. UNDISCOVERED -> (entdeckt) LOCKED oder AVAILABLE_FOR_BUILD
@@ -28,16 +29,26 @@ enum CampUnlockState { UNDISCOVERED, LOCKED, AVAILABLE_FOR_BUILD, TIER_1, UPGRAD
 @export var id: StringName
 @export var display_name := ""
 @export var region := Region.STEM
-@export_file("*.tscn") var scene_path := ""
-## Lage auf der Karte (Minimap). Die Sektoren docken zur Laufzeit relativ aneinander an und haben
-## keine gemeinsamen Welt-Koordinaten – daher feste Kartenpositionen (Einheit frei, y = Sueden).
-@export var map_position := Vector2.ZERO
-## Abseitige Sackgassen-Nische (Zweck als SPOT_TAGS in tags), nicht Teil des Rundlaufs.
+## Mitte der Zone in Welt-x/z (Hoehe = Gelaende); Lager stehen genau hier (ebener Bauplatz der Peninsula).
+@export var anchor := Vector2.ZERO
+## Ungefaehre Ausdehnung (m): Streuradius fuer Loot/Tiere, Rueckzugsrand, Minimap.
+@export var radius := 100.0
+## Abseitige Sackgasse (Zweck als SPOT_TAGS in tags), nicht Teil des Rundlaufs.
 @export var dead_end := false
-## Abweichung von der Grundtemperatur der Region (°C), z. B. kalter, verschneiter Gipfel.
+## Abweichung von der Grundtemperatur der Region (°C), z. B. kalter, windiger Grat.
 @export var temperature_offset := 0.0
-## Freie Platzhalter-Metadaten fuer spaetere Systeme (z. B. "hidden_adds", "flying_grapple_minions").
+## Freie Metadaten fuer Systeme (z. B. "forest" = Baeume, "rock" = Findlinge, "flying_grapple_minions").
 @export var tags: PackedStringArray = []
+## Rueckzugsplaetze (Welt-x/z) eines Boss-Reviers: Gross-Monster ziehen sich hierhin zurueck statt die Zone
+## zu verlassen.
+@export var retreats: PackedVector2Array = []
+
+@export_group("Bann")
+## Gesperrte Zone (Bann-Nebel stoesst zurueck), bis alle gesetzten Bedingungen erfuellt sind:
+## Story-/Fortschritts-Auftrag (QuestLog-ID) erledigt ...
+@export var lock_quest := ""
+## ... und so viele Spirit-Essenzen zurueckgewonnen (= freigeschaltete Spirits, Boss-Siege).
+@export var lock_essences := 0
 
 @export_group("Camp")
 @export var camp := CampKind.NONE
@@ -46,3 +57,7 @@ enum CampUnlockState { UNDISCOVERED, LOCKED, AVAILABLE_FOR_BUILD, TIER_1, UPGRAD
 @export var camp_unlock_quest: StringName
 @export var camp_build_cost := {}
 @export var camp_upgrade_cost := {}
+
+
+func has_lock() -> bool:
+	return lock_quest != "" or lock_essences > 0

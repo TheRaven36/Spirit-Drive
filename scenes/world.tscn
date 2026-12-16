@@ -22,13 +22,12 @@
 
 [ext_resource type="Script" path="res://scripts/ui/damage_number_manager.gd" id="13_dmgnum"]
 
-[ext_resource type="PackedScene" path="res://scenes/test_arena.tscn" id="14_arena"]
 
-[ext_resource type="PackedScene" path="res://scenes/organic_transition_tunnel.tscn" id="15_tunnel"]
 
 [ext_resource type="Script" path="res://scripts/guardian_progress.gd" id="16_progress"]
 
 [ext_resource type="Script" path="res://scripts/world/world_map_manager.gd" id="17_worldmap"]
+[ext_resource type="Script" path="res://scripts/world/peninsula.gd" id="32_peninsula"]
 
 [ext_resource type="Resource" path="res://data/world/cathedral_world.tres" id="18_map"]
 
@@ -76,9 +75,11 @@ glow_bloom = 0.05
 glow_hdr_threshold = 1.1
 fog_enabled = true
 fog_light_color = Color(0.5, 0.56, 0.63, 1)
-fog_density = 0.0025
+fog_density = 0.0005
+fog_height = 18.0
+fog_height_density = 0.04
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.012
+volumetric_fog_density = 0.003
 volumetric_fog_albedo = Color(0.85, 0.88, 0.95, 1)
 volumetric_fog_anisotropy = 0.6
 volumetric_fog_length = 96.0
@@ -167,26 +168,20 @@ radius = 0.25
 
 [node name="World" type="Node3D"]
 
+[node name="Peninsula" type="Node3D" parent="."]
+script = ExtResource("32_peninsula")
+
 [node name="Areas" type="Node3D" parent="."]
 
-[node name="TestArena" parent="Areas" instance=ExtResource("14_arena")]
-
-[node name="Tunnel" parent="Areas" instance=ExtResource("15_tunnel")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 150)
-sector_a = &"cathedral_cave"
-sector_b = &"hq"
-area_a_path = NodePath("../TestArena")
-guardian_path = NodePath("../../Guardian")
-
 [node name="Prologue" parent="Areas" instance=ExtResource("28_prologue")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2000, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2000, 150, 0)
 
 [node name="WorldMap" type="Node" parent="."]
 script = ExtResource("17_worldmap")
 map = ExtResource("18_map")
 hardcore_map = ExtResource("19_hardcore")
 areas_path = NodePath("../Areas")
-guardian_path = NodePath("../Guardian")
+peninsula_path = NodePath("../Peninsula")
 
 [node name="QuestLog" type="Node" parent="." groups=["quest_log"]]
 script = ExtResource("21_quests")
@@ -220,10 +215,10 @@ environment = SubResource("Env")
 rotation = Vector3(-0.95, 0.6, 0)
 light_color = Color(1, 0.95, 0.86, 1)
 shadow_enabled = true
-directional_shadow_max_distance = 150.0
+directional_shadow_max_distance = 350.0
 
 [node name="Guardian" type="CharacterBody3D" parent="." groups=["guardian"]]
-position = Vector3(0, 1.2, 0)
+position = Vector3(0, 73.2, 24)
 collision_mask = 3
 floor_snap_length = 0.3
 script = ExtResource("2_guardian")
@@ -308,7 +303,7 @@ margin = 0.1
 [node name="Camera3D" type="Camera3D" parent="Guardian/CameraRig/Pitch/SpringArm3D"]
 current = true
 fov = 75.0
-far = 1000.0
+far = 4000.0
 
 [node name="ViewKnife" type="Node3D" parent="Guardian/CameraRig/Pitch/SpringArm3D/Camera3D"]
 position = Vector3(0.28, -0.3, -0.45)

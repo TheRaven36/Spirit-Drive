@@ -6,8 +6,8 @@ extends SceneTree
 ## Aufruf: godot --headless --path . --script res://tests/homebase_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
-## Freier Platz ausserhalb der Hoehle fuer die Test-Homebase.
-const BASE_POS := Vector3(400, 0, 0)
+## Freier Platz ausserhalb der Landzunge (keine Zone -> kein Bann, keine Rettung) fuer die Test-Homebase.
+const BASE_POS := Vector3(3000, 0, 0)
 
 var _fails := 0
 var world: Node

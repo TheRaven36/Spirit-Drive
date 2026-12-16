@@ -1,18 +1,15 @@
 class_name LootPickup
 extends Area3D
 ## Aufsammelbares Material draussen (Holz, Stein, Dung, Riesen-Splitter): Guardian beruehrt es ->
-## eine Einheit in den Rucksack. scatter() verteilt Pickups beim Laden eines Sektors in die
-## saeulenfreien Zonen vor den Exits (WhiteboxSector haelt dort CLEAR_RADIUS frei).
+## eine Einheit in den Rucksack. scatter() verteilt Pickups beim Aktivieren einer Zone auf freie
+## Bodenpunkte (WorldMapManager.spots).
 ## drop() wirft Beute von Monstern hoch: sie faellt mit Schwerkraft, prallt kurz ab und bleibt
 ## HEIGHT ueber dem Boden liegen (auch wenn ein Flieger in der Luft stirbt).
 
 const RADIUS := 1.2
 const SIZE := 0.6
 const HEIGHT := 0.8
-const PER_EXIT := 2
-## Abstand vom Exit-Marker ins Sektor-Innere (min, max) und seitliche Streuung.
-const INWARD := Vector2(6, 14)
-const LATERAL := 6.0
+const PER_ZONE := 6
 const COLORS := {
 	"holz": Color(0.6, 0.4, 0.2), "stein": Color(0.6, 0.62, 0.66),
 	"dung": Color(0.35, 0.25, 0.12), "riesen_splitter": Color(0.6, 0.85, 1.0),
@@ -120,19 +117,15 @@ func _on_body_entered(body: Node3D) -> void:
 		queue_free()
 
 
-## Pickups aus items in einen geladenen Sektor streuen (reproduzierbar je seed).
-static func scatter(sector: Node3D, items: Array, seed_value: int) -> void:
-	var exits := sector.get_node_or_null("Exits")
-	if items.is_empty() or exits == null:
+## Pickups aus items auf spots (Welt-Bodenpunkte) einer aktiven Zone streuen (reproduzierbar je seed).
+static func scatter(zone: Node3D, items: Array, spots: Array[Vector3], seed_value: int) -> void:
+	if items.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	for m: Node3D in exits.get_children():
-		for k in PER_EXIT:
-			var p := LootPickup.new()
-			p.name = "Loot_%s_%d" % [m.name, k]
-			p.item = items[rng.randi() % items.size()]
-			# +Z des Markers zeigt aus dem Sektor -> -Z ist innen.
-			p.position = m.position - m.basis.z * rng.randf_range(INWARD.x, INWARD.y) \
-					+ m.basis.x * rng.randf_range(-LATERAL, LATERAL) + Vector3.UP * HEIGHT
-			sector.add_child(p)
+	for i in spots.size():
+		var p := LootPickup.new()
+		p.name = "Loot_%d" % i
+		p.item = items[rng.randi() % items.size()]
+		p.position = spots[i] - zone.position + Vector3.UP * HEIGHT
+		zone.add_child(p)

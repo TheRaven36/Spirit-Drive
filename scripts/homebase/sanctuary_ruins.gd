@@ -1,7 +1,7 @@
 extends Node3D
-## Ruinen-Geometrie des Sanctuary (HQ, scenes/homebase_sanctuary.tscn): Der ganze HQ-Sektor ist Schutzraum,
+## Ruinen-Geometrie des Sanctuary (HQ, scenes/homebase_sanctuary.tscn): Die ganze Zuflucht ist Schutzraum,
 ## jede Station hat ihr eigenes Gebaeude auf der Flaeche statt eines engen Raums.
-##   Nord-Tor ......... zwei Torpfeiler + zerfallene Umfassungsmauer (Ankunft aus der Kathedralen-Hoehle)
+##   Nord-Tor ......... zwei Torpfeiler + zerfallene Umfassungsmauer (Richtung Hals und Kathedrale)
 ##   Platz (Mitte) .... Pflaster, Heilige Flamme, Auftragstafel
 ##   Guardian-Halle ... NW, grosses Gebaeude mit Tor + Sturz, halbes Dach – innen Truhe + Ausruestung
 ##   Schrein .......... NO, Plattform mit Rampe, Saeulenring (teils gebrochen) – Spirit-Altar
@@ -9,7 +9,7 @@ extends Node3D
 ##   Markthalle ....... SW, Dach auf Pfeilern + Rueckwand – Haendler
 ##   Garten ........... W, niedrige Mauer um die Beete
 ## Pfade aus Pflaster verbinden den Platz mit jedem Gebaeude und den Ausgaengen (S, O).
-## Alles ist EIN StaticBody3D + EIN MultiMesh (WhiteboxSector.add_box_cluster, Performance-Regel);
+## Alles ist EIN StaticBody3D + EIN MultiMesh (BoxCluster.add, Performance-Regel);
 ## Waende sind in Stuecke mit ungleicher Hoehe zerlegt (Ruine, nach layout_seed reproduzierbar).
 ## Feuer (Licht + Flammen) kommen als scenes/props/brazier_fire.tscn an die FIRES-Positionen.
 
@@ -54,7 +54,7 @@ func _ready() -> void:
 	boxes.append_array(_market())
 	boxes.append_array(_garden_wall())
 	boxes.append_array(_fire_stands())
-	WhiteboxSector.add_box_cluster(self, "Ruins", boxes, Color.WHITE)
+	BoxCluster.add(self, "Ruins", boxes, Color.WHITE)
 	for p: Vector3 in FIRES:
 		_add_fire(p + Vector3.UP * BRAZIER_SIZE.y)
 	_add_fire(FLAME_POS + Vector3.UP * FLAME_SIZE.y, 2.0)
@@ -68,12 +68,12 @@ func _add_fire(pos: Vector3, scale_k := 1.0) -> void:
 
 
 static func _box(pos: Vector3, size: Vector3, tint: Color, rot_y := 0.0) -> Dictionary:
-	return WhiteboxSector._box(pos, size, tint, Basis(Vector3.UP, rot_y))
+	return BoxCluster.box(pos, size, tint, Basis(Vector3.UP, rot_y))
 
 
 ## Liegende/schiefe Box (umgestuerzte Saeule, Truemmer).
 static func _tilted(pos: Vector3, size: Vector3, tint: Color, euler: Vector3) -> Dictionary:
-	return WhiteboxSector._box(pos, size, tint, Basis.from_euler(euler))
+	return BoxCluster.box(pos, size, tint, Basis.from_euler(euler))
 
 
 # --- Platz + Pfade --------------------------------------------------------------
@@ -188,7 +188,7 @@ func _shrine() -> Array[Dictionary]:
 	var run := 6.0
 	var angle := atan2(top, run)
 	var ramp_c := c + Vector3(-SHRINE_PLATFORM.x * 0.5 - run * 0.5 + 0.2 * sin(angle), top * 0.5 - 0.2 * cos(angle), 0)
-	out.append(WhiteboxSector._box(ramp_c, Vector3(sqrt(run * run + top * top), 0.4, 8), PAVING,
+	out.append(BoxCluster.box(ramp_c, Vector3(sqrt(run * run + top * top), 0.4, 8), PAVING,
 			Basis(Vector3.BACK, angle)))
 	for i in SHRINE_PILLARS.size():
 		# Halber Versatz: keine Saeule steht auf der Achse Rampe -> Altar.

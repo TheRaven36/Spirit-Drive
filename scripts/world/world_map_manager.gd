@@ -3,43 +3,36 @@ extends Node
 ## Laufzeit-Seite der Weltkarte (ein Knoten in world.tscn, kein Singleton -> coop-tauglich:
 ## alle Guardians teilen sich den Welt-Zustand dieses Knotens).
 ##
-## Streaming-Kette: Laedt ein SeamlessLoadingGate einen Sektor, setzt der Manager fuer jede weitere
-##   Spieler-Verbindung dieses Sektors den passenden Uebergang an dessen Exit-Marker. Uebergaenge,
-##   deren beide Seiten weder geladen sind noch laden, werden entfernt -> nur das aktive Areal
-##   (+ seine Uebergaenge) liegt im Speicher. monster_only-Links bekommen keinen Uebergang.
-## Sperren: Laufzeit-Zustand je Link (Start = SectorLink.block); unlock_link() oeffnet auch das Gate.
-##   Freischaltung: refresh_unlocks() oeffnet jede Sperre, deren Bedingung (SectorLink.unlock_quest erledigt,
-##   unlock_essences Spirit-Essenzen zurueckgewonnen) erfuellt ist – bei jedem erledigten Auftrag und jeder
-##   neuen Essenz. So oeffnen sich Felsbogen, Kueste und Kirchenschiff schrittweise.
-## Absturz-Rettung: Faellt ein Guardian FALL_MARGIN unter den tiefsten geladenen Boden (Sektor oder
-##   Uebergang), landet er wieder an seiner letzten sicheren Bodenposition (Rueckfallebene hinter den
-##   lueckenlosen Weltgrenzen).
-## Lager: CampUnlockState je Sektor; Schnellreise nur aus einer SafeZone zu Lagern ab TIER_1
-##   und erst mit Versorgungsweg (QuestLog-Ausbau "transport", ohne QuestLog frei).
-## Loot: beim Laden streut der Sektor Material seiner Region (LootPickup.scatter) und Erntestellen
-## (HarvestNode.scatter: Kraeuter/Erz/Kristall, mit dem Messer zu ernten).
-## Vorladen: Areale bis PRELOAD_DEPTH Schritte vom geladenen Areal entfernt liegen als fertige PackedScene
-##   im Speicher – direkte Nachbarn mit voller Kraft (Sub-Threads), zwei Schritte entfernt nebenbei.
-##   Betritt man einen Uebergang, holt das Gate die Szene sofort aus dem Cache statt erst zu laden.
+## Eine durchgehende Welt statt Kasten-Areale: Gelaende, Meer, Fluss, Kathedrale und Felsbogen
+##   (Peninsula) stehen immer und ueberall gleich da – leichte Fernsicht ohne Physik-/KI-Kosten ausser
+##   ihrer statischen Kollision. Zonen sind nur Territorien darauf: zone_at() = naechster Zonen-Anker.
+## Zonen-Streaming: die Zone jedes Guardians + ihre Nachbarn (Graph) sind AKTIV – ein Knoten "Zone_<id>"
+##   unter Areas mit Lager, Baeumen/Findlingen/Ruinen (ZoneProps), Loot, Erntestellen und Tieren
+##   (Ecosystem lauscht auf sector_loaded). Faellt eine Zone aus der Nachbarschaft, wird ihr Knoten
+##   entfernt (sector_unloaded). Aufbau hoechstens BUILDS_PER_FRAME Zonen je Frame (kein Ruckler beim
+##   Schwingen); weil die Nachbarn schon stehen, ist eine Zone beim Betreten fertig (Wechsel = 0 ms).
+##   Zonenwechsel mit HYSTERESIS (kein Flackern an der Grenze). Lager-Szenen der Zonen bis
+##   PRELOAD_DEPTH Schritte voraus laedt ein Hintergrund-Thread vor.
+## Bann: Zonen mit Sperre (WorldSectorData.lock_quest/lock_essences) liegen unter Bann-Nebel und stossen
+##   Guardians zurueck, bis refresh_unlocks() die Bedingung erfuellt sieht (jeder Auftrag, jede Essenz).
+##   Der Bann gilt fuer die Zone, nicht fuer einen Weg – Haken und Klippen umgehen ihn nicht.
+## Rettung: Guardians tiefer als DROWN_DEPTH im Wasser oder FALL_MARGIN unter dem Gelaende landen auf
+##   ihrer letzten sicheren Bodenposition; Tiere unter dem Gelaende werden auf den Boden gesetzt.
+## Lager: CampUnlockState je Zone (entdeckt beim ersten Betreten); Schnellreise nur aus einer SafeZone zu
+##   Lagern ab TIER_1 und erst mit Versorgungsweg (QuestLog-Ausbau "transport", ohne QuestLog frei).
 
 signal sector_loaded(id: StringName, node: Node3D)
 signal sector_unloaded(id: StringName)
-signal link_unlocked(link: SectorLink)
+signal zone_unlocked(id: StringName)
 signal camp_state_changed(id: StringName, state: WorldSectorData.CampUnlockState)
 signal fast_travel_finished(id: StringName)
 
-const TRANSITION_SCENES := {
-	SectorLink.TransitionType.ORGANIC_TUNNEL: "res://scenes/organic_transition_tunnel.tscn",
-	SectorLink.TransitionType.SLOPED_SHORTCUT: "res://scenes/transitions/sloped_cave_shortcut.tscn",
-	SectorLink.TransitionType.LONG_TRAIL: "res://scenes/transitions/long_trail_transition.tscn",
-}
-const ROCK_PASS_SCENES := {
-	SectorLink.PassVariant.CANYON: "res://scenes/transitions/rock_pass_canyon.tscn",
-	SectorLink.PassVariant.GORGE: "res://scenes/transitions/rock_pass_gorge.tscn",
-	SectorLink.PassVariant.SERPENTINE: "res://scenes/transitions/rock_pass_serpentine.tscn",
-	SectorLink.PassVariant.STEEP: "res://scenes/transitions/rock_pass_steep.tscn",
-}
 const CAMP := WorldSectorData.CampUnlockState
+const CAMP_SCENES := {
+	WorldSectorData.CampKind.HEADQUARTERS: "res://scenes/homebase_sanctuary.tscn",
+	WorldSectorData.CampKind.CENTER_CAMP: "res://scenes/homebase_outpost.tscn",
+	WorldSectorData.CampKind.OUTPOST: "res://scenes/homebase_outpost.tscn",
+}
 ## Material je Region (HQ: keins – dort wird gebaut, nicht gesammelt).
 const REGION_LOOT := {
 	WorldSectorData.Region.STEM: ["holz", "stein"],
@@ -58,183 +51,233 @@ const REGION_HARVEST := {
 	WorldSectorData.Region.LOOP_MOUNTAIN: ["eisenerz", "kristall"],
 	WorldSectorData.Region.LOOP_DESERT: ["glutwurz", "kristall"],
 }
-## Hoehe ueber dem Spawn-Marker bei der Schnellreise-Ankunft (Kapsel-Mitte).
+## Ankunftspunkt einer Zone relativ zum Anker (vor dem Lager-Platz) und Hoehe darueber (Kapsel-Mitte).
+const SPAWN_OFFSET := Vector3(0, 0, -6)
 const SPAWN_LIFT := 1.0
-## So tief unter dem tiefsten geladenen Boden gilt ein Guardian als aus der Welt gefallen.
-const FALL_MARGIN := 40.0
-## Gespeicherte sichere Position muss so nah ueber Boden liegen (sonst ist ihr Areal schon entladen).
-const SAFE_GROUND_PROBE := 4.0
-## So viele Schritte (offene Spieler-Wege) weit wird vorgeladen.
+const BUILDS_PER_FRAME := 1
+## Eine andere Zone muss um so viel (m) naeher sein, bevor man wechselt.
+const HYSTERESIS := 12.0
 const PRELOAD_DEPTH := 2
+## Rettung: so tief unter Wasser bzw. unter dem Gelaende.
+const DROWN_DEPTH := 3.0
+const FALL_MARGIN := 6.0
+## Gespeicherte sichere Position muss so nah ueber Boden liegen (sonst Spawn der Zone).
+const SAFE_GROUND_PROBE := 4.0
+## Bann: Rueckstoss (waagerecht, aufwaerts in m/s) und Nebel (Hoehe m, Dichte).
+const BANN_PUSH := Vector2(24, 6)
+const BANN_FOG := Vector2(160, 0.05)
+const BANN_COLOR := Color(0.32, 0.22, 0.42)
+## Streupunkte: Abstand zum Anker (Anteil des Radius), Mindestabstand, max. Hang (Hoehenunterschied je m),
+## Versuche je Punkt.
+const SPOT_RING := Vector2(0.15, 0.8)
+const SPOT_GAP := 5.0
+const SPOT_SLOPE := 0.6
+const SPOT_TRIES := 6
 
 @export var map: WorldMapData
 ## Platzhalter fuer die spaetere Hardcore-Kontrast-Map (Feuer/Vulkan vs. Eis/Blizzard), noch deaktiviert.
 @export var hardcore_map: WorldMapData
 @export var areas_path: NodePath
-@export var guardian_path: NodePath
+@export var peninsula_path: NodePath
 
 var _areas: Node3D
-var _guardian: Node3D
-var _blocks := {}   # SectorLink -> GateBlockType (Laufzeit)
-var _camps := {}    # Sektor-ID -> CampUnlockState
-var _opened := {}   # SectorLink -> true: Einbahn-Abkuerzung von innen geoeffnet (Geroell weg)
-var _loaded := {}   # Sektor-ID -> Node3D
-var _gates := {}    # SectorLink -> SeamlessLoadingGate
+var _peninsula: Peninsula
+var _camps := {}    # Zonen-ID -> CampUnlockState
+var _bann := {}     # Zonen-ID -> FogVolume, solange gesperrt
+var _active := {}   # Zonen-ID -> Node3D
+var _zone_of := {}  # Koerper -> Zonen-ID (mit Hysterese)
+var _safe := {}     # Guardian -> letzte Position auf dem Boden
+var _preloaded := {}   # Szenen-Pfad -> PackedScene
+var _preloading := {}  # Szenen-Pfad -> true
 var _travel_target: StringName
 var _travel_guardian: Node3D
-var _safe := {}     # Guardian -> letzte Position auf dem Boden
-var _preloaded := {}   # Szenen-Pfad -> PackedScene (fertig, Referenz haelt sie im Cache)
-var _preloading := {}  # Szenen-Pfad -> true (Hintergrund-Laden laeuft)
 
 
 func _ready() -> void:
 	add_to_group("world_map")
 	_areas = get_node(areas_path) as Node3D
-	_guardian = get_node_or_null(guardian_path) as Node3D
-	for l in map.links:
-		_blocks[l] = l.block
+	_peninsula = get_node_or_null(peninsula_path) as Peninsula
+	ZoneProps.warm_up()
 	for s in map.sectors:
 		_camps[s.id] = s.camp_start_state
-	# Bereits in der Welt platzierte Uebergaenge (z. B. Hoehlen-Tunnel) uebernehmen.
-	for c in _areas.get_children():
-		if c is SeamlessLoadingGate:
-			_register_gate(c, map.link_between(c.sector_a, c.sector_b))
-	for c in _gates.values():
-		for e in [SeamlessLoadingGate.End.A, SeamlessLoadingGate.End.B]:
-			if c.area(e) != null:
-				_on_sector_loaded(c.sector_at(e), c.area(e))
+		if s.has_lock():
+			_set_bann(s, true)
 	_connect_progress.call_deferred()
 
 
-func loaded_sectors() -> Array:
-	return _loaded.keys()
-
-
-func sector_node(id: StringName) -> Node3D:
-	var n: Node3D = _loaded.get(id)
-	return n if is_instance_valid(n) else null
-
-
-func gate_for(link: SectorLink) -> SeamlessLoadingGate:
-	var g: SeamlessLoadingGate = _gates.get(link)
-	return g if is_instance_valid(g) else null
-
-
-func gates() -> Array[SeamlessLoadingGate]:
-	var out: Array[SeamlessLoadingGate] = []
-	for l: SectorLink in _gates:
-		if gate_for(l) != null:
-			out.append(gate_for(l))
-	return out
-
-
-## Sektor, in dem body gerade ist: im Uebergang die naehere Seite, sonst der naechste geladene Sektor.
-func current_sector(body: Node3D) -> StringName:
-	for g in gates():
-		var p := g.progress_of(body.global_position)
-		if p >= 0.0:
-			return g.sector_a if p < g.length * 0.5 else g.sector_b
+# --- Zonen ---------------------------------------------------------------------
+## Naechster Zonen-Anker (x/z); ausserhalb des Gelaendes (z. B. Prolog) keine Zone.
+func zone_at(pos: Vector3) -> StringName:
+	if _peninsula == null or not _peninsula.contains(pos):
+		return &""
 	var best: StringName
 	var best_d := INF
-	for id: StringName in _loaded:
-		var n := sector_node(id)
-		if n != null and n.global_position.distance_to(body.global_position) < best_d:
-			best_d = n.global_position.distance_to(body.global_position)
-			best = id
+	for s in map.sectors:
+		var d := s.anchor.distance_to(Vector2(pos.x, pos.z))
+		if d < best_d:
+			best_d = d
+			best = s.id
 	return best
 
 
-# --- Streaming-Kette ---------------------------------------------------------
-func _register_gate(gate: SeamlessLoadingGate, link: SectorLink) -> void:
-	if link == null:
-		push_warning("WorldMap: kein Link fuer Uebergang %s" % gate.name)
+## Zone von body; ein Wechsel braucht HYSTERESIS Vorsprung der neuen Zone.
+func current_sector(body: Node3D) -> StringName:
+	var now := zone_at(body.global_position)
+	var was: StringName = _zone_of.get(body, &"")
+	if was != &"" and now != &"" and now != was:
+		var p := Vector2(body.global_position.x, body.global_position.z)
+		if map.sector(was).anchor.distance_to(p) - map.sector(now).anchor.distance_to(p) < HYSTERESIS:
+			return was
+	return now
+
+
+func ground_point(p: Vector3) -> Vector3:
+	return _peninsula.ground_point(p) if _peninsula != null else Vector3(p.x, 0, p.z)
+
+
+func anchor_point(id: StringName) -> Vector3:
+	var a := map.sector(id).anchor
+	return ground_point(Vector3(a.x, 0, a.y))
+
+
+func loaded_sectors() -> Array:
+	return _active.keys()
+
+
+func sector_node(id: StringName) -> Node3D:
+	var n: Node3D = _active.get(id)
+	return n if is_instance_valid(n) else null
+
+
+## Aktiv sein sollen: die Zone jedes Guardians zuerst, dann ihre Nachbarn.
+func wanted_zones() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for g: Node3D in get_tree().get_nodes_in_group("guardian"):
+		var id: StringName = _zone_of.get(g, &"")
+		if id == &"" or out.has(id):
+			continue
+		out.push_front(id)
+		for n in map.neighbors(id):
+			if not out.has(n):
+				out.append(n)
+	return out
+
+
+func _physics_process(_delta: float) -> void:
+	for g: Node3D in get_tree().get_nodes_in_group("guardian"):
+		_track(g)
+	_stream()
+	_keep_creatures_grounded()
+
+
+func _track(g: Node3D) -> void:
+	var id := current_sector(g)
+	if id != _zone_of.get(g, &""):
+		_zone_of[g] = id
+		if id != &"":
+			discover_camp(id)
+	var body := g as CharacterBody3D
+	if body == null or id == &"":
 		return
-	_gates[link] = gate
-	gate.area_loaded.connect(func(end: int, node: Node3D) -> void: _on_sector_loaded(gate.sector_at(end), node))
-	gate.area_unloaded.connect(func(end: int) -> void: _on_sector_unloaded(gate.sector_at(end)))
-	gate.shortcut_opened.connect(func() -> void: _opened[link] = true)
+	if is_locked(id):
+		_push_out(body, id)
+	elif _needs_rescue(body):
+		rescue(body)
+	elif body.is_on_floor():
+		_safe[body] = body.global_position
 
 
-func _on_sector_loaded(id: StringName, node: Node3D) -> void:
-	_loaded[id] = node
-	if _camps.get(id) == CAMP.UNDISCOVERED:
-		discover_camp(id)
+## Nicht mehr gebrauchte Zonen sofort entfernen, fehlende im Budget aufbauen (eigene Zone zuerst).
+func _stream() -> void:
+	var wanted := wanted_zones()
+	for id: StringName in _active.keys():
+		if not wanted.has(id):
+			_deactivate(id)
+	var built := 0
+	for id in wanted:
+		if built >= BUILDS_PER_FRAME:
+			break
+		if not _active.has(id):
+			_activate(id)
+			built += 1
+	_update_preload()
+
+
+func _activate(id: StringName) -> void:
+	var data := map.sector(id)
+	var zone := Node3D.new()
+	zone.name = "Zone_" + String(id)
+	zone.position = anchor_point(id)
+	var spawn := Marker3D.new()
+	spawn.name = "Spawn"
+	spawn.position = ground_point(zone.position + SPAWN_OFFSET) - zone.position
+	zone.add_child(spawn)
+	if data.camp != WorldSectorData.CampKind.NONE:
+		var camp := _camp_scene(data).instantiate() as Node3D
+		camp.name = "Camp"
+		zone.add_child(camp)
+	var spots := spots(id, ZoneProps.count(data) + LootPickup.PER_ZONE + HarvestNode.PER_ZONE, hash(id))
+	ZoneProps.build(zone, data, spots.slice(0, ZoneProps.count(data)))
+	spots = spots.slice(ZoneProps.count(data))
+	LootPickup.scatter(zone, REGION_LOOT.get(data.region, []), spots.slice(0, LootPickup.PER_ZONE), hash(id))
+	HarvestNode.scatter(zone, REGION_HARVEST.get(data.region, []), spots.slice(LootPickup.PER_ZONE), hash(id) + 1)
+	_areas.add_child(zone)
+	_active[id] = zone
 	_apply_camp(id)
-	if map.sector(id) != null:
-		LootPickup.scatter(node, REGION_LOOT.get(map.sector(id).region, []), hash(id))
-		HarvestNode.scatter(node, REGION_HARVEST.get(map.sector(id).region, []), hash(id) + 1)
-	for l in map.links_of(id):
-		if not l.monster_only and gate_for(l) == null:
-			_spawn_gate(l, id)
-	_update_preload()
-	sector_loaded.emit(id, node)
+	sector_loaded.emit(id, zone)
 
 
-func _on_sector_unloaded(id: StringName) -> void:
-	_loaded.erase(id)
-	for l: SectorLink in _gates.keys():
-		var g := gate_for(l)
-		if g == null or not _gate_alive(g):
-			if g != null:
-				g.queue_free()
-			_gates.erase(l)
-	_update_preload()
+func _deactivate(id: StringName) -> void:
+	var zone := sector_node(id)
+	_active.erase(id)
+	if zone != null:
+		_areas.remove_child(zone)
+		zone.queue_free()
 	sector_unloaded.emit(id)
 
 
-func _gate_alive(g: SeamlessLoadingGate) -> bool:
-	for e in [SeamlessLoadingGate.End.A, SeamlessLoadingGate.End.B]:
-		if g.area(e) != null or g.is_loading(e):
-			return true
-	return false
+## Freie, begehbare Bodenpunkte (Welt) in der Zone: ueber Wasser, nicht zu steil, ohne Ueberschneidung
+## mit Gebaeuden/Fels und mit Abstand zueinander (reproduzierbar je seed).
+func spots(id: StringName, count: int, seed_value: int) -> Array[Vector3]:
+	var data := map.sector(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var out: Array[Vector3] = []
+	for i in count * SPOT_TRIES:
+		if out.size() >= count:
+			break
+		var off := Vector2.from_angle(rng.randf() * TAU) * data.radius * rng.randf_range(SPOT_RING.x, SPOT_RING.y)
+		var p := ground_point(Vector3(data.anchor.x + off.x, 0, data.anchor.y + off.y))
+		if _spot_ok(p, out):
+			out.append(p)
+	return out
 
 
-## Uebergang am Exit-Marker "Exits/<Nachbar>" des geladenen Sektors from_id einsetzen (Seite A = from_id).
-func _spawn_gate(link: SectorLink, from_id: StringName) -> void:
-	var gate := make_gate(link, from_id, sector_node(from_id))
-	if gate == null:
-		return
-	_areas.add_child(gate)
-	_register_gate(gate, link)
+func _spot_ok(p: Vector3, taken: Array[Vector3]) -> bool:
+	if p.y < Peninsula.SEA_LEVEL + 0.5 or taken.any(func(t: Vector3) -> bool: return t.distance_to(p) < SPOT_GAP):
+		return false
+	var slope := absf(ground_point(p + Vector3.RIGHT).y - p.y) + absf(ground_point(p + Vector3.BACK).y - p.y)
+	if slope > SPOT_SLOPE:
+		return false
+	var probe := PhysicsShapeQueryParameters3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 1.5
+	probe.shape = shape
+	probe.transform = Transform3D(Basis(), p + Vector3.UP * 2.0)
+	return _areas.get_world_3d().direct_space_state.intersect_shape(probe, 1).is_empty()
 
 
-## Konfiguriertes, am Exit-Marker von from_node ausgerichtetes Gate (noch nicht im Baum).
-func make_gate(link: SectorLink, from_id: StringName, from_node: Node3D) -> SeamlessLoadingGate:
-	var to_id := link.other(from_id)
-	var marker := from_node.get_node_or_null("Exits/" + str(to_id)) as Node3D
-	if marker == null:
-		push_warning("WorldMap: Sektor %s hat keinen Exit-Marker zu %s" % [from_id, to_id])
-		return null
-	var gate := (load(scene_for(link)) as PackedScene).instantiate() as SeamlessLoadingGate
-	gate.name = "Gate_%s_%s" % [from_id, to_id]
-	gate.sector_a = from_id
-	gate.sector_b = to_id
-	gate.scene_a = map.sector(from_id).scene_path
-	gate.scene_b = map.sector(to_id).scene_path
-	gate.block_type = _blocks[link]
-	gate.one_way_from = -1 if not link.one_way or is_shortcut_open(link) else \
-			(SeamlessLoadingGate.End.A if link.from_sector == from_id else SeamlessLoadingGate.End.B)
-	gate.area_a_path = NodePath("../" + str(from_node.name))
-	if _guardian != null:
-		gate.guardian_path = NodePath("../" + str(_areas.get_path_to(_guardian)))
-	var anchor := gate.get_node("EntryAnchor") as Node3D
-	gate.transform = _areas.global_transform.affine_inverse() * marker.global_transform \
-			* anchor.transform.affine_inverse()
-	return gate
-
-
-func scene_for(link: SectorLink) -> String:
-	if link.transition == SectorLink.TransitionType.ROCK_PASS:
-		return ROCK_PASS_SCENES[link.pass_variant]
-	return TRANSITION_SCENES[link.transition]
+func _camp_scene(data: WorldSectorData) -> PackedScene:
+	var path: String = CAMP_SCENES[data.camp]
+	return _preloaded.get(path, load(path))
 
 
 # --- Vorladen ------------------------------------------------------------------
-## Abstand (Schritte ueber offene Spieler-Wege) jedes Areals bis max_depth zum naechsten geladenen Areal.
+## Abstand (Schritte ueber nicht gebannte Zonen) jeder Zone bis max_depth zur naechsten aktiven Zone.
 func distances(max_depth: int) -> Dictionary:
 	var dist := {}
 	var queue: Array[StringName] = []
-	for id: StringName in _loaded:
+	for id: StringName in _active:
 		dist[id] = 0
 		queue.append(id)
 	while not queue.is_empty():
@@ -242,7 +285,7 @@ func distances(max_depth: int) -> Dictionary:
 		if dist[cur] >= max_depth:
 			continue
 		for n in map.neighbors(cur):
-			if not dist.has(n) and block_of(map.link_between(cur, n)) == SectorLink.GateBlockType.NONE:
+			if not dist.has(n) and not is_locked(n):
 				dist[n] = dist[cur] + 1
 				queue.append(n)
 	return dist
@@ -256,69 +299,70 @@ func is_preloading(scene_path: String) -> bool:
 	return _preloading.has(scene_path)
 
 
-## Nachbarn (1 Schritt) mit Sub-Threads, 2 Schritte entfernt nebenbei laden; Fernes freigeben.
+## Lager-Szenen der Zonen bis PRELOAD_DEPTH voraus im Hintergrund laden, fertige abholen.
 func _update_preload() -> void:
-	var wanted := _preload_wanted()
-	for path: String in _preloaded.keys():
-		if not wanted.has(path):
-			_preloaded.erase(path)
+	var wanted := {}
+	for id: StringName in distances(PRELOAD_DEPTH):
+		var s := map.sector(id)
+		if s.camp != WorldSectorData.CampKind.NONE:
+			wanted[CAMP_SCENES[s.camp]] = true
 	for path: String in wanted:
 		if not _preloaded.has(path) and not _preloading.has(path):
-			ResourceLoader.load_threaded_request(path, "", wanted[path] == 1)
+			ResourceLoader.load_threaded_request(path, "", true)
 			_preloading[path] = true
-
-
-## Szenen-Pfad -> Abstand (1..PRELOAD_DEPTH) der vorzuladenden Areale.
-func _preload_wanted() -> Dictionary:
-	var wanted := {}
-	var dist := distances(PRELOAD_DEPTH)
-	for id: StringName in dist:
-		var s := map.sector(id)
-		if dist[id] > 0 and s != null and s.scene_path != "":
-			wanted[s.scene_path] = mini(wanted.get(s.scene_path, PRELOAD_DEPTH), dist[id])
-	return wanted
-
-
-## Fertige Hintergrund-Ladevorgaenge abholen (nur behalten, was noch gebraucht wird).
-func _collect_preloads() -> void:
-	if _preloading.is_empty():
-		return
-	var wanted := _preload_wanted()
 	for path: String in _preloading.keys():
 		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		_preloading.erase(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			var scene := ResourceLoader.load_threaded_get(path)
-			if wanted.has(path):
-				_preloaded[path] = scene
+			_preloaded[path] = ResourceLoader.load_threaded_get(path)
 
 
-# --- Sperren -----------------------------------------------------------------
-## Einbahn-Abkuerzung schon einmal durchquert (Geroell am falschen Eingang weggestossen)?
-func is_shortcut_open(link: SectorLink) -> bool:
-	return _opened.has(link)
+# --- Bann ----------------------------------------------------------------------
+func is_locked(id: StringName) -> bool:
+	return _bann.has(id)
 
 
-func block_of(link: SectorLink) -> SectorLink.GateBlockType:
-	return _blocks.get(link, SectorLink.GateBlockType.NONE)
-
-
-## Story-/Monster-Fortschritt: Sperre aufheben (Daten + ggf. geladenes Gate).
-func unlock_link(link: SectorLink) -> void:
-	if block_of(link) == SectorLink.GateBlockType.NONE:
+## Bann-Nebel ueber der Zone ein-/ausschalten.
+func _set_bann(data: WorldSectorData, on: bool) -> void:
+	if not on:
+		var fog: FogVolume = _bann.get(data.id)
+		if is_instance_valid(fog):
+			fog.queue_free()
+		_bann.erase(data.id)
 		return
-	_blocks[link] = SectorLink.GateBlockType.NONE
-	var g := gate_for(link)
-	if g != null:
-		g.unlock_gate()
-	_update_preload()
-	link_unlocked.emit(link)
+	var fog := FogVolume.new()
+	fog.name = "Bann_" + String(data.id)
+	fog.size = Vector3(data.radius * 2.0, BANN_FOG.x, data.radius * 2.0)
+	fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	var mat := FogMaterial.new()
+	mat.density = BANN_FOG.y
+	mat.albedo = BANN_COLOR
+	fog.material = mat
+	fog.position = anchor_point(data.id)
+	_areas.add_child(fog)
+	_bann[data.id] = fog
 
 
-# --- Freischaltung ------------------------------------------------------------
-## Auftraege (QuestLog) und Spirit-Essenzen (je Guardian) melden Fortschritt -> Sperren pruefen.
+## Weg vom Zonen-Anker stossen (Haken los) – der Bann laesst niemanden hinein.
+func _push_out(body: CharacterBody3D, id: StringName) -> void:
+	var away := body.global_position - anchor_point(id)
+	var dir := Vector2(away.x, away.z).normalized()
+	if body is GuardianController:
+		for h: GrappleHook in (body as GuardianController).hooks:
+			h.release()
+	body.velocity = Vector3(dir.x * BANN_PUSH.x, BANN_PUSH.y, dir.y * BANN_PUSH.x)
+
+
+func unlock_zone(id: StringName) -> void:
+	if not is_locked(id):
+		return
+	_set_bann(map.sector(id), false)
+	zone_unlocked.emit(id)
+
+
+## Auftraege (QuestLog) und Spirit-Essenzen (je Guardian) melden Fortschritt -> Bann pruefen.
 ## Deferred: QuestLog und Guardians sind erst nach ihrem _ready in ihren Gruppen.
 func _connect_progress() -> void:
 	var q := _quest_log()
@@ -345,55 +389,44 @@ func essence_count() -> int:
 	return best
 
 
-## Bedingung der Sperre erfuellt? Ohne Bedingung nie (nur per unlock_link, z. B. Story-Skript).
-## Ohne QuestLog zaehlt nur die Essenz-Bedingung (wie Ecosystem bei den Bossen).
-func unlock_condition_met(link: SectorLink) -> bool:
-	if not link.has_unlock_condition():
-		return false
+## Bann-Bedingung erfuellt? Ohne QuestLog zaehlt nur die Essenz-Bedingung (wie Ecosystem bei den Bossen).
+func unlock_condition_met(data: WorldSectorData) -> bool:
 	var q := _quest_log()
-	if link.unlock_quest != "" and q != null and q.state(link.unlock_quest) != QuestLog.State.DONE:
+	if data.lock_quest != "" and q != null and q.state(data.lock_quest) != QuestLog.State.DONE:
 		return false
-	return essence_count() >= link.unlock_essences
+	return essence_count() >= data.lock_essences
 
 
 func refresh_unlocks() -> void:
-	for l in map.links:
-		if block_of(l) != SectorLink.GateBlockType.NONE and unlock_condition_met(l):
-			unlock_link(l)
+	for s in map.sectors:
+		if is_locked(s.id) and unlock_condition_met(s):
+			unlock_zone(s.id)
 
 
-# --- Absturz-Rettung ----------------------------------------------------------
-func _physics_process(_delta: float) -> void:
-	if _loaded.is_empty():
+# --- Rettung -------------------------------------------------------------------
+func _needs_rescue(body: Node3D) -> bool:
+	var p := body.global_position
+	return p.y < Peninsula.SEA_LEVEL - DROWN_DEPTH or p.y < ground_point(p).y - FALL_MARGIN
+
+
+## Tiere, die unter das Gelaende geraten (Schub, Ruckler), zurueck auf den Boden.
+func _keep_creatures_grounded() -> void:
+	if _peninsula == null:
 		return
-	var limit := fall_limit()
-	for g in get_tree().get_nodes_in_group("guardian"):
-		var body := g as CharacterBody3D
-		if body == null:
+	for c: Node3D in get_tree().get_nodes_in_group("creature") + get_tree().get_nodes_in_group("big_monster"):
+		var ground := ground_point(c.global_position)
+		if not _peninsula.contains(c.global_position) or c.global_position.y > ground.y - FALL_MARGIN:
 			continue
-		if body.global_position.y < limit:
-			rescue(body)
-		elif body.is_on_floor():
-			_safe[body] = body.global_position
+		c.global_position = ground + Vector3.UP
+		if c is CharacterBody3D:
+			(c as CharacterBody3D).velocity = Vector3.ZERO
 
 
-## Unterhalb dieser Hoehe ist man aus der Welt gefallen (tiefster geladener Boden - FALL_MARGIN).
-func fall_limit() -> float:
-	var low := INF
-	for id: StringName in _loaded:
-		var n := sector_node(id)
-		if n != null:
-			low = minf(low, n.global_position.y)
-	for g in gates():
-		low = minf(low, g.lowest_floor_y())
-	return low - FALL_MARGIN
-
-
-## Zurueck auf die letzte sichere Bodenposition (liegt dort kein Boden mehr: Spawn des aktuellen Sektors).
+## Zurueck auf die letzte sichere Bodenposition (liegt dort kein Boden mehr: Spawn der Zone).
 func rescue(body: CharacterBody3D) -> void:
 	var target: Vector3 = _safe.get(body, Vector3.INF)
 	if target == Vector3.INF or not _has_ground(body, target):
-		target = _spawn_point(current_sector(body))
+		target = spawn_point(current_sector(body))
 	if body is GuardianController:
 		for h: GrappleHook in (body as GuardianController).hooks:
 			h.release()
@@ -402,19 +435,16 @@ func rescue(body: CharacterBody3D) -> void:
 	body.reset_physics_interpolation()
 
 
-## Wiedereinstieg nach dem Tod: Spawn des Sektors, in dem man gefallen ist (INF = kein Sektor geladen).
+## Wiedereinstieg nach dem Tod: Spawn der Zone, in der man gefallen ist (INF = keine Zone).
 func death_point(body: Node3D) -> Vector3:
-	if _loaded.is_empty():
-		return Vector3.INF
-	return _spawn_point(current_sector(body))
+	var id := current_sector(body)
+	return spawn_point(id) if id != &"" else Vector3.INF
 
 
-func _spawn_point(id: StringName) -> Vector3:
-	var sector := sector_node(id)
-	if sector == null:
-		sector = sector_node(_loaded.keys()[0])
-	var spawn := sector.get_node_or_null("Spawn") as Node3D
-	return (spawn.global_position if spawn != null else sector.global_position) + Vector3.UP * SPAWN_LIFT
+func spawn_point(id: StringName) -> Vector3:
+	if id == &"":
+		id = map.start_sector
+	return ground_point(anchor_point(id) + SPAWN_OFFSET) + Vector3.UP * SPAWN_LIFT
 
 
 func _has_ground(body: CharacterBody3D, pos: Vector3) -> bool:
@@ -466,20 +496,20 @@ func is_camp_built(id: StringName) -> bool:
 	return camp_state(id) >= CAMP.TIER_1
 
 
-## Camp-Prefab im geladenen Sektor erst ab TIER_1 sichtbar/aktiv (inkl. SafeZone und Collision).
+## Camp-Prefab einer aktiven Zone erst ab TIER_1 sichtbar/aktiv (inkl. SafeZone und Collision).
 func _apply_camp(id: StringName) -> void:
 	var node := sector_node(id)
 	if node != null:
 		apply_camp_state(node, is_camp_built(id))
 
 
-func apply_camp_state(sector: Node3D, built: bool) -> void:
-	var camp := sector.get_node_or_null("Camp") as Node3D
+func apply_camp_state(zone: Node3D, built: bool) -> void:
+	var camp := zone.get_node_or_null("Camp") as Node3D
 	if camp == null:
 		return
 	camp.visible = built
 	camp.process_mode = Node.PROCESS_MODE_INHERIT if built else Node.PROCESS_MODE_DISABLED
-	# process_mode/visible schalten CSG-Collision nicht ab -> sonst unsichtbare Waende (Einbahn-Gefuehl).
+	# process_mode/visible schalten CSG-Collision nicht ab -> sonst unsichtbare Waende.
 	for csg: CSGShape3D in camp.find_children("*", "CSGShape3D", true, false):
 		if csg.is_root_shape():
 			csg.use_collision = built
@@ -498,17 +528,16 @@ func can_fast_travel(guardian: Node3D, camp_id: StringName) -> bool:
 
 
 func has_supply_route() -> bool:
-	var q := get_tree().get_first_node_in_group("quest_log") as QuestLog
+	var q := _quest_log()
 	return q == null or q.level("transport") > 0
 
 
-## Startet das asynchrone Laden des Ziel-Lagers; Ankunft per fast_travel_finished.
+## Startet die Reise; die Ankunft folgt, sobald die Lager-Szene geladen ist (fast_travel_finished).
 func fast_travel(guardian: Node3D, camp_id: StringName) -> bool:
 	if not can_fast_travel(guardian, camp_id):
 		return false
 	_travel_target = camp_id
 	_travel_guardian = guardian
-	ResourceLoader.load_threaded_request(map.sector(camp_id).scene_path)
 	return true
 
 
@@ -517,37 +546,28 @@ func is_fast_travelling() -> bool:
 
 
 func _process(_delta: float) -> void:
-	_collect_preloads()
 	if _travel_target == &"":
 		return
-	var path := map.sector(_travel_target).scene_path
-	var status := ResourceLoader.load_threaded_get_status(path)
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	var path: String = CAMP_SCENES[map.sector(_travel_target).camp]
+	if not _preloaded.has(path):
+		if not _preloading.has(path):
+			ResourceLoader.load_threaded_request(path, "", true)
+			_preloading[path] = true
 		return
-	var id := _travel_target
+	arrive(_travel_target, _travel_guardian)
+
+
+## Guardian an den Spawn der Zone setzen; die Zone selbst wird dafuer sofort aufgebaut.
+func arrive(id: StringName, g: Node3D) -> void:
 	_travel_target = &""
-	if status != ResourceLoader.THREAD_LOAD_LOADED:
-		push_error("WorldMap: %s konnte nicht geladen werden" % path)
-		return
-	_arrive(id, (ResourceLoader.load_threaded_get(path) as PackedScene).instantiate() as Node3D)
-
-
-## Alte Areale + Uebergaenge sofort aus dem Baum nehmen, Ziel im Ursprung aufbauen, Guardian an Spawn.
-func _arrive(id: StringName, node: Node3D) -> void:
-	for n: Node in _loaded.values() + _gates.values():
-		if is_instance_valid(n):
-			_areas.remove_child(n)
-			n.queue_free()
-	_loaded.clear()
-	_gates.clear()
-	_areas.add_child(node)
-	_on_sector_loaded(id, node)
-	var g := _travel_guardian
+	if not _active.has(id):
+		_activate(id)
 	if g is GuardianController:
 		for h: GrappleHook in (g as GuardianController).hooks:
 			h.release()
 		(g as GuardianController).velocity = Vector3.ZERO
-	var spawn := node.get_node_or_null("Spawn") as Node3D
-	g.global_position = (spawn.global_position if spawn != null else node.global_position) + Vector3.UP * SPAWN_LIFT
+	g.global_position = spawn_point(id)
 	g.reset_physics_interpolation()
+	_zone_of[g] = id
+	discover_camp(id)
 	fast_travel_finished.emit(id)

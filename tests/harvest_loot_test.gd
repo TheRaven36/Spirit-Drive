@@ -128,15 +128,14 @@ func _test_harvest() -> void:
 			"+%d Heilkraut im Rucksack" % HarvestNode.AMOUNT)
 	_check(not is_instance_valid(node), "Erntestelle verschwunden")
 	_check(hud._loot.has("heilkraut"), "Loot-Meldung fuer die Ernte")
-	var sector := Node3D.new()
-	var exits := Node3D.new()
-	exits.name = "Exits"
-	sector.add_child(exits)
-	exits.add_child(Marker3D.new())
-	HarvestNode.scatter(sector, ["eisenerz"], 1)
-	_check(sector.get_child_count() == 2 and (sector.get_child(1) as HarvestNode).item == "eisenerz",
-			"scatter: eine Erntestelle je Exit")
-	sector.free()
+	var zone := Node3D.new()
+	zone.position = Vector3(10, 0, 0)
+	var spots: Array[Vector3] = [Vector3(12, 1, 0), Vector3(10, 1, 4)]
+	HarvestNode.scatter(zone, ["eisenerz"], spots, 1)
+	_check(zone.get_child_count() == 2 and (zone.get_child(0) as HarvestNode).item == "eisenerz"
+			and (zone.get_child(1) as Node3D).position == Vector3(0, 1, 4),
+			"scatter: eine Erntestelle je Platz (zonen-lokal)")
+	zone.free()
 
 
 ## Material ganz aus Rucksack und Truhe nehmen (definierter Ausgangsstand).

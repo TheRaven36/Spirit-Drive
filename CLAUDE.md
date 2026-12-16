@@ -7,26 +7,22 @@ Ablauf, Branches, Release und Checks: [docs/WORKFLOW.md](docs/WORKFLOW.md) – g
 ## Projektstruktur
 ```
 scenes/main.tscn            Hauptszene (F5): world.tscn mit aktivem Prolog (Areas/Prologue.start_active)
-scenes/world.tscn           Welt: Guardian, HUDs, Licht, Areas (Hoehle, Tunnel, Prolog inaktiv), WorldMap,
+scenes/world.tscn           Welt: Peninsula (statische Landzunge), Guardian (Start im Vorhof), HUDs, Licht,
+                            Areas (Zonen-Inhalt + Prolog inaktiv), WorldMap (Zonen-Streamer),
                             Map (MiniMap unten rechts + FullMap-Overlay auf M), QuestLog, Garden,
                             DayNightCycle, StoryHUD (Uhr + Auftrag + Prolog), Ecosystem
-scenes/test_arena.tscn      Hoehlen-Arena (Areal, wird vom Tunnel ent-/geladen)
+scenes/test_arena.tscn      Hoehlen-Arena (nur in training_cave.tscn)
+scenes/training_cave.tscn   Testszene: world.tscn ohne Landzunge/Streamer, mit Hoehlen-Arena (Bewegung/Kampf-Tests)
 scenes/homebase_outpost.tscn  Camp-Prefab der Aussenlager: SafeZone, Zimmer (Truhe + Ausruestungsstand), Schrein (Altar),
                             Schmied, Haendler, Garten (Gaertner), Auftragstafel
-scenes/homebase_sanctuary.tscn  HQ-Sanctuary (Camp im HQ): ganzer Sektor = SafeZone, je Station ein eigenes
+scenes/homebase_sanctuary.tscn  HQ-Sanctuary (Camp der Zuflucht): ganzer Platz = SafeZone, je Station ein eigenes
                             Ruinen-Gebaeude (Guardian-Halle, Schrein, Schmiede, Markthalle, Garten) um einen Platz
-scenes/organic_transition_tunnel.tscn  3D-Grapple-Tunnel mit asynchronem Loading Gate
 scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn, brazier_fire.tscn = Feuer + Licht)
 scenes/spirits/spirit_entity.tscn  Feld-Spirit (Geist: durchsichtiger Leib + Schweif, Aura-Shader, Funken, Licht; Hitbox)
 scenes/ui/minimal_hud.tscn  Minimal-HUD (Haken-Klammern am Fadenkreuz, Tempo + HP unten Mitte, Spirit-Slots,
                             Uebersicht auf Tab/+: Tastenbelegung + Status + Live-Werte)
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
-scenes/areas/               Streamfaehige Areale (keine Megaszene); prologue.tscn = Prolog-Areal
-scenes/areas/world/         Whitebox-Sektoren der Kathedralen-Karte (hq.tscn = HQ mit Homebase-Prefab als Camp;
-                            Vorhof/Kirchenschiff/Dach/Friedhof, Felsspirale + Hand, Kueste/Fluss/Wald;
-                            Boss-Reviere mit Retreats/ = Rueckzugs-Ausbuchtungen)
-scenes/transitions/         rock_pass_{canyon,gorge,serpentine,steep}.tscn (Pass-Varianten),
-                            sloped_cave_shortcut.tscn, long_trail_transition.tscn (langer RockPass)
+scenes/areas/prologue.tscn  Prolog-Areal (eigener ummauerter Hof abseits der Landzunge)
 scripts/
   guardian_controller.gd    Spieler: Movement, Wall-Run, Slam (Strg/B), Ausklinken mit Schwung, Seilphysik, Kamera (Wackeln/FOV-Kick/Schraeglage),
                             Auto-Schlag beim Anflug, Durchschnitt, Seil-Optik (Hakenflug, Welle, Durchhang)
@@ -47,23 +43,21 @@ scripts/
                             Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades); Daten:
                             Material-Kategorien, Kraut-Wirkungen, Alchemie-Rezepte, Waffen-Pfade (Tempo/Wucht)
-  organic_transition_tunnel.gd  Tunnel: CSG-Roehre + Felsvorspruenge (extends SeamlessLoadingGate)
-  world/                    SeamlessLoadingGate (async Laden/Entladen, Exit-Marker, Sperren als Felssturz an beiden
-                            Eingaengen, Einbahn-Geroell (von innen weggestossen -> beidseitig offen), Torrahmen,
-                            Ziel erst grob, Details ab detail_fraction), RockPassTransition (Varianten per
-                            Szene, hohe Waende + unsichtbare Decke), SlopedCaveShortcut,
-                            WhiteboxSector (Grundriss je layout: Saeulen, Kirchenschiff, Vorhof, Friedhof,
-                            Wald, Kueste mit Felstor, Wrackbucht (Schiffswrack), Fluss mit Wasserfall,
-                            Felsspirale, Hand, Dach; Wasser (Wellen, Schaum, Stroemung), Kathedralen-Silhouette ohne
-                            Nebel, Felsbogen mit Hand in Weltachsen, Fassade hinter dem Vorhof,
-                            Fenster/Fensterrose/Lichtkegel im Kirchenschiff, Spiralgrat-Bogen, Hand greift den Kern;
-                            Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
-                            hohe Randwaende, Torsturz, Decke auf BOUNDARY_LAYER, Ausbuchtungen),
-                            WorldMapData/WorldSectorData (LOOP_THEMES, SPOT_TAGS)/SectorLink (Graph-Daten,
-                            Freischalt-Bedingungen), WorldMapManager (Uebergaenge setzen/freigeben, Sperren +
-                            refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot, Vorladen bis 2 Schritte),
-                            LootPickup (Material draussen; drop: Beute faellt zu Boden), HarvestNode (Erntestelle:
-                            Kraut/Erz/Kristall, [F] + Messer -> Ernte-Hocke), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
+  world/                    Peninsula (statische Landzunge: gebackene Hoehenkarte + HeightMapShape3D, Plateau,
+                            Hals, Festland, Steilkueste, Osthang, Fluss, Meer, Decke; height_at/ground_point),
+                            Cathedral (fest auf dem Plateau: Schiff mit Pfeilern/Spitzboegen, Seitenschiffe,
+                            Strebebogen, Daecher (verbrannte Joche offen), Fassade + Tuerme, Fensterrose, Truemmer),
+                            RockArch (organischer Felsarm: verankerter Fuss, Stuetzwurzel, Hand mit Klauen ueber
+                            dem Dach), OrganicMesh (Roehren/Brocken, facettiert), BoxCluster (Quader-Cluster als ein
+                            Body: Prolog-Hof, Zuflucht-Ruinen), ZoneProps (Baeume/Felsen/Saeulenstuempfe je Zone
+                            als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
+                            Rueckzugsplaetze, Bann; LOOP_THEMES, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
+                            Bresche, Ufer, Klippe, Felsrippe), WorldMapManager (Zonen-Streamer: Voronoi-Zonen mit
+                            Hysterese, aktuelle Zone + Nachbarn aktiv, 1 Aufbau/Frame, Lager-Szenen vorladen,
+                            Bann (Nebelwand + Rueckstoss), Rettung aus Meer/Tiefe, Tiere auf dem Boden halten,
+                            Lager, Schnellreise, Loot), LootPickup (Material draussen; drop: Beute faellt zu Boden),
+                            HarvestNode (Erntestelle: Kraut/Erz/Kristall, [F] + Messer -> Ernte-Hocke),
+                            DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
   homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
                             MultiMesh), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
@@ -75,7 +69,7 @@ scripts/
   ui/                       MinimalHUD + Widgets (HookIndicator, SpiritSlot),
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             HealthBar3D (Lebensbalken ueber Gegnern, Billboard-Shader + Nachlauf),
-                            MiniMap (Welt-Graph: Ausschnitt um den Sektor oder ganze Karte),
+                            MiniMap (Zonen-Karte: Ausschnitt um die Zone oder ganze Landzunge),
                             StoryHUD + DayClock (kompakte Uhr + Auftrag oben rechts, Abgabe-Hinweis gold,
                             Loot-Meldungen "+1 Stein (11)", Prolog-/Tod-Zeilen)
   prologue/                 Prologue (Portal-Schluessel, Ruine, Guardian-Geschirr, Statuen + Konfrontationen,
@@ -85,29 +79,32 @@ scripts/
                             Sturzflug, Luft-Beschuss, Konter, Grapple-Reaktion), MomentumShot (Fernkampf-
                             Projektil, nimmt Momentum), BigMonster (extends TrainingGiant: Alpha/Boss mit
                             Ruestungszonen, Ruf + Aura, Jagd, Schlag, Rueckzug/Ruhe), Ecosystem (Welt-Zustand:
-                            Population, Besiedlung je Sektor, Boss-Freischaltung, Essenz, ruhende Monster)
+                            Population, Besiedlung je Zone, Boss-Freischaltung, Essenz, ruhende Monster)
   test_arena.gd             Geschlossene Greybox-Hoehle (MultiMesh je Form, ein StaticBody3D),
                             Stalagmiten/Stalaktiten/Mega-Saeulen, 3 Elementar-Riesen
                             (Feuer 1.0x, Wasser 1.4x, Erde 2.0x)
   training_dummy.gd         Trainings-Ziel
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
-data/world/                 cathedral_world.tres (Welt-Graph der Kathedralen-Karte), hardcore_contrast_map.tres (Platzhalter)
+data/world/                 cathedral_world.tres (11 Zonen der Landzunge + Uebergaenge), hardcore_contrast_map.tres (Platzhalter)
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger inkl. Riesenlibelle, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
-assets/shaders              health_bar, world_stone (Welt-Stein aller Greybox-Geometrie), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
+assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/build_peninsula.gd)
+assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen), terrain (Gelaende: Gras/Fels/Sand
+                            per Hoehenkarte), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
                             Wasserlinie, Stroemung, Wasserfall)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)
+tools/build_peninsula.gd    Backt die Hoehenkarte der Landzunge (nach jeder Aenderung an Peninsula-Formen/FLATS)
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
 tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
-tests/tunnel_test.gd          Tunnel: Geometrie, asynchrones Laden/Entladen in beide Richtungen
-tests/world_map_test.gd       Kathedralen-Graph + Grundrisse + Details (Kathedrale, Felsbogen, Kueste, Fluss), Sperren, Lager/Schnellreise, Streaming-Kette, Vorladen
-tests/transition_test.gd      Alle Verbindungen beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg
+tests/world_test.gd           Landzunge: Kathedrale + Felsbogen genau einmal fest, verankert, keine Kasten-Raeume,
+                            Zonen-Graph, begehbare Uebergaenge, Sichtlinien, Zonenwechsel <= 200 ms, Hysterese,
+                            Bann, Rettung, Tiere auf dem Boden
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)
 tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise
 tests/garden_test.gd          Garten: 2-Auftraege-Takt, Aussenwelt-Zeit, Dung, Stadien, Gaertner
@@ -117,9 +114,7 @@ tests/squad_command_test.gd   Befehlsrat: Unterstuetzen (Lock/Grapple/Messer), A
 tests/status_climate_test.gd  Status-Zustaende, Combos, Visuals, Hitze-/Kaelte-Stufen, Konter
 tests/fauna_test.gd           Fauna-Katalog, neutrale Tiere, Rudel-Profile, Rudel-Alarm, Alpha-Jagd
 tests/big_monster_test.gd     Ruestungszonen/Armor-Break/Essenz, Ruf + Aura, Add-Limit, Unterbrechen, Schlag, Rueckzug
-tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedlung, monster_only-Rueckzug
-tests/world_bounds_test.gd    Gebiets-Themen, aeussere Nischen, Arena-Ausbuchtungen, Freischaltung,
-                            Pass-Formen, Strahl-Sonden (lueckenlose Weltgrenze), Decke, Absturz-Rettung
+tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedlung, Rueckzug/Territoriumswechsel
 tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
 tests/health_bar_test.gd      Lebensbalken: Abzug pro Treffer, Ruestung, neutrale Tiere, Nachlauf-Segment
@@ -155,9 +150,9 @@ docs/WORKFLOW.md, docs/PATCHNOTES.md
 1. `godot --headless --path . --import` und erzeugte `.uid`-Dateien mitcommitten.
 2. Alle Suites in `tests/` muessen Exit-Code 0 liefern:
    `godot --headless --path . --script res://tests/<suite>.gd` fuer movement_smoke_test,
-   spirit_system_test, spirit_entity_test, homebase_test, tunnel_test, world_map_test, transition_test,
+   spirit_system_test, spirit_entity_test, homebase_test, world_test,
    minimap_test, base_progress_test, garden_test, day_night_test, spirit_circles_test,
-   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test, world_bounds_test,
+   squad_command_test, status_climate_test, fauna_test, big_monster_test, ecosystem_test,
    prologue_test, flying_enemy_test, health_bar_test, guardian_feel_test, harvest_loot_test.
 3. Eintrag in `docs/PATCHNOTES.md` (neueste oben).
 4. Nur auf `Robin-Branch` committen und pushen; `main` nur nach Robins Freigabe.

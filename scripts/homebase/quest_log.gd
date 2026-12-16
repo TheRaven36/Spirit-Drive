@@ -19,7 +19,7 @@ enum Kind { MAIN, SIDE }
 ##        unlocks [Infrastruktur, Stufe], reward Gold}. Reihenfolge = Anzeige-Reihenfolge.
 const QUESTS := {
 	"arrival": {"kind": Kind.MAIN, "name": "Erwachen", "giver": "",
-		"text": "Folge dem Tunnel zu dem, was von der Basis uebrig ist.",
+		"text": "Folge dem Hals der Landzunge zu dem, was von der Basis uebrig ist.",
 		"requires": [], "reach": "hq", "unlocks": [], "reward": 0},
 	"own_room": {"kind": Kind.MAIN, "name": "Ein Dach ueber dem Kopf", "giver": "Altes Lagerbuch",
 		"text": "Zimmer mit Truhe und Ausruestungsstand wieder herrichten.",

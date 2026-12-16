@@ -233,7 +233,7 @@ armor_zones = {
 add_species = &"strudelmolch"
 call_cooldown = 20.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"river_bend"])
+home_sectors = Array[StringName]([&"river"])
 
 [sub_resource type="Resource" id="Resource_8ppr0"]
 script = ExtResource("1_d6c2m")
@@ -261,7 +261,7 @@ armor_zones = {
 add_species = &"felskraller"
 call_cooldown = 20.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"arc_spiral"])
+home_sectors = Array[StringName]([&"arc"])
 
 [sub_resource type="Resource" id="Resource_1ljs1"]
 script = ExtResource("1_d6c2m")
@@ -289,7 +289,7 @@ armor_zones = {
 add_species = &"dornhuepfer"
 call_cooldown = 20.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"moss_hollow"])
+home_sectors = Array[StringName]([&"forest"])
 
 [sub_resource type="Resource" id="Resource_bypox"]
 script = ExtResource("1_d6c2m")
@@ -319,7 +319,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"roof"])
+home_sectors = Array[StringName]([&"nave"])
 boss_order = 1
 unlock_quest = "arrival"
 
@@ -353,7 +353,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 2.2
-home_sectors = Array[StringName]([&"tide_marsh"])
+home_sectors = Array[StringName]([&"estuary"])
 boss_order = 2
 unlock_quest = "forge"
 
@@ -386,7 +386,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"arc_hand"])
+home_sectors = Array[StringName]([&"arc"])
 boss_order = 3
 
 [sub_resource type="Resource" id="Resource_iy8e1"]
@@ -453,7 +453,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 2.2
-home_sectors = Array[StringName]([&"graveyard"])
+home_sectors = Array[StringName]([&"forecourt"])
 boss_order = 5
 
 [sub_resource type="Resource" id="Resource_x7r21"]
@@ -486,7 +486,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 2.2
-home_sectors = Array[StringName]([&"cliff_path"])
+home_sectors = Array[StringName]([&"descent"])
 boss_order = 6
 
 [sub_resource type="Resource" id="Resource_u7coj"]
@@ -518,7 +518,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"root_forest"])
+home_sectors = Array[StringName]([&"forest"])
 boss_order = 7
 unlock_quest = "forge_3"
 
@@ -552,7 +552,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 2.2
-home_sectors = Array[StringName]([&"wreck_cove"])
+home_sectors = Array[StringName]([&"coast"])
 boss_order = 8
 
 [sub_resource type="Resource" id="Resource_ni3m8"]
@@ -584,7 +584,7 @@ adds_per_call = 3
 max_adds_in_room = 8
 call_cooldown = 16.0
 call_channel_time = 1.6
-home_sectors = Array[StringName]([&"wind_eyrie"])
+home_sectors = Array[StringName]([&"north"])
 boss_order = 9
 
 [sub_resource type="Resource" id="Resource_flyfire"]

@@ -20,7 +20,7 @@ const WEATHER_NAMES := ["Klar", "Bewoelkt", "Nebel", "Regen", "Sturm"]
 ## Beginn (Stunde) von DAWN, DAY, DUSK, NIGHT.
 const PHASE_START := [5.0, 7.0, 18.0, 20.0]
 const WEATHER_WEIGHTS := [5.0, 3.0, 2.0, 2.0, 1.0]
-const WEATHER_FOG := [0.0025, 0.004, 0.02, 0.008, 0.012]
+const WEATHER_FOG := [0.0005, 0.0009, 0.006, 0.002, 0.003]
 const WEATHER_LIGHT := [1.0, 0.75, 0.6, 0.55, 0.4]
 ## Monster-Faktoren je Phase und Wetter (multipliziert): spawn, aggression, sight.
 const MONSTER_PHASE := [

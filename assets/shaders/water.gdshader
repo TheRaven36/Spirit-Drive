@@ -69,6 +69,9 @@ void fragment() {
 	foam = max(foam, contact * level * (0.6 + 0.4 * grain));
 	vec2 stretch = abs(flow.x) > abs(flow.y) ? vec2(0.12, 0.5) : vec2(0.5, 0.12);
 	foam = max(foam, foam_base * mix(0.3, 1.0, smoothstep(0.3, 0.7, noise(p * stretch))));
+	// Steiles Wasser (Wasserfall-Stueck eines Flussbands) schaeumt von selbst.
+	float steep = 1.0 - abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	foam = max(foam, smoothstep(0.3, 0.7, steep) * mix(0.5, 1.0, noise(p * stretch)));
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(water_color.rgb, foam_color, foam);

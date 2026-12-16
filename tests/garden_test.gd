@@ -7,7 +7,7 @@ extends SceneTree
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
 const ST := Garden.Stage
-const BASE_POS := Vector3(400, 0, 0)
+const BASE_POS := Vector3(3000, 0, 0)
 
 var _fails := 0
 var world: Node
@@ -76,6 +76,9 @@ func _test_quest_rhythm() -> void:
 
 func _test_outdoor_time() -> void:
 	print("Freie Jagd: Aussenwelt-Zeit")
+	g.global_position = BASE_POS + Vector3(0, 1.2, -60)  # Start in der Zuflucht (SafeZone) -> raus
+	g.reset_physics_interpolation()
+	await _frames(4)
 	garden.plant(0, "glutbeere")
 	_check(not ql.has_active_quests() and garden.counts_outdoor_time(), "draussen ohne Auftrag: Zeit zaehlt")
 	cycle.advance(garden.outdoor_days_per_quest * 0.5)

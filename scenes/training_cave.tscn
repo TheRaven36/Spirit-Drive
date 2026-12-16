@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/world.tscn" id="1_world"]
+[ext_resource type="PackedScene" path="res://scenes/test_arena.tscn" id="2_arena"]
+
+[node name="World" instance=ExtResource("1_world")]
+
+[node name="Peninsula" parent="." index="0"]
+process_mode = 4
+visible = false
+
+[node name="TestArena" parent="Areas" instance=ExtResource("2_arena")]
+
+[node name="WorldMap" parent="." index="2"]
+process_mode = 4
+
+[node name="Guardian" parent="." index="9"]
+position = Vector3(0, 1.2, 0)

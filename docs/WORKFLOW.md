@@ -37,13 +37,10 @@ godot --headless --path . --script res://tests/movement_smoke_test.gd
 godot --headless --path . --script res://tests/spirit_system_test.gd
 # Feld-Spirit-KI (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/spirit_entity_test.gd
-# Homebase-Stationen + Tunnel-Loading-Gate (Exit-Code 0 = ok)
+# Homebase-Stationen (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/homebase_test.gd
-godot --headless --path . --script res://tests/tunnel_test.gd
-# Kathedralen-Karte: Graph, Sperren, Lager, Schnellreise, Streaming-Kette, Vorladen (Exit-Code 0 = ok)
-godot --headless --path . --script res://tests/world_map_test.gd
-# Uebergaenge: beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg (Exit-Code 0 = ok)
-godot --headless --path . --script res://tests/transition_test.gd
+# Landzunge: feste Landmarken, Zonen-Graph, Uebergaenge, Sichtlinien, Zonenwechsel <= 200 ms, Bann, Rettung (Exit-Code 0 = ok)
+godot --headless --path . --script res://tests/world_test.gd
 # Minimap: Layout, Ausschnitt, Spieler-Punkt, Vollkarte (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/minimap_test.gd
 # Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise, Loot (Exit-Code 0 = ok)
@@ -62,10 +59,8 @@ godot --headless --path . --script res://tests/status_climate_test.gd
 godot --headless --path . --script res://tests/fauna_test.gd
 # Gross-Monster: Ruestungszonen, Armor-Break, Ruf/Aura, Add-Limit, Unterbrechen, Rueckzug (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/big_monster_test.gd
-# Oekosystem: 9 Bosse + Freischaltung, Essenz, Population, Besiedlung, monster_only-Rueckzug (Exit-Code 0 = ok)
+# Oekosystem: 9 Bosse + Freischaltung, Essenz, Population, Besiedlung, Rueckzug/Territoriumswechsel (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/ecosystem_test.gd
-# Weltstruktur + Weltgrenzen: Themen, Nischen, Freischaltung, Pass-Formen, Strahl-Sonden, Absturz (Exit-Code 0 = ok)
-godot --headless --path . --script res://tests/world_bounds_test.gd
 # Prolog: Portal-Schluessel, Ruine, Guardian-Geschirr, Spirit-Statuen + Konfrontationen, Ausgang (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/prologue_test.gd
 # Fliegende Gegner: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion (Exit-Code 0 = ok)
@@ -101,10 +96,9 @@ godot --headless --path . --script res://tests/harvest_loot_test.gd
 
 ## Projektstruktur
 ```
-scenes/          Szenen (.tscn); scenes/areas/ = streamfähige Areale
-scenes/areas/world/  Whitebox-Sektoren der Kathedralen-Karte
+scenes/          Szenen (.tscn); world.tscn = Landzunge (statisch) + Zonen-Streamer
 scenes/areas/prologue.tscn  Prolog-Areal (Start ueber scenes/main.tscn)
-scenes/transitions/  Felspass-Varianten, abfallende Hoehlen-Abkuerzung, langer Weg
+scenes/training_cave.tscn   Hoehlen-Arena als Testszene (Bewegung/Kampf ohne Landzunge)
 scenes/ui/       HUD-Szenen (minimal_hud.tscn)
 scripts/         GDScript-Logik (Guardian, Injects, Mobs …)
 scripts/spirits/ Spirit-Daten, Faehigkeiten, Roster-Komponente, Feld-Avatar
@@ -115,7 +109,8 @@ data/spirits/    Die 9 Basis-Spirits (.tres) inkl. Faehigkeiten-Pools
 data/world/      Welt-Graph (cathedral_world.tres) + Hardcore-Platzhalter
 data/ecosystem/  fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger, Alphas, 9 Spirit-Hauptbosse)
 assets/          shaders/, models/ (guardian.glb), textures/ …
-tools/           build_guardian_model.gd (erzeugt guardian.glb), UID-Fix
+tools/           build_guardian_model.gd (erzeugt guardian.glb), build_peninsula.gd (backt die
+                 Hoehenkarte assets/world/peninsula_height.res nach jeder Gelaende-Aenderung), UID-Fix
 tests/           Headless-Tests
 docs/            WORKFLOW.md, PATCHNOTES.md
 ```
@@ -123,6 +118,8 @@ docs/            WORKFLOW.md, PATCHNOTES.md
 ## Performance-Regeln
 - Umgebung, Props, Mob-Schwärme: **MultiMeshInstance3D** statt vieler Einzel-Meshes (Draw Calls minimal).
 - Statische Kollision eines Clusters: ein `StaticBody3D` mit mehreren Shapes statt vieler Bodies.
-- Welt modular in streamfähigen Arealen (`scenes/areas/`), keine monolithische Megaszene.
+- Welt: Landmarken + Gelaende sind statisch (eine Hoehenkarte, ein HeightMapShape3D, Kathedrale/Felsbogen
+  fest verortet, nie verschoben). Gestreamt wird nur der Zonen-Inhalt (Lager, Props, Loot, Tiere):
+  aktuelle Zone + Nachbarn, hoechstens eine Zone pro Frame aufbauen (Ziel: Wechsel <= 200 ms, kein Ruckeln).
 - Physics-Interpolation ist aktiv: Bewegung in `_physics_process`, Kamera/Visuals in `_process`
   über `get_global_transform_interpolated()`.

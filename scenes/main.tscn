@@ -4,5 +4,5 @@
 
 [node name="World" instance=ExtResource("1_world")]
 
-[node name="Prologue" parent="Areas" index="2"]
+[node name="Prologue" parent="Areas" index="0"]
 start_active = true

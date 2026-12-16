@@ -1,13 +1,17 @@
 extends SceneTree
 ## Headless-Test Deep Dive 3, Teil 3: Oekosystem auf der Kathedralen-Karte.
 ## Daten + Story-Freischaltung der 9 Spirit-Hauptbosse, Essenz-Rueckgewinnung, Populations-Zyklus
-## (Erlegen, Nachwachsen, Untergrenze – die Art bleibt), Besiedlung geladener Sektoren (Dichte-Deckel,
-## friedliche Lager, Boss zuhause, Luft-Adds in offenen Sektoren), Rueckzug ueber monster_only-Wege bis in die Schlafnische und
-## Momentum-Stoerung am echten Guardian.
+## (Erlegen, Nachwachsen, Untergrenze – die Art bleibt), Besiedlung aktiver Zonen (Dichte-Deckel,
+## friedliche Lager, Boss zuhause, Luft-Adds in offenen Zonen), Rueckzug in die Revier-Ausbuchtung bzw.
+## ueber den Zonen-Graphen in die Schlafzone und Momentum-Stoerung am echten Guardian.
 ## Aufruf: godot --headless --path . --script res://tests/ecosystem_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
 const FAR := Vector3(5000, 0, 0)
+## Lager-Zone: so weit (m) bleiben Rudel und Gross-Monster vom Lager weg.
+const CAMP_PEACE := 40.0
+## Rueckzug: Abstand (m) zur Grenze, den das Alpha im Test selbst laeuft.
+const RETREAT_RUN := 8.0
 const BS := Ecosystem.BossState
 
 var _fails := 0
@@ -18,7 +22,6 @@ var wm: WorldMapManager
 var ql: QuestLog
 var cycle: DayNightCycle
 var cat: FaunaCatalog
-var _slot := 0
 
 
 func _initialize() -> void:
@@ -101,16 +104,16 @@ func _test_story_unlock() -> void:
 
 # --- Besiedlung --------------------------------------------------------------------------
 func _test_populate() -> void:
-	print("Besiedlung geladener Sektoren")
+	print("Besiedlung aktiver Zonen")
 	var wild := wm.map.sectors.filter(func(s: WorldSectorData) -> bool:
 			return s.region != WorldSectorData.Region.HEADQUARTERS)
 	_check(wild.all(func(s: WorldSectorData) -> bool:
 			return (not cat.in_region(CreatureData.Kind.NEUTRAL, s.region).is_empty()
 					and not cat.in_region(CreatureData.Kind.PACK, s.region).is_empty())),
-			"jedes Wildnis-Areal hat eine Gruppe/ein Rudel (%d Sektoren)" % wild.size())
+			"jede Wildnis-Zone hat eine Gruppe/ein Rudel (%d Zonen)" % wild.size())
 	var node := await _load_sector(&"causeway")
 	var creatures := _creatures(node)
-	var packs := creatures.filter(func(c: Creature) -> bool: return not c.is_neutral())
+	var packs := creatures.filter(func(c: Creature) -> bool: return not c.is_neutral() and not c.is_flying())
 	_check(creatures.size() <= Ecosystem.MAX_PER_SECTOR and creatures.size() >= 3,
 			"ueberschaubare Dichte: %d Tiere (max %d)" % [creatures.size(), Ecosystem.MAX_PER_SECTOR])
 	_check(creatures.any(func(c: Creature) -> bool: return c.is_neutral()) and not packs.is_empty(),
@@ -119,19 +122,22 @@ func _test_populate() -> void:
 	var big := _bigs(node)
 	_check(big.size() == 1 and big[0].data.id == &"aschenhauer", "Alpha lebt in seinem Revier")
 	var camp := await _load_sector(&"forecourt")
-	_check(not _creatures(camp).is_empty() and _creatures(camp).all(func(c: Creature) -> bool: return c.is_neutral())
-			and _bigs(camp).is_empty(), "Lager-Sektor bleibt friedlich (nur neutrale Tiere)")
+	var site := (camp.get_node("Camp") as Node3D).global_position
+	var hostile := _bigs(camp) + _creatures(camp).filter(func(c: Creature) -> bool: return not c.is_neutral())
+	_check(_creatures(camp).any(func(c: Creature) -> bool: return c.is_neutral())
+			and hostile.all(func(c: Node3D) -> bool: return _flat(c.global_position, site) > CAMP_PEACE),
+			"Lager bleibt friedlich: %d Wildtiere erst ab %.0f m vom Lager" % [hostile.size(), CAMP_PEACE])
 	var hq := await _load_sector(&"hq")
-	_check(_creatures(hq).is_empty(), "HQ ohne Wildtiere")
-	var peak := await _load_sector(&"root_forest")
-	var flyers := _creatures(peak).filter(func(c: Creature) -> bool: return c.is_flying())
+	_check(_creatures(hq).is_empty(), "Zuflucht ohne Wildtiere")
+	var forest := await _load_sector(&"forest")
+	var flyers := _creatures(forest).filter(func(c: Creature) -> bool: return c.is_flying())
 	_check(not flyers.is_empty() and flyers.all(func(c: Creature) -> bool:
-			return c.global_position.y - peak.global_position.y >= Creature.FLY_HEIGHT * 0.8),
+			return c.global_position.y - wm.ground_point(c.global_position).y >= Creature.FLY_HEIGHT * 0.8),
 			"offener Wurzelwald: %d Luft-Adds in Flughoehe" % flyers.size())
-	_check(_creatures(peak).size() <= Ecosystem.MAX_PER_SECTOR, "Flieger zaehlen zum Dichte-Deckel")
-	_check(not _creatures(node).any(func(c: Creature) -> bool: return c.is_flying()), "Pilgerdamm (Ruinen) ohne Flieger")
-	for n in [node, camp, hq, peak]:
-		n.queue_free()
+	_check(_creatures(forest).size() <= Ecosystem.MAX_PER_SECTOR, "Flieger zaehlen zum Dichte-Deckel")
+	var river := await _load_sector(&"river")
+	_check(not _creatures(river).is_empty() and not _creatures(river).any(func(c: Creature) -> bool: return c.is_flying()),
+			"Flusstal (ohne Luftraum) ohne Flieger")
 
 
 func _test_boss_spawn_and_defeat() -> void:
@@ -149,16 +155,15 @@ func _test_boss_spawn_and_defeat() -> void:
 	_check(eco.boss_state(cat.bosses()[2].id) == BS.AVAILABLE, "Boss 3 jetzt frei")
 	_check(eco.population[kin.id] >= kin.population_min and not cat.in_region(CreatureData.Kind.PACK, kin.regions[0]).is_empty(),
 			"seine Art (%s) lebt weiter" % kin.display_name)
-	node.queue_free()
-	var again := await _load_sector(home)
-	_check(_bigs(again).filter(func(m: BigMonster) -> bool: return m.is_boss()).is_empty(), "besiegter Boss kehrt nicht zurueck")
-	again.queue_free()
+	var again := await _reload(home)
+	_check(again != node and _bigs(again).filter(func(m: BigMonster) -> bool: return m.is_boss()).is_empty(),
+			"besiegter Boss kehrt nicht zurueck")
 
 
 # --- Population ------------------------------------------------------------------------------
 func _test_population_cycle() -> void:
 	print("Populations-Zyklus")
-	var node := await _load_sector(&"cliff_gate")
+	var node := await _load_sector(&"descent")
 	var victim: Creature = _creatures(node)[0]
 	var d := victim.data
 	var before: float = eco.population[d.id]
@@ -180,7 +185,6 @@ func _test_population_cycle() -> void:
 	eco.population[d.id] = d.population_max
 	rng.seed = 7
 	_check(eco.group_size(d, rng) >= small and small >= 1, "duenne Population -> kleinere Gruppen (min. 1)")
-	node.queue_free()
 
 
 func _test_spawn_modifiers() -> void:
@@ -202,46 +206,43 @@ func _test_spawn_modifiers() -> void:
 
 # --- Rueckzug ------------------------------------------------------------------------------------
 func _test_retreat_routes() -> void:
-	print("Rueckzugswege ueber monster_only")
-	var path := eco.retreat_path(&"river_bend")
-	var link := wm.map.link_between(path[0], path[1]) if path.size() > 1 else null
-	_check(path.back() == &"moss_hollow" and link != null and link.monster_only,
-			"Flusslauf -> Moosmulde ueber Monster-Pfad: %s" % [path])
-	var player := wm.map.find_path(&"river_bend", &"moss_hollow", false)
-	_check(player.size() > path.size(), "Spieler muss den laengeren Weg nehmen (%d vs. %d Sektoren)" % [player.size(), path.size()])
-	_check(eco.retreat_path(&"moss_hollow") == [&"moss_hollow"], "in einer Schlafnische: dort ruhen")
+	print("Rueckzugswege zur Schlafzone")
+	var path := eco.retreat_path(&"causeway")
+	var sleep := wm.map.sectors.filter(func(s: WorldSectorData) -> bool: return s.tags.has(Ecosystem.SLEEP_TAG))
+	_check(wm.map.sector(path.back()).tags.has(Ecosystem.SLEEP_TAG) and sleep.all(func(s: WorldSectorData) -> bool:
+			return wm.map.find_path(&"causeway", s.id).size() >= path.size()),
+			"Hals -> naechste Schlafzone ueber den Zonen-Graphen: %s" % [path])
+	_check(eco.retreat_path(&"north") == [&"north"], "in einer Schlafzone: dort ruhen")
 
 
 func _test_retreat_to_niche() -> void:
-	print("Rueckzug in die Schlafnische")
-	var node := await _load_sector(&"river_bend")
-	var probe := BigMonster.create(cat.get_creature(&"moorschlinger"))
+	print("Rueckzug: Revier-Ausbuchtung bzw. Territoriumswechsel")
+	var node := await _load_sector(&"arc")
+	var probe := BigMonster.create(cat.get_creature(&"grathorn"))
 	node.add_child(probe)
-	eco.plan_retreat(probe, &"river_bend", node)
-	var local := node.to_local(probe.retreat_point)
-	var half: Vector2 = (node as WhiteboxSector).size * 0.5
-	_check(probe.retreat_sector == &"moss_hollow" and node.get_node_or_null("Exits/root_forest") == null
-			and local.x < -half.x * 0.5 and absf(local.x) <= half.x and absf(local.z) <= half.y,
-			"Ziel: Sektor-Rand Richtung Wurzelwald (kein Spieler-Ausgang)")
+	eco.plan_retreat(probe, &"arc", node)
+	var r: Vector2 = wm.map.sector(&"arc").retreats[0]
+	_check(probe.retreat_sector == &"" and probe.retreat_point.distance_to(wm.ground_point(Vector3(r.x, 0, r.y))) < 0.1,
+			"Boss-Revier: zieht sich in die eigene Ausbuchtung zurueck (bleibt im Revier)")
 	probe.queue_free()
-	node.queue_free()
 	var stem := await _load_sector(&"causeway")
 	var alpha: BigMonster = _bigs(stem)[0]
-	_check(alpha.retreat_sector == &"moss_hollow", "Alpha im Pilgerdamm kennt seine Nische")
+	var path := eco.retreat_path(&"causeway")
+	_check(alpha.retreat_sector == path.back() and alpha.retreat_point.distance_to(eco.exit_toward(stem, path[0], path[1])) < 0.1,
+			"Alpha im Hals kennt seine Schlafzone (%s) und die Grenze dorthin" % alpha.retreat_sector)
 	var rest_at := [&""]
 	eco.monster_resting.connect(func(_id: StringName, s: StringName) -> void: rest_at[0] = s)
 	alpha.hp = alpha.max_hp * 0.25
 	alpha.start_retreat()
-	await _wait_until(func() -> bool: return rest_at[0] != &"", 900)
+	alpha.global_position = alpha.retreat_point + Vector3(RETREAT_RUN, 1, 0)  # letztes Stueck selbst laufen
+	await _wait_until(func() -> bool: return rest_at[0] != &"", 600)
 	await _frames(2)
-	_check(rest_at[0] == &"moss_hollow" and not is_instance_valid(alpha), "verlaesst den Sektor Richtung Nische")
+	_check(rest_at[0] == path.back() and not is_instance_valid(alpha), "verlaesst sein Revier Richtung Schlafzone")
 	_check(eco.big_monster_for(&"causeway") == null, "Revier leer, solange es ruht")
-	stem.queue_free()
-	var niche := await _load_sector(&"moss_hollow")
+	var niche := await _load_sector(path.back())
 	var sleeper := _bigs(niche)
 	_check(sleeper.size() == 1 and sleeper[0].data.id == &"aschenhauer" and sleeper[0].state == BigMonster.State.REST
-			and absf(sleeper[0].hp_ratio() - 0.25) < 0.01, "ruht in der Nische weiter (25 % HP, regeneriert)")
-	niche.queue_free()
+			and absf(sleeper[0].hp_ratio() - 0.25) < 0.01, "ruht in der Schlafzone weiter (25 % HP, regeneriert)")
 
 
 func _test_guardian_momentum() -> void:
@@ -253,21 +254,26 @@ func _test_guardian_momentum() -> void:
 	Creature.disrupt_momentum(g, 2.0)
 	_check(is_equal_approx(g.velocity.length(), 20.0 * Creature.MOMENTUM_KEEP) and g.health.hp == g.health.max_hp - 2.0,
 			"in der Luft: Tempo x%.2f, 2 Schaden" % Creature.MOMENTUM_KEEP)
-	g.global_position = Vector3(0, 1.2, 0)
-	g.velocity = Vector3.ZERO
+	wm.arrive(&"hq", g)
 
 
 # --- Hilfen ------------------------------------------------------------------------------------
-## Sektor-Szene weit abseits instanziieren und wie beim Streaming melden (WorldMapManager.sector_loaded).
+## Zone wie im Spiel aktivieren: Guardian an ihren Spawn, der Streamer baut sie auf (sector_loaded).
 func _load_sector(id: StringName) -> Node3D:
-	var node := (load(wm.map.sector(id).scene_path) as PackedScene).instantiate() as Node3D
-	_slot += 1
-	node.position = FAR + Vector3(0, 0, 400 * _slot)
-	world.get_node("Areas").add_child(node)
-	await _frames(2)
-	wm.sector_loaded.emit(id, node)
-	await _frames(2)
-	return node
+	wm.arrive(id, g)
+	await _frames(4)
+	return wm.sector_node(id)
+
+
+## Zone neu aufbauen (wie Verlassen + Wiederkommen).
+func _reload(id: StringName) -> Node3D:
+	wm._deactivate(id)
+	await _frames(4)
+	return wm.sector_node(id)
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _creatures(node: Node) -> Array:

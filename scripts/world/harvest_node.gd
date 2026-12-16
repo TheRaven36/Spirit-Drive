@@ -3,16 +3,14 @@ extends Area3D
 ## Erntestelle draussen (Kraut, Erz, Kristall): Guardian steht davor -> "[F] Ernten" -> er hockt sich
 ## hin und schneidet mit dem Messer (GuardianController.start_harvest, ohne Klinge keine Ernte).
 ## Nach harvest_time landen AMOUNT Einheiten im Rucksack, ein Partikel-Stoss, die Stelle verschwindet.
-## scatter() setzt beim Laden eines Sektors eine Stelle je Exit, tiefer im Sektor als die LootPickups.
+## scatter() setzt beim Aktivieren einer Zone Stellen auf freie Bodenpunkte (WorldMapManager.spots).
 
 const RADIUS := 2.2
 const AMOUNT := 2
 const PROMPT := "[F] Ernten"
 const PROMPT_NO_BLADE := "Klinge noetig"
 const PROMPT_HEIGHT := 1.8
-## Abstand vom Exit-Marker ins Sektor-Innere (min, max) und seitliche Streuung (innerhalb CLEAR_RADIUS).
-const INWARD := Vector2(15, 21)
-const LATERAL := 8.0
+const PER_ZONE := 3
 const COLORS := {
 	"heilkraut": Color(0.35, 0.85, 0.4), "windblatt": Color(0.6, 0.95, 0.9),
 	"glutwurz": Color(1.0, 0.45, 0.15), "steinmoos": Color(0.5, 0.6, 0.4),
@@ -127,17 +125,15 @@ func _burst() -> void:
 	p.finished.connect(p.queue_free)
 
 
-## Eine Erntestelle je Exit in einen geladenen Sektor setzen (reproduzierbar je seed).
-static func scatter(sector: Node3D, items: Array, seed_value: int) -> void:
-	var exits := sector.get_node_or_null("Exits")
-	if items.is_empty() or exits == null:
+## Erntestellen aus items auf spots (Welt-Bodenpunkte) einer aktiven Zone setzen (reproduzierbar je seed).
+static func scatter(zone: Node3D, items: Array, spots: Array[Vector3], seed_value: int) -> void:
+	if items.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	for m: Node3D in exits.get_children():
+	for i in spots.size():
 		var h := HarvestNode.new()
-		h.name = "Harvest_%s" % m.name
+		h.name = "Harvest_%d" % i
 		h.item = items[rng.randi() % items.size()]
-		h.position = m.position - m.basis.z * rng.randf_range(INWARD.x, INWARD.y) \
-				+ m.basis.x * rng.randf_range(-LATERAL, LATERAL)
-		sector.add_child(h)
+		h.position = spots[i] - zone.position
+		zone.add_child(h)
