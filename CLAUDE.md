@@ -53,7 +53,8 @@ scripts/
                             Ziel erst grob, Details ab detail_fraction), RockPassTransition (Varianten per
                             Szene, hohe Waende + unsichtbare Decke), SlopedCaveShortcut,
                             WhiteboxSector (Grundriss je layout: Saeulen, Kirchenschiff, Vorhof, Friedhof,
-                            Wald, Kueste, Fluss, Felsspirale, Hand, Dach; Wasser, Kathedralen-Silhouette ohne
+                            Wald, Kueste mit Felstor, Wrackbucht (Schiffswrack), Fluss mit Wasserfall,
+                            Felsspirale, Hand, Dach; Wasser (Wellen, Schaum, Stroemung), Kathedralen-Silhouette ohne
                             Nebel, Felsbogen mit Hand in Weltachsen, Fassade hinter dem Vorhof,
                             Fenster/Fensterrose/Lichtkegel im Kirchenschiff, Spiralgrat-Bogen, Hand greift den Kern;
                             Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
@@ -95,7 +96,8 @@ data/world/                 cathedral_world.tres (Welt-Graph der Kathedralen-Kar
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger inkl. Riesenlibelle, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/shaders              health_bar, world_stone (Welt-Stein aller Greybox-Geometrie), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
-                            spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits)
+                            spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
+                            Wasserlinie, Stroemung, Wasserfall)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)
@@ -104,7 +106,7 @@ tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/tunnel_test.gd          Tunnel: Geometrie, asynchrones Laden/Entladen in beide Richtungen
-tests/world_map_test.gd       Kathedralen-Graph + Grundrisse + Details (Kathedrale, Felsbogen), Sperren, Lager/Schnellreise, Streaming-Kette, Vorladen
+tests/world_map_test.gd       Kathedralen-Graph + Grundrisse + Details (Kathedrale, Felsbogen, Kueste, Fluss), Sperren, Lager/Schnellreise, Streaming-Kette, Vorladen
 tests/transition_test.gd      Alle Verbindungen beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)
 tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise

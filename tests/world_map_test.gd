@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_cathedral_layouts()
 	_test_cathedral_details()
 	_test_arc_details()
+	_test_coast_details()
 	_test_monster_and_one_way()
 	_test_no_sector_limit()
 	_test_hardcore_placeholder()
@@ -121,14 +122,15 @@ func _test_cathedral_layouts() -> void:
 	var expected := {&"forecourt": WhiteboxSector.Layout.FORECOURT, &"nave": WhiteboxSector.Layout.NAVE,
 			&"roof": WhiteboxSector.Layout.ROOF, &"graveyard": WhiteboxSector.Layout.GRAVEYARD,
 			&"arc_spiral": WhiteboxSector.Layout.ROCK_SPIRAL, &"arc_hand": WhiteboxSector.Layout.HAND,
-			&"river_bend": WhiteboxSector.Layout.RIVER, &"root_forest": WhiteboxSector.Layout.FOREST}
+			&"river_bend": WhiteboxSector.Layout.RIVER, &"root_forest": WhiteboxSector.Layout.FOREST,
+			&"cliff_path": WhiteboxSector.Layout.COAST, &"wreck_cove": WhiteboxSector.Layout.COVE}
 	var wrong: Array[String] = []
 	for id: StringName in expected:
 		var node := (load(map.sector(id).scene_path) as PackedScene).instantiate() as WhiteboxSector
 		if node.layout != expected[id]:
 			wrong.append(str(id))
 		node.free()
-	_check(wrong.is_empty(), "Vorhof/Schiff/Dach/Friedhof, Spirale/Hand, Fluss/Wald %s" % str(wrong))
+	_check(wrong.is_empty(), "Vorhof/Schiff/Dach/Friedhof, Spirale/Hand, Fluss/Wald, Kueste/Wrackbucht %s" % str(wrong))
 
 
 ## Kirchenschiff mit Fenstern, Fensterrose und Lichtkegeln; Vorhof mit Fassade, die weit ueber die Wand ragt.
@@ -186,6 +188,43 @@ func _test_arc_details() -> void:
 			and Vector2(tip.x, tip.z).length() < WhiteboxSector.SPIRAL_CORE * 0.5,
 			"Hand: Handflaeche ueber dem Kern (%.0f m), Finger greifen auf seinen Gipfel (%.0f m)" % [core_top, tip.y])
 	hand.free()
+
+
+## Kueste und Fluss: Fluss stroemt vom Wasserfall (Suedwand, Felslippe, nur Optik) weg; an der Kueste rollen die
+## Wellen ans Land, ein Felstor steht im Meer; in der Wrackbucht liegt das Schiff im Flachwasser, Tore frei.
+func _test_coast_details() -> void:
+	print("Kueste + Fluss")
+	var river := (load(map.sector(&"river_bend").scene_path) as PackedScene).instantiate() as WhiteboxSector
+	root.add_child(river)
+	var water := river.get_node("Water") as MeshInstance3D
+	var flow: Vector2 = (water.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("flow")
+	var fall := river.get_node_or_null("Waterfall") as MeshInstance3D
+	var lip: Dictionary = river._river_boxes()[0]
+	_check(flow.y < 0.0 and fall != null and fall.get_child_count() == 0
+			and fall.position.z > river.size.y * 0.5 - 3.0 and lip.xf.origin.y > river.pillar_height.y,
+			"Fluss: Wasserfall ueber Felslippe an der Suedwand, Stroemung nach Norden (%.1f m/s)" % -flow.y)
+	river.free()
+	for id: StringName in [&"cliff_path", &"estuary"]:
+		var coast := (load(map.sector(id).scene_path) as PackedScene).instantiate() as WhiteboxSector
+		var arch := coast._sea_arch_boxes()
+		var apex := 0.0
+		for b: Dictionary in arch:
+			apex = maxf(apex, b.xf.origin.y)
+		var ws := coast._water_side()
+		_check(not arch.is_empty() and apex > WhiteboxSector.SEA_ARCH.y * 0.8
+				and coast._water_flow().dot(Vector2(ws.x, ws.z)) < 0.0,
+				"%s: Felstor im Meer (%.0f m), Wellen rollen ans Land" % [id, apex])
+		coast.free()
+	var cove := (load(map.sector(&"wreck_cove").scene_path) as PackedScene).instantiate() as WhiteboxSector
+	var wreck := cove._wreck_boxes()
+	var keep := cove._keep_clear_points()
+	var wet := wreck.filter(func(b: Dictionary) -> bool:
+			return cove.water_rect.grow(4.0).has_point(Vector2(b.xf.origin.x, b.xf.origin.z)))
+	_check(cove.layout == WhiteboxSector.Layout.COVE and wreck.size() > WhiteboxSector.WRECK_RIBS * 2
+			and wet.size() * 2 > wreck.size() and wreck.all(func(b: Dictionary) -> bool:
+				return not WhiteboxSector._near(b.xf.origin, keep, WhiteboxSector.CLEAR_RADIUS)),
+			"Wrackbucht: Wrack mit %d Teilen im Flachwasser, Tor/Spawn/Ausbuchtung frei" % wreck.size())
+	cove.free()
 
 
 ## Liegt p (x/z) etwa in Kartenrichtung dir?

@@ -1,11 +1,12 @@
 class_name WhiteboxSector
 extends Node3D
 ## Whitebox-Areal der Kathedralen-Karte: Boden, Randwaende mit Toren an den Exits und ein Grundriss
-## (layout) passend zum Ort – Kirchenschiff, Vorhof, Friedhof, Wald, Kueste, Fluss, Felsspirale, Hand, Dach
-## oder freie Saeulen. Alles ein StaticBody3D + ein MultiMesh je Stufe (Performance-Regel).
+## (layout) passend zum Ort – Kirchenschiff, Vorhof, Friedhof, Wald, Kueste (mit Felstor), Wrackbucht, Fluss,
+## Felsspirale, Hand, Dach oder freie Saeulen. Alles ein StaticBody3D + ein MultiMesh je Stufe (Performance-Regel).
 ## Feste Geometrie, nach seed reproduzierbar (kein Terrain-Backen zur Laufzeit).
 ## Grapple-Punkte bewusst verteilt statt flaechendeckend: Saeulen, Balken, Aeste, Wurzeln, Felsbaender.
-## Nur Optik: Wasserflaeche (water_rect) und die ferne Silhouette von Kathedrale + Felsbogen
+## Nur Optik: Wasserflaeche (water_rect; water-Shader: Wellen, Schaum, Stroemung; am Fluss ein Wasserfall)
+##   und die ferne Silhouette von Kathedrale + Felsbogen
 ##   (backdrop_direction) ueber der Randwand – Orientierung und Groessenverhaeltnis; der Felsbogen liegt in
 ##   Weltachsen wie auf der Karte (Fuss im Suedwesten, Hand ueber dem Dach). Im Vorhof ragt die
 ##   Fassade mit Tuermen und Fensterrose direkt hinter der Nordwand auf; im Kirchenschiff leuchten
@@ -125,6 +126,31 @@ const PINNACLE := Vector2(14, 5)
 ## Wasser (nur Optik): Hoehe ueber dem Boden – knoecheltief, man watet hindurch.
 const WATER_Y := 0.4
 const WATER_COLOR := Color(0.06, 0.14, 0.17, 0.82)
+const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
+## Stroemung (m/s): Fluss nach Norden (weg vom Wasserfall), Wellen rollen an der Kueste ans Land.
+const RIVER_FLOW := 2.5
+const COAST_SWELL := 0.8
+## Wasserfall am Suedende des Flusses: Breite (Anteil Flussbreite), Abstand vor der Wand, Fallgeschwindigkeit,
+## Grund-Schaum; Felslippe oben (Tiefe, Dicke) als Grapple-Kante.
+const FALL_WIDTH := 0.7
+const FALL_GAP := 1.0
+const FALL_SPEED := 9.0
+const FALL_FOAM := 0.8
+const FALL_LIP := Vector2(7, 3)
+## Felstor im Meer (Kueste): Spannweite, Hoehe; Dicke Fuss/Fuss, Segmente.
+const SEA_ARCH := Vector2(56, 34)
+const SEA_ARCH_THICK := Vector2(10, 7)
+const SEA_ARCH_SEGMENTS := 8
+## Schiffswrack (Wrackbucht): Breite, Hoehe, Laenge; Spanten, Anteil gebrochener Spanten, Schlagseite und
+## Schraeglage zum Ufer (rad), Abstand der Mitte von der Wasserkante ins Wasser, Versatz entlang der Kueste
+## (Anteil Sektorgroesse, weg von Tor/Ausbuchtung in der Mitte).
+const WRECK := Vector3(18, 12, 56)
+const WRECK_RIBS := 9
+const WRECK_BROKEN := 0.35
+const WRECK_HEEL := 0.3
+const WRECK_YAW := 0.25
+const WRECK_SHORE := 8.0
+const WRECK_SHIFT := 0.22
 ## Ferne Silhouette: Abstand hinter der Randwand, Farbe, Bloecke des Felsbogens. Die Silhouette nimmt keinen
 ## Nebel an (im Volumen-Nebel waere sie unsichtbar): dunkler, beleuchteter Umriss – Silhouette vor Detail.
 const BACKDROP_DISTANCE := 420.0
@@ -157,8 +183,8 @@ const FACADE_ROSE := Vector2(26, 115)
 const FACADE_GAP := 20.0
 const FACADE_SINK := 20.0
 
-## Grundriss der Geometrie im Inneren (statt freier Saeulen).
-enum Layout { PILLARS, NAVE, FORECOURT, GRAVEYARD, FOREST, COAST, RIVER, ROCK_SPIRAL, HAND, ROOF }
+## Grundriss der Geometrie im Inneren (statt freier Saeulen). COVE = Kueste mit Schiffswrack.
+enum Layout { PILLARS, NAVE, FORECOURT, GRAVEYARD, FOREST, COAST, RIVER, ROCK_SPIRAL, HAND, ROOF, COVE }
 
 @export var size := Vector2(160, 160)
 @export var theme_color := Color(0.45, 0.47, 0.5)
@@ -399,7 +425,13 @@ func _feature_boxes() -> Array[Dictionary]:
 		Layout.FOREST:
 			return _forest_boxes()
 		Layout.COAST:
-			return _coast_boxes()
+			var out := _coast_boxes()
+			out.append_array(_sea_arch_boxes())
+			return out
+		Layout.COVE:
+			var out := _coast_boxes()
+			out.append_array(_wreck_boxes())
+			return out
 		Layout.RIVER:
 			return _river_boxes()
 		Layout.ROCK_SPIRAL:
@@ -621,11 +653,68 @@ func _coast_boxes() -> Array[Dictionary]:
 	return out
 
 
+## Felstor: Bogen mitten im Meer, parallel zur Kueste – Landmarke, Schwung-Bogen und Durchgang.
+func _sea_arch_boxes() -> Array[Dictionary]:
+	var ws := _water_side()
+	var along := ws.cross(Vector3.UP)
+	var c := Vector3(water_rect.get_center().x, 0, water_rect.get_center().y)
+	var points: Array[Vector3] = []
+	for k in SEA_ARCH_SEGMENTS + 1:
+		var a := PI * k / SEA_ARCH_SEGMENTS
+		points.append(c - along * cos(a) * SEA_ARCH.x * 0.5 + Vector3.UP * sin(a) * SEA_ARCH.y)
+	if _near(points[0], _keep_clear_points(), CLEAR_RADIUS) or _near(points[-1], _keep_clear_points(), CLEAR_RADIUS):
+		return []
+	return _rock_band(points, SEA_ARCH_THICK)
+
+
+## Gestrandetes Schiff schraeg im Flachwasser an der Kueste: Kiel, Steven, Spanten (Hangel- und Grapple-
+## Boegen, ein Teil gebrochen), Decksbalken zwischen intakten Spanten, Planken als Rumpfwand zum Strand,
+## umgestuerzter Mast ins Wasser.
+func _wreck_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var ws := _water_side()
+	var c := Vector3(water_rect.get_center().x, 0, water_rect.get_center().y)
+	c -= ws * (absf(Vector2(ws.x, ws.z).dot(water_rect.size)) * 0.5 - WRECK_SHORE)
+	c += ws.cross(Vector3.UP) * size.dot(Vector2.ONE) * 0.5 * WRECK_SHIFT
+	var xf := Transform3D(Basis.looking_at(ws.cross(Vector3.UP)).rotated(Vector3.UP, WRECK_YAW), c)
+	var half := WRECK * 0.5
+	var local: Array[Dictionary] = [
+		_beam(Vector3(0, 0.5, -half.z), Vector3(0, 0.5, half.z), 1.5, COL_WOOD),
+		_beam(Vector3(0, 0.5, half.z), Vector3(0, WRECK.y + 3.0, half.z + 4.0), 1.2, COL_WOOD),
+		_beam(Vector3(0, 0.5, -half.z), Vector3(0, WRECK.y, -half.z - 1.0), 1.2, COL_WOOD),
+	]
+	for i in WRECK_RIBS:
+		var f := float(i) / (WRECK_RIBS - 1) * 2.0 - 1.0
+		var z := f * (half.z - 5.0)
+		var w := half.x * (1.0 - f * f * 0.5)
+		var intact := 0
+		for side: float in [-1.0, 1.0]:
+			var rib: Array[Vector3] = [Vector3(0, 0.5, z), Vector3(side * w * 0.8, 2.5, z),
+					Vector3(side * w, WRECK.y * 0.55, z), Vector3(side * w * 0.9, WRECK.y, z)]
+			if rng.randf() < WRECK_BROKEN:
+				rib.resize(3)
+			else:
+				intact += 1
+			local.append_array(_rock_band(rib, Vector2(1.2, 1.0), COL_WOOD))
+		if intact == 2 and i % 2 == 0:
+			local.append(_beam(Vector3(-w * 0.9, WRECK.y, z), Vector3(w * 0.9, WRECK.y, z), 0.8, COL_WOOD))
+	for k in 3:
+		local.append(_box(Vector3(half.x * 0.85, 2.0 + k * 2.4, 0), Vector3(0.4, 2.2, WRECK.z * (0.75 - k * 0.15)), COL_WOOD))
+	# Schlagseite zum Wasser (lokal -x = Wasserseite), Planken = Rumpfwand zum Strand.
+	var heel := xf * Transform3D(Basis(Vector3.BACK, WRECK_HEEL), Vector3.ZERO)
+	var out: Array[Dictionary] = []
+	for b in local:
+		out.append(_box(heel * b.xf.origin, b.size, b.color, heel.basis * b.xf.basis))
+	out.append(_beam(heel * Vector3(0, WRECK.y * 0.6, 4.0), xf * Vector3(-WRECK.x * 1.6, 0.6, 14.0), 1.2, COL_WOOD))
+	return out
+
+
 ## Fluss: Wasserlauf (water_rect), quer liegende Baumstaemme als Bruecken, Felsvorspruenge ueber dem Wasser,
-## Uferfelsen als Landmarken.
+## Uferfelsen als Landmarken; am Suedende stuerzt er ueber eine Felslippe aus der Wand (Wasserfall).
 func _river_boxes() -> Array[Dictionary]:
 	var rng := _rng()
-	var out: Array[Dictionary] = []
+	var out: Array[Dictionary] = [_box(Vector3(water_rect.get_center().x, pillar_height.y + FALL_LIP.y * 0.5,
+			size.y * 0.5 - FALL_LIP.x * 0.5), Vector3(water_rect.size.x + 6.0, FALL_LIP.y, FALL_LIP.x), COL_ROCK)]
 	var keep_clear := _keep_clear_points()
 	var bank := water_rect.size.x * 0.5 + 4.0
 	var cx := water_rect.get_center().x
@@ -738,13 +827,13 @@ static func _hand_at(palm: Vector3, front: Vector3, s: float) -> Array[Dictionar
 	return out
 
 
-## Felsband entlang points: ueberlappende Glieder (Dicke thick.x -> thick.y), abwechselnd gerollt.
-static func _rock_band(points: Array[Vector3], thick: Vector2) -> Array[Dictionary]:
+## Felsband (oder Holz: tint) entlang points: ueberlappende Glieder (Dicke thick.x -> thick.y), abwechselnd gerollt.
+static func _rock_band(points: Array[Vector3], thick: Vector2, tint := COL_ROCK) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for k in points.size() - 1:
 		var th := lerpf(thick.x, thick.y, float(k) / (points.size() - 2))
 		var d := (points[k + 1] - points[k]).normalized() * th * BAND_OVERLAP
-		out.append(_beam(points[k] - d, points[k + 1] + d, th, COL_ROCK, BAND_ROLL * (1 - 2 * (k % 2))))
+		out.append(_beam(points[k] - d, points[k + 1] + d, th, tint, BAND_ROLL * (1 - 2 * (k % 2))))
 	return out
 
 
@@ -803,23 +892,48 @@ func _water_side() -> Vector3:
 
 
 # --- Nur Optik: Wasser + ferne Silhouette ----------------------------------------
+## Wasserflaeche (Wellen, Schaum, Stroemung); am Fluss zusaetzlich der Wasserfall vor der Suedwand.
 func _build_water() -> void:
 	if water_rect.size == Vector2.ZERO:
 		return
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = WATER_COLOR
-	mat.roughness = 0.05
-	mat.metallic = 0.3
+	var center := Vector3(water_rect.get_center().x, WATER_Y, water_rect.get_center().y)
+	add_child(_water_mesh("Water", water_rect.size, _water_flow(), 0.0, PlaneMesh.FACE_Y, center))
+	if layout == Layout.RIVER:
+		var fall := Vector2(water_rect.size.x * FALL_WIDTH, pillar_height.y)
+		var mi := _water_mesh("Waterfall", fall, Vector2(0, FALL_SPEED), FALL_FOAM, PlaneMesh.FACE_Z,
+				Vector3(center.x, fall.y * 0.5, size.y * 0.5 - FALL_GAP))
+		mi.rotation.y = PI
+		add_child(mi)
+
+
+## Stroemung (UV = x/z, m/s): Fluss nach Norden, an der Kueste rollen die Wellen ans Land, Sumpf steht.
+func _water_flow() -> Vector2:
+	match layout:
+		Layout.RIVER:
+			return Vector2(0, -RIVER_FLOW)
+		Layout.COAST, Layout.COVE:
+			return -Vector2(_water_side().x, _water_side().z) * COAST_SWELL
+	return Vector2.ZERO
+
+
+static func _water_mesh(mesh_name: String, plane_size: Vector2, flow: Vector2, foam_base: float,
+		orientation: PlaneMesh.Orientation, pos: Vector3) -> MeshInstance3D:
+	var mat := ShaderMaterial.new()
+	mat.shader = WATER_SHADER
+	mat.set_shader_parameter("water_color", WATER_COLOR)
+	mat.set_shader_parameter("size_m", plane_size)
+	mat.set_shader_parameter("flow", flow)
+	mat.set_shader_parameter("foam_base", foam_base)
 	var plane := PlaneMesh.new()
-	plane.size = water_rect.size
+	plane.size = plane_size
+	plane.orientation = orientation
 	plane.material = mat
 	var mi := MeshInstance3D.new()
-	mi.name = "Water"
+	mi.name = mesh_name
 	mi.mesh = plane
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = Vector3(water_rect.get_center().x, WATER_Y, water_rect.get_center().y)
-	add_child(mi)
+	mi.position = pos
+	return mi
 
 
 ## Kathedrale (Schiff, Fassade mit Tuermen, Vierungsturm) und der Felsbogen, der sich darueber

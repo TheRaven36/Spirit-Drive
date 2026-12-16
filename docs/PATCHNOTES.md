@@ -4,6 +4,33 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-16 – Küste und Fluss ausgearbeitet: bewegtes Wasser, Wasserfall, Felstor, Schiffswrack
+- **Wasser (neuer `water`-Shader, alle Wasserflächen):**
+  - Vorher war das Wasser eine glatte, starre Fläche. Jetzt kräuseln Wellen die Oberfläche.
+  - Das Muster wandert mit der Strömung: Der Fluss fließt sichtbar, an der Küste rollen die Wellen ans Land.
+  - An Ufern und an der Felswand atmet ein Schaumsaum vor und zurück wie Brandung.
+  - Wo Felsen, Stämme und Wurzeln aus dem Wasser ragen, zeigt sich eine feine Schaumlinie.
+  - Läuft in Forward+ und im Kompatibilitäts-Renderer.
+- **Flusslauf:** Am Südende stürzt der Fluss als Wasserfall über eine Felslippe aus der Wand.
+  - Gischt-Streifen fallen nach unten, die Seiten sind zerfranst, die Gischt leuchtet leicht.
+  - Der Wasserfall ist nur Optik; man kann durch ihn hindurch.
+  - Die Felslippe ist eine Grapple-Kante.
+  - Der Fluss fließt vom Wasserfall nach Norden zum Klippenpfad.
+- **Klippenpfad und Mündung:** Im Meer steht ein **Felstor**, ein Felsbogen parallel zur Küste.
+  - Es dient als Landmarke, zum Schwingen und als Durchgang.
+  - Seine Füße halten Abstand zu Toren, Spawn und Rückzugs-Ausbuchtung.
+- **Wrackbucht (neuer Grundriss `COVE`):** Ein gestrandetes Schiff liegt mit Schlagseite im Flachwasser am Ufer:
+  - Kiel und Steven.
+  - Neun Spantenpaare als Hangel- und Grapple-Bögen, ein Teil davon gebrochen.
+  - Decksbalken zwischen intakten Spanten.
+  - Planken als Rumpfwand zum Strand.
+  - Ein umgestürzter Mast ragt ins Wasser.
+- **Tests:** `world_map_test` prüft:
+  - Wasserfall, Felslippe und Fließrichtung des Flusses.
+  - Felstor und Wellenrichtung an Klippenpfad und Mündung.
+  - Das Wrack im Flachwasser, ohne Tore, Spawn und Ausbuchtung zu versperren.
+  - Die neuen Grundrisse.
+
 ### 2026-12-16 – Felsbogen ausgearbeitet: Spirale um die Kathedrale, schützende Hand
 - **Felsbogen in der Ferne:** Statt 14 Würfeln im Halbkreis ist er jetzt ein kantiges Felsband:
   - Es steigt im Südwesten steil vom Boden auf und windet sich enger werdend über den Westen nach Nordnordwest.
