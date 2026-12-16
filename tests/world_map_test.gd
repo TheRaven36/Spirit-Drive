@@ -1,10 +1,10 @@
 extends SceneTree
-## Headless-Test fuer das Kleeblatt-Weltgeruest (Phase 3E):
-##   1. Datengetriebener Graph: HQ, Staengel, Zentrum, 4 Schleifen mit Dead-End-Nischen,
+## Headless-Test fuer die Kathedralen-Karte:
+##   1. Datengetriebener Graph: HQ, Festland, Landzunge, Kathedrale, Felsbogen + Kueste mit Dead-End-Nischen,
 ##      monster_only, Einbahnstrassen, keine Sektor-Obergrenze, Hardcore-Platzhalter, Whitebox-Szenen.
 ##   2. Sperren: ROCK_BLOCK / BURNABLE_GROWTH / CLASH_TREE blockieren Durchgang + Laden, unlock_gate() oeffnet.
 ##   3. Lager (CampUnlockState) + Schnellreise nur aus einer SafeZone.
-##   4. Streaming-Kette ueber den WorldMapManager (immer nur das aktive Areal geladen).
+##   4. Streaming-Kette ueber den WorldMapManager (immer nur das aktive Areal geladen) + Vorladen der Nachbarn.
 ## Aufruf: godot --headless --path . --script res://tests/world_map_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -29,9 +29,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	map = load("res://data/world/kleeblatt_world.tres")
+	map = load("res://data/world/cathedral_world.tres")
 	_test_graph_structure()
-	_test_loops()
+	_test_regions()
+	_test_cathedral_layouts()
 	_test_monster_and_one_way()
 	_test_no_sector_limit()
 	_test_hardcore_placeholder()
@@ -57,7 +58,7 @@ func _run() -> void:
 
 # --- 1. Graph -------------------------------------------------------------
 func _test_graph_structure() -> void:
-	print("Kleeblatt-Graph")
+	print("Kathedralen-Graph")
 	var ids := {}
 	for s in map.sectors:
 		ids[s.id] = true
@@ -67,15 +68,16 @@ func _test_graph_structure() -> void:
 			"alle %d Links verbinden existierende Sektoren" % map.links.size())
 	_check(map.sector(map.start_sector).region == R.HEADQUARTERS
 			and map.sector(map.start_sector).camp == WorldSectorData.CampKind.HEADQUARTERS, "Start = Hauptquartier")
-	_check(map.in_region(R.STEM).size() >= 3 and map.in_region(R.CENTER).size() >= 3,
-			"Staengel %d / Zentrum %d Sektoren" % [map.in_region(R.STEM).size(), map.in_region(R.CENTER).size()])
-	var stem_path := map.find_path(&"hq", &"center_crossing")
-	var via_stem := stem_path.slice(1, -1).all(func(id: StringName) -> bool: return map.sector(id).region == R.STEM)
-	_check(stem_path.size() >= 5 and via_stem, "HQ -> Zentrum ueber %d Staengel-Sektoren" % (stem_path.size() - 2))
+	_check(map.in_region(R.STEM).size() >= 2 and map.in_region(R.CENTER).size() >= 4,
+			"Landzunge %d / Kathedrale %d Sektoren" % [map.in_region(R.STEM).size(), map.in_region(R.CENTER).size()])
+	var path := map.find_path(&"hq", &"forecourt")
+	var via := path.slice(1, -1).all(func(id: StringName) -> bool:
+			return map.sector(id).region in [R.LOOP_NATURE, R.STEM])
+	_check(path.size() >= 5 and via, "HQ -> Vorhof ueber Festland + Landzunge (%d Sektoren dazwischen)" % (path.size() - 2))
 	var kinds := {}
-	for id in stem_path.slice(0, -1):
-		kinds[map.link_between(id, stem_path[stem_path.find(id) + 1]).transition] = true
-	_check(kinds.size() >= 2, "Staengel mit abwechselnden Uebergangs-Typen (%d)" % kinds.size())
+	for i in path.size() - 1:
+		kinds[map.link_between(path[i], path[i + 1]).transition] = true
+	_check(kinds.size() >= 2, "Weg mit abwechselnden Uebergangs-Typen (%d)" % kinds.size())
 	var unreachable := map.sectors.filter(func(s: WorldSectorData) -> bool:
 			return map.find_path(&"hq", s.id).is_empty() or map.find_path(s.id, &"hq").is_empty())
 	_check(unreachable.is_empty(), "jeder Sektor vom HQ erreichbar und zurueck (kein Softlock)")
@@ -83,51 +85,67 @@ func _test_graph_structure() -> void:
 			"Kathedralen-Hoehle (test_arena) als Nische am HQ angebunden")
 
 
-func _test_loops() -> void:
-	print("4 Kleeblatt-Schleifen")
-	var center_ids := map.in_region(R.CENTER).map(func(s: WorldSectorData) -> StringName: return s.id)
-	for region in [R.LOOP_NATURE, R.LOOP_SWAMP, R.LOOP_MOUNTAIN, R.LOOP_DESERT]:
+func _test_regions() -> void:
+	print("Gebiete um die Kathedrale")
+	for region in [R.LOOP_NATURE, R.LOOP_SWAMP, R.LOOP_MOUNTAIN]:
 		var secs := map.in_region(region)
 		var route := secs.filter(func(s: WorldSectorData) -> bool: return not s.dead_end)
 		var niches := secs.filter(func(s: WorldSectorData) -> bool: return s.dead_end)
-		var to_center := map.links.filter(func(l: SectorLink) -> bool: return not l.monster_only \
-				and _is_loop_center_link(l, region, center_ids))
 		var niche_ok := niches.all(func(s: WorldSectorData) -> bool: return map.neighbors(s.id).size() == 1)
-		var name: String = R.keys()[region]
-		_check(route.size() >= 3 and niches.size() >= 1 and niche_ok,
-				"%s: %d Rundlauf-Sektoren + %d Dead-End-Nischen" % [name, route.size(), niches.size()])
-		# Rundlauf: zwei verschiedene Anbindungen ans Zentrum (rein + raus).
-		_check(to_center.size() >= 2, "%s: Schleife beginnt und endet im Zentrum (%d Anbindungen)" % [name, to_center.size()])
-	_check(map.sector(&"nature_flatland").tags.has("flying_grapple_minions")
-			and map.sector(&"nature_deep_forest").tags.has("hidden_adds"), "Natur: Metadaten Versteck-Adds + Flug-Minions")
-	_check(map.sector(&"desert_monoliths").tags.has("monolith_anchors")
-			and ["desert_rocks", "desert_sand", "desert_dunes"].all(func(id: String) -> bool:
-				return map.sector(StringName(id)).region == R.LOOP_DESERT), "Wueste: Felsen -> Sand -> Duenen -> Monolithen")
+		_check(route.size() >= 2 and niches.size() >= 1 and niche_ok,
+				"%s: %d Sektoren + %d Dead-End-Nischen" % [R.keys()[region], route.size(), niches.size()])
+	# Felsbogen: vom Vorhof hinauf, ueber die Hand zurueck auf Dach und Vorhof (Rundlauf).
+	var up := map.find_path(&"forecourt", &"arc_hand")
+	_check(up.slice(1, -1).all(func(id: StringName) -> bool: return map.sector(id).region == R.LOOP_MOUNTAIN)
+			and map.neighbors(&"arc_hand").has(&"roof") and map.neighbors(&"arc_hand").has(&"forecourt"),
+			"Felsbogen: Aufstieg vom Vorhof, Absprung zurueck auf Dach + Vorhof")
+	# Kueste: zweiter Weg Kathedrale -> Festland ohne Landzunge und HQ-Abkuerzung.
+	var m := map.duplicate(true) as WorldMapData
+	m.links = m.links.filter(func(l: SectorLink) -> bool:
+			return [l.from_sector, l.to_sector].all(func(id: StringName) -> bool:
+				return not m.sector(id).region in [R.STEM, R.HEADQUARTERS]))
+	var coast := m.find_path(&"graveyard", &"forest_edge")
+	_check(coast.size() > 2 and coast.slice(1, -1).all(func(id: StringName) -> bool:
+			return m.sector(id).region == R.LOOP_SWAMP), "Kueste: Friedhof -> Klippen -> Fluss -> Festland")
+	_check(map.sector(&"forest_edge").tags.has("flying_grapple_minions")
+			and map.sector(&"root_forest").tags.has("hidden_adds"), "Wald: Metadaten Versteck-Adds + Flug-Minions")
+	_check(map.sector(&"estuary").tags.has("river") and map.sector(&"estuary").tags.has("sea"),
+			"Muendung: Fluss trifft das Meer")
 
 
-func _is_loop_center_link(l: SectorLink, region: int, center_ids: Array) -> bool:
-	var a := map.sector(l.from_sector)
-	var b := map.sector(l.to_sector)
-	return (a.region == region and center_ids.has(b.id)) or (b.region == region and center_ids.has(a.id))
+## Kathedrale, Felsspirale und Hand als eigene Grundrisse.
+func _test_cathedral_layouts() -> void:
+	print("Kathedralen-Grundrisse")
+	var expected := {&"forecourt": WhiteboxSector.Layout.FORECOURT, &"nave": WhiteboxSector.Layout.NAVE,
+			&"roof": WhiteboxSector.Layout.ROOF, &"graveyard": WhiteboxSector.Layout.GRAVEYARD,
+			&"arc_spiral": WhiteboxSector.Layout.ROCK_SPIRAL, &"arc_hand": WhiteboxSector.Layout.HAND,
+			&"river_bend": WhiteboxSector.Layout.RIVER, &"root_forest": WhiteboxSector.Layout.FOREST}
+	var wrong: Array[String] = []
+	for id: StringName in expected:
+		var node := (load(map.sector(id).scene_path) as PackedScene).instantiate() as WhiteboxSector
+		if node.layout != expected[id]:
+			wrong.append(str(id))
+		node.free()
+	_check(wrong.is_empty(), "Vorhof/Schiff/Dach/Friedhof, Spirale/Hand, Fluss/Wald %s" % str(wrong))
 
 
 func _test_monster_and_one_way() -> void:
 	print("monster_only + Einbahnstrassen")
 	var monster_links := map.links.filter(func(l: SectorLink) -> bool: return l.monster_only)
 	_check(monster_links.size() >= 4, "%d exklusive Monster-Pfade" % monster_links.size())
-	_check(not map.neighbors(&"nature_deep_forest").has(&"nature_lake")
-			and map.neighbors(&"nature_deep_forest", true).has(&"nature_lake"), "Tiefer Wald -> See nur fuer Monster")
-	var p_player := map.find_path(&"swamp_marsh", &"swamp_village")
-	var p_monster := map.find_path(&"swamp_marsh", &"swamp_village", true)
-	_check(p_monster.size() == 2 and p_player.size() > 2, "Sumpf: Monster flieht direkt (%d), Spieler laeuft (%d)" % [
+	_check(not map.neighbors(&"root_forest").has(&"river_bend")
+			and map.neighbors(&"root_forest", true).has(&"river_bend"), "Wurzelwald -> Fluss nur fuer Monster")
+	var p_player := map.find_path(&"nave", &"graveyard")
+	var p_monster := map.find_path(&"nave", &"graveyard", true)
+	_check(p_monster.size() == 2 and p_player.size() > 2, "Kathedrale: Monster flieht direkt (%d), Spieler laeuft (%d)" % [
 			p_monster.size(), p_player.size()])
-	var drop := map.link_between(&"mountain_summit", &"center_hollow")
+	var drop := map.link_between(&"arc_hand", &"roof")
 	_check(drop.one_way and drop.transition == SectorLink.TransitionType.SLOPED_SHORTCUT,
-			"Berg: Full-Circle-Drop als Einbahn-Shortcut")
-	_check(map.neighbors(&"mountain_summit").has(&"center_hollow") and not map.neighbors(&"center_hollow").has(&"mountain_summit"),
-			"Drop nur Gipfel -> Senke, nicht zurueck")
-	_check(map.neighbors(&"center_crossing").has(&"hq") and not map.neighbors(&"hq").has(&"center_crossing"),
-			"Abkuerzung Zentrum -> HQ als Einbahnstrasse")
+			"Hand: Absprung aufs Dach als Einbahn-Shortcut")
+	_check(map.neighbors(&"arc_hand").has(&"roof") and not map.neighbors(&"roof").has(&"arc_hand"),
+			"Absprung nur Hand -> Dach, nicht zurueck")
+	_check(map.neighbors(&"forecourt").has(&"hq") and not map.neighbors(&"hq").has(&"forecourt"),
+			"Abkuerzung Vorhof -> HQ als Einbahnstrasse")
 	var blocks := {}
 	for l in map.links:
 		blocks[l.block] = true
@@ -145,7 +163,7 @@ func _test_no_sector_limit() -> void:
 		s.region = R.LOOP_NATURE
 		m.sectors.append(s)
 		var l := SectorLink.new()
-		l.from_sector = &"nature_lake" if i == 0 else StringName("extra_%d" % (i - 1))
+		l.from_sector = &"moss_hollow" if i == 0 else StringName("extra_%d" % (i - 1))
 		l.to_sector = s.id
 		m.links.append(l)
 	_check(m.sectors.size() == before + 5 and m.find_path(&"hq", &"extra_4").size() > 5,
@@ -200,10 +218,10 @@ func _test_gate_blocks() -> void:
 	for i in cases.size():
 		await _test_block(cases[i][0], cases[i][1], BLOCK_TEST_ORIGIN + Vector3(i * 600, 0, 0))
 	await _test_one_way_rubble(BLOCK_TEST_ORIGIN + Vector3(cases.size() * 600, 0, 0))
-	var link := map.link_between(&"center_crossing", &"center_hollow")
+	var link := map.link_between(&"forecourt", &"nave")
 	var fired := [false]
 	wm.link_unlocked.connect(func(_l: SectorLink) -> void: fired[0] = true, CONNECT_ONE_SHOT)
-	_check(wm.block_of(link) == BLOCK.ROCK_BLOCK, "Manager: Zentrum -> Senke startet mit ROCK_BLOCK")
+	_check(wm.block_of(link) == BLOCK.ROCK_BLOCK, "Manager: Vorhof -> Kirchenschiff startet mit ROCK_BLOCK")
 	wm.unlock_link(link)
 	_check(wm.block_of(link) == BLOCK.NONE and fired[0] and link.block == BLOCK.ROCK_BLOCK,
 			"unlock_link: Laufzeit frei, Daten-Ressource unveraendert")
@@ -215,7 +233,7 @@ func _test_block(type: int, scene: String, origin: Vector3) -> void:
 	gate.position = origin
 	gate.block_type = type
 	gate.one_way_from = -1  # Abkuerzungs-Szene ist sonst Einbahn (Geroell an B, eigener Test)
-	gate.scene_b = "res://scenes/areas/world/stem_niche.tscn"
+	gate.scene_b = "res://scenes/areas/world/moss_hollow.tscn"
 	gate.guardian_path = NodePath("../../Guardian")
 	world.get_node("Areas").add_child(gate)
 	await _frames(4)
@@ -253,7 +271,7 @@ func _test_one_way_rubble(origin: Vector3) -> void:
 	var gate := (load("res://scenes/transitions/sloped_cave_shortcut.tscn") as PackedScene).instantiate() as SeamlessLoadingGate
 	gate.position = origin
 	gate.one_way_from = B
-	gate.scene_a = "res://scenes/areas/world/stem_niche.tscn"
+	gate.scene_a = "res://scenes/areas/world/moss_hollow.tscn"
 	gate.guardian_path = NodePath("../../Guardian")
 	world.get_node("Areas").add_child(gate)
 	await _frames(4)
@@ -288,22 +306,22 @@ func _test_camp_states() -> void:
 	print("Lager-Zustaende (CampUnlockState)")
 	var progress: GuardianProgress = g.get_node("Progress")
 	_check(wm.camp_state(&"hq") == CAMP.TIER_1, "HQ startet als TIER_1")
-	_check(wm.camp_state(&"center_crossing") == CAMP.UNDISCOVERED and not wm.build_camp(&"center_crossing", progress),
-			"Zentrumslager unentdeckt, nicht baubar")
-	wm.discover_camp(&"center_crossing")
-	_check(wm.camp_state(&"center_crossing") == CAMP.AVAILABLE_FOR_BUILD, "entdeckt ohne Quest -> AVAILABLE_FOR_BUILD")
-	wm.discover_camp(&"nature_flatland")
-	_check(wm.camp_state(&"nature_flatland") == CAMP.LOCKED and not wm.build_camp(&"nature_flatland", progress),
+	_check(wm.camp_state(&"forecourt") == CAMP.UNDISCOVERED and not wm.build_camp(&"forecourt", progress),
+			"Vorhof-Lager unentdeckt, nicht baubar")
+	wm.discover_camp(&"forecourt")
+	_check(wm.camp_state(&"forecourt") == CAMP.AVAILABLE_FOR_BUILD, "entdeckt ohne Quest -> AVAILABLE_FOR_BUILD")
+	wm.discover_camp(&"forest_edge")
+	_check(wm.camp_state(&"forest_edge") == CAMP.LOCKED and not wm.build_camp(&"forest_edge", progress),
 			"Vorposten mit Liefer-Quest -> LOCKED, nicht baubar")
-	wm.complete_camp_quest(&"nature_flatland")
-	_check(wm.camp_state(&"nature_flatland") == CAMP.AVAILABLE_FOR_BUILD, "Quest erledigt -> AVAILABLE_FOR_BUILD")
+	wm.complete_camp_quest(&"forest_edge")
+	_check(wm.camp_state(&"forest_edge") == CAMP.AVAILABLE_FOR_BUILD, "Quest erledigt -> AVAILABLE_FOR_BUILD")
 	var gold := progress.gold()
-	_check(wm.build_camp(&"center_crossing", progress) and wm.camp_state(&"center_crossing") == CAMP.TIER_1
-			and progress.gold() == gold - 300, "Zentrumslager gebaut (300 Gold) -> TIER_1")
-	_check(not wm.upgrade_camp(&"center_crossing", progress) and wm.camp_state(&"center_crossing") == CAMP.TIER_1,
+	_check(wm.build_camp(&"forecourt", progress) and wm.camp_state(&"forecourt") == CAMP.TIER_1
+			and progress.gold() == gold - 300, "Vorhof-Lager gebaut (300 Gold) -> TIER_1")
+	_check(not wm.upgrade_camp(&"forecourt", progress) and wm.camp_state(&"forecourt") == CAMP.TIER_1,
 			"Ausbau ohne genug Gold scheitert")
 	progress.materials["gold"] = 1000
-	_check(wm.upgrade_camp(&"center_crossing", progress) and wm.camp_state(&"center_crossing") == CAMP.UPGRADED,
+	_check(wm.upgrade_camp(&"forecourt", progress) and wm.camp_state(&"forecourt") == CAMP.UPGRADED,
 			"Ausbau -> UPGRADED")
 
 
@@ -314,14 +332,35 @@ func _test_chain_to_hq() -> void:
 	var hq := await _traverse(tunnel, A)
 	_check(hq != null and wm.loaded_sectors() == [&"hq"], "nur das HQ geladen")
 	_check(hq != null and (hq.get_node("Camp") as Node3D).visible, "HQ-Camp (TIER_1) sichtbar")
-	var pass_gate := wm.gate_for(map.link_between(&"hq", &"stem_1"))
-	_check(pass_gate is RockPassTransition and pass_gate.sector_a == &"hq", "Felspass HQ -> Staengel eingesetzt")
+	var pass_gate := wm.gate_for(map.link_between(&"hq", &"forest_edge"))
+	_check(pass_gate is RockPassTransition and pass_gate.sector_a == &"hq", "Felspass HQ -> Waldsaum eingesetzt")
 	_check(pass_gate != null and pass_gate.get_node("EntryAnchor").global_transform.is_equal_approx(
-			hq.get_node("Exits/stem_1").global_transform), "Pass sitzt am Exit-Marker")
-	var shortcut := wm.gate_for(map.link_between(&"center_crossing", &"hq"))
-	_check(shortcut is SlopedCaveShortcut and shortcut.one_way_from == B, "Abkuerzung vom Zentrum: nur Richtung HQ")
+			hq.get_node("Exits/forest_edge").global_transform), "Pass sitzt am Exit-Marker")
+	var shortcut := wm.gate_for(map.link_between(&"forecourt", &"hq"))
+	_check(shortcut is SlopedCaveShortcut and shortcut.one_way_from == B, "Abkuerzung vom Vorhof: nur Richtung HQ")
 	_check(shortcut != null and shortcut.pile_at(A) != null,
 			"Abkuerzung: Felsen schon am HQ-Eingang (keine Sackgasse bis zur Barriere)")
+	await _test_preload()
+
+
+## Nachbarn + 2 Schritte entfernte Areale laden im Hintergrund vor; Gesperrtes und Fernes nicht.
+func _test_preload() -> void:
+	var path := func(id: StringName) -> String: return map.sector(id).scene_path
+	var queued := func(id: StringName) -> bool:
+		return wm.is_preloading(path.call(id)) or wm.is_preloaded(path.call(id))
+	var dist := wm.distances(WorldMapManager.PRELOAD_DEPTH)
+	_check(dist.get(&"forest_edge") == 1 and dist.get(&"causeway") == 2 and not dist.has(&"cliff_gate"),
+			"Abstaende vom HQ: Waldsaum 1, Pilgerdamm 2, Torfelsen zu weit")
+	_check(queued.call(&"forest_edge") and queued.call(&"causeway") and queued.call(&"root_forest"),
+			"Nachbar + 2 Schritte entfernte Areale werden vorgeladen")
+	_check(not queued.call(&"cliff_gate") and not queued.call(&"river_bend"),
+			"nicht vorgeladen: zu weit (Torfelsen) oder hinter einer Sperre (Fluss)")
+	for i in LOAD_TIMEOUT_FRAMES:
+		if wm.is_preloaded(path.call(&"forest_edge")) and wm.is_preloaded(path.call(&"causeway")):
+			break
+		await process_frame
+	_check(wm.is_preloaded(path.call(&"forest_edge")) and wm.is_preloaded(path.call(&"causeway")),
+			"Vorladen fertig: Szenen liegen bereit")
 
 
 func _test_fast_travel() -> void:
@@ -330,48 +369,52 @@ func _test_fast_travel() -> void:
 	_place(hq.get_node("Spawn").global_position + Vector3.UP)
 	await _frames(4)
 	_check(wm.is_in_safe_zone(g), "Guardian in der HQ-SafeZone")
-	_check(not wm.can_fast_travel(g, &"swamp_ruins"), "kein Ziel: Lager noch nicht gebaut")
+	_check(not wm.can_fast_travel(g, &"estuary"), "kein Ziel: Lager noch nicht gebaut")
 	_place(hq.global_position + Vector3(-200, 1.2, 0))  # ganzes HQ ist SafeZone -> westlich daneben (kein Uebergang)
 	await _frames(4)
-	_check(not wm.is_in_safe_zone(g) and not wm.fast_travel(g, &"center_crossing"), "ausserhalb der SafeZone gesperrt")
+	_check(not wm.is_in_safe_zone(g) and not wm.fast_travel(g, &"forecourt"), "ausserhalb der SafeZone gesperrt")
 	_place(hq.get_node("Spawn").global_position + Vector3.UP)
 	await _frames(4)
-	_check(wm.fast_travel(g, &"center_crossing"), "aus der SafeZone zum Zentrumslager gestartet")
+	_check(wm.fast_travel(g, &"forecourt"), "aus der SafeZone zum Vorhof-Lager gestartet")
 	for i in LOAD_TIMEOUT_FRAMES:
 		if not wm.is_fast_travelling():
 			break
 		await process_frame
 	await _frames(4)
-	var cross := wm.sector_node(&"center_crossing")
-	_check(cross != null and wm.loaded_sectors() == [&"center_crossing"] and not is_instance_valid(hq),
-			"Szene gewechselt: nur das Zentrum geladen, HQ entladen")
-	_check(cross != null and g.global_position.distance_to(cross.get_node("Spawn").global_position) < 3.0
-			and wm.is_in_safe_zone(g), "Ankunft am Spawn im Zentrumslager")
-	var player_links := map.links_of(&"center_crossing").filter(func(l: SectorLink) -> bool: return not l.monster_only)
+	var court := wm.sector_node(&"forecourt")
+	_check(court != null and wm.loaded_sectors() == [&"forecourt"] and not is_instance_valid(hq),
+			"Szene gewechselt: nur der Vorhof geladen, HQ entladen")
+	_check(court != null and g.global_position.distance_to(court.get_node("Spawn").global_position) < 3.0
+			and wm.is_in_safe_zone(g), "Ankunft am Spawn im Vorhof-Lager")
+	var player_links := map.links_of(&"forecourt").filter(func(l: SectorLink) -> bool: return not l.monster_only)
 	_check(player_links.all(func(l: SectorLink) -> bool: return wm.gate_for(l) != null),
-			"alle %d Uebergaenge des Zentrums eingesetzt" % player_links.size())
-	var hollow := wm.gate_for(map.link_between(&"center_crossing", &"center_hollow"))
-	_check(hollow != null and not hollow.is_blocked(), "freigeschaltete Senke: Gate ohne Sperre")
+			"alle %d Uebergaenge des Vorhofs eingesetzt" % player_links.size())
+	var nave := wm.gate_for(map.link_between(&"forecourt", &"nave"))
+	_check(nave != null and not nave.is_blocked(), "freigeschaltetes Kirchenschiff: Gate ohne Sperre")
 
 
 func _test_chain_from_center() -> void:
-	print("Kette Zentrum -> Sumpf-Dorf -> Ruinen")
-	var coast := map.link_between(&"swamp_village", &"center_crossing")
-	_check(wm.gate_for(coast) != null and wm.gate_for(coast).is_blocked(), "Kuesten-Schleife ohne Fortschritt gesperrt")
-	wm.unlock_link(coast)
-	var village := await _traverse(wm.gate_for(coast), A)
-	_check(village != null and wm.loaded_sectors() == [&"swamp_village"], "Dorf geladen, Zentrum entladen")
-	_check(wm.gate_for(map.link_between(&"swamp_marsh", &"swamp_village")) == null, "Monster-Pfad ohne Spieler-Uebergang")
-	_check(wm.gate_for(map.link_between(&"center_crossing", &"hq")) == null, "Uebergaenge des Zentrums freigegeben")
-	var ruins := await _traverse(wm.gate_for(map.link_between(&"swamp_ruins", &"swamp_village")), A)
-	_check(ruins != null and wm.loaded_sectors() == [&"swamp_ruins"], "Ruinen geladen, Dorf entladen")
-	_check(wm.camp_state(&"swamp_ruins") == CAMP.LOCKED, "Vorposten beim Betreten entdeckt (LOCKED, Quest offen)")
-	_place(ruins.get_node("Spawn").global_position + Vector3.UP)
+	print("Kette Vorhof -> Friedhof -> Vorhof -> Bogenfuss")
+	var yard := await _traverse(wm.gate_for(map.link_between(&"forecourt", &"graveyard")), A)
+	_check(yard != null and wm.loaded_sectors() == [&"graveyard"], "Friedhof geladen, Vorhof entladen")
+	_check(wm.gate_for(map.link_between(&"nave", &"graveyard")) == null, "Monster-Pfad ohne Spieler-Uebergang")
+	_check(wm.gate_for(map.link_between(&"forecourt", &"hq")) == null, "Uebergaenge des Vorhofs freigegeben")
+	var cliff := wm.gate_for(map.link_between(&"graveyard", &"cliff_path"))
+	_check(cliff != null and cliff.block_type == BLOCK.BURNABLE_GROWTH, "Kueste ohne Essenz von Ranken versperrt")
+	var court := await _traverse(wm.gate_for(map.link_between(&"forecourt", &"graveyard")), B)
+	_check(court != null and wm.loaded_sectors() == [&"forecourt"], "zurueck im Vorhof")
+	var arc := map.link_between(&"forecourt", &"arc_foot")
+	_check(wm.gate_for(arc) != null and wm.gate_for(arc).is_blocked(), "Felsbogen ohne Schmiede-Auftrag gesperrt")
+	wm.unlock_link(arc)
+	var foot := await _traverse(wm.gate_for(arc), A)
+	_check(foot != null and wm.loaded_sectors() == [&"arc_foot"], "Bogenfuss geladen, Vorhof entladen")
+	_check(wm.camp_state(&"arc_foot") == CAMP.LOCKED, "Vorposten beim Betreten entdeckt (LOCKED, Quest offen)")
+	if foot == null:
+		return
+	_place(foot.get_node("Spawn").global_position + Vector3.UP)
 	await _frames(4)
-	var camp := ruins.get_node("Camp") as Node3D
+	var camp := foot.get_node("Camp") as Node3D
 	_check(not camp.visible and not wm.is_in_safe_zone(g), "ungebautes Lager: unsichtbar, keine SafeZone")
-	var crypt := wm.gate_for(map.link_between(&"swamp_ruins", &"swamp_crypt"))
-	_check(crypt != null and crypt.block_type == BLOCK.ROCK_BLOCK, "Krypta-Nische per ROCK_BLOCK versperrt")
 
 
 ## Guardian durch den Uebergang von Seite from tragen; liefert den angedockten Ziel-Sektor.
@@ -386,6 +429,7 @@ func _traverse(gate: SeamlessLoadingGate, from: int) -> Node3D:
 	var target := await _wait_area(gate, to)
 	if target == null:
 		return null
+	await _put_at(gate, gate.length - start)  # bis ans Ende laufen: Durchgang abgeschlossen (Rueckweg moeglich)
 	var marker := target.get_node_or_null("Exits/" + str(gate.sector_at(from))) as Node3D
 	_check(marker != null and marker.global_transform.is_equal_approx(
 			gate.get_node("EntryAnchor" if to == A else "ExitAnchor").global_transform),

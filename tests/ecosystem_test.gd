@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless-Test Deep Dive 3, Teil 3: Oekosystem in der Kleeblatt-Welt.
+## Headless-Test Deep Dive 3, Teil 3: Oekosystem auf der Kathedralen-Karte.
 ## Daten + Story-Freischaltung der 9 Spirit-Hauptbosse, Essenz-Rueckgewinnung, Populations-Zyklus
 ## (Erlegen, Nachwachsen, Untergrenze – die Art bleibt), Besiedlung geladener Sektoren (Dichte-Deckel,
 ## friedliche Lager, Boss zuhause, Luft-Adds in offenen Sektoren), Rueckzug ueber monster_only-Wege bis in die Schlafnische und
@@ -108,7 +108,7 @@ func _test_populate() -> void:
 			return (not cat.in_region(CreatureData.Kind.NEUTRAL, s.region).is_empty()
 					and not cat.in_region(CreatureData.Kind.PACK, s.region).is_empty())),
 			"jedes Wildnis-Areal hat eine Gruppe/ein Rudel (%d Sektoren)" % wild.size())
-	var node := await _load_sector(&"stem_2")
+	var node := await _load_sector(&"causeway")
 	var creatures := _creatures(node)
 	var packs := creatures.filter(func(c: Creature) -> bool: return not c.is_neutral())
 	_check(creatures.size() <= Ecosystem.MAX_PER_SECTOR and creatures.size() >= 3,
@@ -118,18 +118,18 @@ func _test_populate() -> void:
 	_check(packs.all(func(c: Creature) -> bool: return c.get_parent() == packs[0].get_parent()), "Rudel = ein Knoten (Geschwister)")
 	var big := _bigs(node)
 	_check(big.size() == 1 and big[0].data.id == &"aschenhauer", "Alpha lebt in seinem Revier")
-	var camp := await _load_sector(&"center_crossing")
+	var camp := await _load_sector(&"forecourt")
 	_check(not _creatures(camp).is_empty() and _creatures(camp).all(func(c: Creature) -> bool: return c.is_neutral())
 			and _bigs(camp).is_empty(), "Lager-Sektor bleibt friedlich (nur neutrale Tiere)")
 	var hq := await _load_sector(&"hq")
 	_check(_creatures(hq).is_empty(), "HQ ohne Wildtiere")
-	var peak := await _load_sector(&"mountain_summit")
+	var peak := await _load_sector(&"root_forest")
 	var flyers := _creatures(peak).filter(func(c: Creature) -> bool: return c.is_flying())
 	_check(not flyers.is_empty() and flyers.all(func(c: Creature) -> bool:
 			return c.global_position.y - peak.global_position.y >= Creature.FLY_HEIGHT * 0.8),
-			"offener Gipfel: %d Luft-Adds in Flughoehe" % flyers.size())
+			"offener Wurzelwald: %d Luft-Adds in Flughoehe" % flyers.size())
 	_check(_creatures(peak).size() <= Ecosystem.MAX_PER_SECTOR, "Flieger zaehlen zum Dichte-Deckel")
-	_check(not _creatures(node).any(func(c: Creature) -> bool: return c.is_flying()), "enger Stamm-Sektor ohne Flieger")
+	_check(not _creatures(node).any(func(c: Creature) -> bool: return c.is_flying()), "Pilgerdamm (Ruinen) ohne Flieger")
 	for n in [node, camp, hq, peak]:
 		n.queue_free()
 
@@ -158,7 +158,7 @@ func _test_boss_spawn_and_defeat() -> void:
 # --- Population ------------------------------------------------------------------------------
 func _test_population_cycle() -> void:
 	print("Populations-Zyklus")
-	var node := await _load_sector(&"stem_1")
+	var node := await _load_sector(&"cliff_gate")
 	var victim: Creature = _creatures(node)[0]
 	var d := victim.data
 	var before: float = eco.population[d.id]
@@ -203,41 +203,41 @@ func _test_spawn_modifiers() -> void:
 # --- Rueckzug ------------------------------------------------------------------------------------
 func _test_retreat_routes() -> void:
 	print("Rueckzugswege ueber monster_only")
-	var path := eco.retreat_path(&"nature_deep_forest")
+	var path := eco.retreat_path(&"river_bend")
 	var link := wm.map.link_between(path[0], path[1]) if path.size() > 1 else null
-	_check(path.back() == &"nature_reed_bay" and link != null and link.monster_only,
-			"Tiefer Wald -> Schilfbucht ueber Monster-Pfad: %s" % [path])
-	var player := wm.map.find_path(&"nature_deep_forest", &"nature_reed_bay", false)
+	_check(path.back() == &"moss_hollow" and link != null and link.monster_only,
+			"Flusslauf -> Moosmulde ueber Monster-Pfad: %s" % [path])
+	var player := wm.map.find_path(&"river_bend", &"moss_hollow", false)
 	_check(player.size() > path.size(), "Spieler muss den laengeren Weg nehmen (%d vs. %d Sektoren)" % [player.size(), path.size()])
-	_check(eco.retreat_path(&"stem_niche") == [&"stem_niche"], "in einer Schlafnische: dort ruhen")
+	_check(eco.retreat_path(&"moss_hollow") == [&"moss_hollow"], "in einer Schlafnische: dort ruhen")
 
 
 func _test_retreat_to_niche() -> void:
 	print("Rueckzug in die Schlafnische")
-	var node := await _load_sector(&"nature_deep_forest")
-	var probe := BigMonster.create(cat.get_creature(&"dornenbrecher"))
+	var node := await _load_sector(&"river_bend")
+	var probe := BigMonster.create(cat.get_creature(&"moorschlinger"))
 	node.add_child(probe)
-	eco.plan_retreat(probe, &"nature_deep_forest", node)
-	var edge: float = (node as WhiteboxSector).size.x * 0.5 - Ecosystem.EDGE_INSET
-	_check(probe.retreat_sector == &"nature_reed_bay" and node.get_node_or_null("Exits/nature_lake") == null
-			and is_equal_approx(Vector2(probe.retreat_point.x - node.global_position.x,
-			probe.retreat_point.z - node.global_position.z).length(), edge),
-			"Ziel: Sektor-Rand Richtung Seeufer (kein Spieler-Ausgang)")
+	eco.plan_retreat(probe, &"river_bend", node)
+	var local := node.to_local(probe.retreat_point)
+	var half: Vector2 = (node as WhiteboxSector).size * 0.5
+	_check(probe.retreat_sector == &"moss_hollow" and node.get_node_or_null("Exits/root_forest") == null
+			and local.x < -half.x * 0.5 and absf(local.x) <= half.x and absf(local.z) <= half.y,
+			"Ziel: Sektor-Rand Richtung Wurzelwald (kein Spieler-Ausgang)")
 	probe.queue_free()
 	node.queue_free()
-	var stem := await _load_sector(&"stem_2")
+	var stem := await _load_sector(&"causeway")
 	var alpha: BigMonster = _bigs(stem)[0]
-	_check(alpha.retreat_sector == &"stem_niche", "Alpha in Stamm 2 kennt seine Nische")
+	_check(alpha.retreat_sector == &"moss_hollow", "Alpha im Pilgerdamm kennt seine Nische")
 	var rest_at := [&""]
 	eco.monster_resting.connect(func(_id: StringName, s: StringName) -> void: rest_at[0] = s)
 	alpha.hp = alpha.max_hp * 0.25
 	alpha.start_retreat()
 	await _wait_until(func() -> bool: return rest_at[0] != &"", 900)
 	await _frames(2)
-	_check(rest_at[0] == &"stem_niche" and not is_instance_valid(alpha), "verlaesst den Sektor Richtung Nische")
-	_check(eco.big_monster_for(&"stem_2") == null, "Revier leer, solange es ruht")
+	_check(rest_at[0] == &"moss_hollow" and not is_instance_valid(alpha), "verlaesst den Sektor Richtung Nische")
+	_check(eco.big_monster_for(&"causeway") == null, "Revier leer, solange es ruht")
 	stem.queue_free()
-	var niche := await _load_sector(&"stem_niche")
+	var niche := await _load_sector(&"moss_hollow")
 	var sleeper := _bigs(niche)
 	_check(sleeper.size() == 1 and sleeper[0].data.id == &"aschenhauer" and sleeper[0].state == BigMonster.State.REST
 			and absf(sleeper[0].hp_ratio() - 0.25) < 0.01, "ruht in der Nische weiter (25 % HP, regeneriert)")

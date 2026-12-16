@@ -1,21 +1,22 @@
 class_name WorldSectorData
 extends Resource
-## Ein Sektor (Knoten) des Kleeblatt-Weltgeruests: Region, Whitebox-Szene, optionales Lager.
+## Ein Areal (Knoten) der Weltkarte: Region, Whitebox-Szene, optionales Lager.
 ## Die Verbindungen stehen als SectorLink in WorldMapData.links (kein festes Array pro Sektor).
 
-## Lage im Kleeblatt (Themen siehe LOOP_THEMES; LOOP_SWAMP = Kuesten-Schleife mit Meer, Sumpf und Fluss).
-## HARDCORE_* gehoeren zur spaeteren Kontrast-Map (Feuer/Vulkan vs. Eis/Blizzard).
+## Region auf der Kathedralen-Karte: HEADQUARTERS = Homebase + Hoehle, STEM = Landzunge (Aufstieg zur
+## Kathedrale), CENTER = Kathedrale (Vorhof, Friedhof, Kirchenschiff, Dach); Aussenbereiche mit Thema in
+## LOOP_THEMES: LOOP_NATURE = Festland-Wald, LOOP_MOUNTAIN = Felsbogen, LOOP_SWAMP = Kueste + Fluss.
+## LOOP_DESERT ist auf dieser Karte unbelegt. HARDCORE_* gehoeren zur spaeteren Kontrast-Map (Feuer vs. Eis).
 enum Region {
 	HEADQUARTERS, STEM, CENTER,
 	LOOP_NATURE, LOOP_SWAMP, LOOP_MOUNTAIN, LOOP_DESERT,
 	HARDCORE_FIRE, HARDCORE_ICE,
 }
-## Thematisches Profil je Kleeblatt-Schleife: Name + Biome, die ihre Sektoren (tags) gemeinsam abdecken.
+## Thematisches Profil je Aussenbereich: Name + Biome, die seine Areale (tags) gemeinsam abdecken.
 const LOOP_THEMES := {
-	Region.LOOP_NATURE: {"name": "Wald-Schleife", "biomes": ["forest"]},
-	Region.LOOP_SWAMP: {"name": "Kuesten-Schleife", "biomes": ["sea", "swamp", "river"]},
-	Region.LOOP_MOUNTAIN: {"name": "Gipfel-Schleife", "biomes": ["mountain", "snow"]},
-	Region.LOOP_DESERT: {"name": "Wuesten-Schleife", "biomes": ["desert", "rock"]},
+	Region.LOOP_NATURE: {"name": "Festland-Wald", "biomes": ["forest"]},
+	Region.LOOP_SWAMP: {"name": "Kueste und Fluss", "biomes": ["sea", "swamp", "river"]},
+	Region.LOOP_MOUNTAIN: {"name": "Felsbogen", "biomes": ["mountain", "rock"]},
 }
 ## Zweck einer aeusseren Nische (dead_end): Ruhe/Rueckzug, Rohstoffe, Futter, Anomalie.
 const SPOT_TAGS := ["sleep_spot", "resource_spot", "feeding_spot", "anomaly_spot"]

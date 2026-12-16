@@ -95,7 +95,7 @@ func _test_all_links() -> void:
 			continue
 		checked += 1
 		await _test_link(link)
-	_check(checked >= 30, "%d Spieler-Verbindungen geprueft" % checked)
+	_check(checked >= 20, "%d Spieler-Verbindungen geprueft" % checked)
 
 
 func _test_link(link: SectorLink) -> void:
@@ -270,8 +270,8 @@ func _test_assignment() -> void:
 func _test_long_trail() -> void:
 	print("Langer Weg: Grob frueh, Details spaet, kein Durchblick")
 	var orphans_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
-	var link := map.link_between(&"center_south", &"desert_rocks")
-	_check(link.transition == TT.LONG_TRAIL, "Suedterrasse -> Felswueste ist ein langer Weg")
+	var link := map.link_between(&"forest_edge", &"causeway")
+	_check(link.transition == TT.LONG_TRAIL, "Waldsaum -> Pilgerdamm ist ein langer Weg")
 	var x := _instance(map.sector(link.from_sector).scene_path)
 	await _frames(1)
 	var trail := wm.make_gate(link, link.from_sector, x) as RockPassTransition

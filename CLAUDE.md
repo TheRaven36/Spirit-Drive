@@ -22,7 +22,8 @@ scenes/ui/minimal_hud.tscn  Minimal-HUD (Haken-Klammern am Fadenkreuz, Tempo + H
                             Uebersicht auf Tab/+: Tastenbelegung + Status + Live-Werte)
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
 scenes/areas/               Streamfaehige Areale (keine Megaszene); prologue.tscn = Prolog-Areal
-scenes/areas/world/         Whitebox-Sektoren der Kleeblatt-Welt (hq.tscn = HQ mit Homebase-Prefab als Camp;
+scenes/areas/world/         Whitebox-Sektoren der Kathedralen-Karte (hq.tscn = HQ mit Homebase-Prefab als Camp;
+                            Vorhof/Kirchenschiff/Dach/Friedhof, Felsspirale + Hand, Kueste/Fluss/Wald;
                             Boss-Reviere mit Retreats/ = Rueckzugs-Ausbuchtungen)
 scenes/transitions/         rock_pass_{canyon,gorge,serpentine,steep}.tscn (Pass-Varianten),
                             sloped_cave_shortcut.tscn, long_trail_transition.tscn (langer RockPass)
@@ -51,11 +52,13 @@ scripts/
                             Eingaengen, Einbahn-Geroell (von innen weggestossen -> beidseitig offen), Torrahmen,
                             Ziel erst grob, Details ab detail_fraction), RockPassTransition (Varianten per
                             Szene, hohe Waende + unsichtbare Decke), SlopedCaveShortcut,
-                            WhiteboxSector (Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
+                            WhiteboxSector (Grundriss je layout: Saeulen, Kirchenschiff, Vorhof, Friedhof,
+                            Wald, Kueste, Fluss, Felsspirale, Hand, Dach; Wasser, Kathedralen-Kulisse;
+                            Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
                             hohe Randwaende, Torsturz, Decke auf BOUNDARY_LAYER, Ausbuchtungen),
                             WorldMapData/WorldSectorData (LOOP_THEMES, SPOT_TAGS)/SectorLink (Graph-Daten,
                             Freischalt-Bedingungen), WorldMapManager (Uebergaenge setzen/freigeben, Sperren +
-                            refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot),
+                            refresh_unlocks, Absturz-Rettung, Lager, Schnellreise, Loot, Vorladen bis 2 Schritte),
                             LootPickup (Material draussen; drop: Beute faellt zu Boden), HarvestNode (Erntestelle:
                             Kraut/Erz/Kristall, [F] + Messer -> Ernte-Hocke), DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
   homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
@@ -69,7 +72,7 @@ scripts/
   ui/                       MinimalHUD + Widgets (HookIndicator, SpiritSlot),
                             DamageNumberManager (Treffer -> Zahl an der Trefferstelle),
                             HealthBar3D (Lebensbalken ueber Gegnern, Billboard-Shader + Nachlauf),
-                            MiniMap (Kleeblatt-Graph: Ausschnitt um den Sektor oder ganze Karte),
+                            MiniMap (Welt-Graph: Ausschnitt um den Sektor oder ganze Karte),
                             StoryHUD + DayClock (kompakte Uhr + Auftrag oben rechts, Abgabe-Hinweis gold,
                             Loot-Meldungen "+1 Stein (11)", Prolog-/Tod-Zeilen)
   prologue/                 Prologue (Portal-Schluessel, Ruine, Guardian-Geschirr, Statuen + Konfrontationen,
@@ -86,8 +89,8 @@ scripts/
   training_dummy.gd         Trainings-Ziel
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
-data/world/                 kleeblatt_world.tres (Welt-Graph), hardcore_contrast_map.tres (Platzhalter)
-data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 3 Flieger, Alphas, 9 Spirit-Hauptbosse)
+data/world/                 cathedral_world.tres (Welt-Graph der Kathedralen-Karte), hardcore_contrast_map.tres (Platzhalter)
+data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger inkl. Riesenlibelle, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/shaders              health_bar, world_stone (Welt-Stein aller Greybox-Geometrie), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits)
@@ -99,7 +102,7 @@ tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/tunnel_test.gd          Tunnel: Geometrie, asynchrones Laden/Entladen in beide Richtungen
-tests/world_map_test.gd       Kleeblatt-Graph, Sperren, Lager/Schnellreise, Streaming-Kette
+tests/world_map_test.gd       Kathedralen-Graph + Grundrisse, Sperren, Lager/Schnellreise, Streaming-Kette, Vorladen
 tests/transition_test.gd      Alle Verbindungen beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)
 tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise
@@ -111,7 +114,7 @@ tests/status_climate_test.gd  Status-Zustaende, Combos, Visuals, Hitze-/Kaelte-S
 tests/fauna_test.gd           Fauna-Katalog, neutrale Tiere, Rudel-Profile, Rudel-Alarm, Alpha-Jagd
 tests/big_monster_test.gd     Ruestungszonen/Armor-Break/Essenz, Ruf + Aura, Add-Limit, Unterbrechen, Schlag, Rueckzug
 tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedlung, monster_only-Rueckzug
-tests/world_bounds_test.gd    Schleifen-Themen, aeussere Nischen, Arena-Ausbuchtungen, Freischaltung,
+tests/world_bounds_test.gd    Gebiets-Themen, aeussere Nischen, Arena-Ausbuchtungen, Freischaltung,
                             Pass-Formen, Strahl-Sonden (lueckenlose Weltgrenze), Decke, Absturz-Rettung
 tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion

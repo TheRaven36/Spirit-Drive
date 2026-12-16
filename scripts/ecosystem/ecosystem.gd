@@ -1,6 +1,6 @@
 class_name Ecosystem
 extends Node
-## Lebendiges Oekosystem der Kleeblatt-Welt (Welt-Zustand, ein Knoten in world.tscn, kein Singleton
+## Lebendiges Oekosystem der Weltkarte (Welt-Zustand, ein Knoten in world.tscn, kein Singleton
 ## -> alle Guardians teilen Populationen, Boss-Fortschritt und ruhende Monster).
 ##
 ## Besiedlung: Laedt der WorldMapManager einen Sektor, bekommt er eine neutrale Gruppe seiner Region

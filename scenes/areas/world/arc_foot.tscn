@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="1_sector"]
+[ext_resource type="PackedScene" path="res://scenes/homebase_outpost.tscn" id="2_camp"]
+
+[node name="ArcFoot" type="Node3D"]
+script = ExtResource("1_sector")
+size = Vector2(180, 180)
+theme_color = Color(0.46, 0.44, 0.42, 1)
+pillar_count = 9
+pillar_height = Vector2(18, 45)
+pillar_width = 6
+layout_seed = 88118
+landmark_count = 3
+layout = 0
+natural_ground = true
+backdrop_direction = Vector2(0.8087, -0.5882)
+
+[node name="Exits" type="Node3D" parent="."]
+
+[node name="forecourt" type="Marker3D" parent="Exits"]
+position = Vector3(90, 0, 0)
+rotation = Vector3(0, 1.5707963, 0)
+
+[node name="arc_spiral" type="Marker3D" parent="Exits"]
+position = Vector3(0, 0, -90)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(0, 0, -6)
+
+[node name="Camp" parent="." instance=ExtResource("2_camp")]

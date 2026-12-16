@@ -1,10 +1,11 @@
 extends SceneTree
-## Headless-Test fuer Deep Dive 4 (Kleeblatt-Weltstruktur, Schwung-Uebergaenge, Nischen, Weltgrenzen):
-##   1. Thematische Schleifen: Wald, Kueste (Meer/Sumpf/Fluss), Gipfel (verschneit, kaelter), Wueste/Fels.
-##   2. Je Schleife mind. zwei aeussere Ziel-/Rueckzugs-Nischen mit Zweck; Kampf-Arenen (Boss-Reviere)
+## Headless-Test fuer die Weltstruktur der Kathedralen-Karte (Schwung-Uebergaenge, Nischen, Weltgrenzen):
+##   1. Thematische Gebiete: Festland-Wald, Kueste (Meer/Sumpf/Fluss), Felsbogen (oben an der Hand kaelter).
+##   2. Je Gebiet eine aeussere Ziel-/Rueckzugs-Nische mit Zweck; Kampf-Arenen (Boss-Reviere)
 ##      mit Rueckzugs-Ausbuchtung, in die sich angeschlagene Gross-Monster zurueckziehen.
-##   3. Freischaltung: gesperrte Areale haben Bedingungen (Auftrag, Spirit-Essenzen); zu Beginn ist nur
-##      die Wald-Schleife offen, Fortschritt oeffnet die anderen; jedes Boss-Revier rechtzeitig erreichbar.
+##   3. Freischaltung: gesperrte Areale haben Bedingungen (Auftrag, Spirit-Essenzen); zu Beginn sind
+##      Festland, Landzunge, Vorhof und Friedhof offen, Fortschritt oeffnet Felsbogen, Kueste und
+##      Kirchenschiff; jedes Boss-Revier rechtzeitig erreichbar.
 ##   4. Uebergaenge: hoch, breit, lang, geschlaengelt; Kruemmung laesst Platz zum Schwingen; kein
 ##      Durchblick vom Eingang zum Ausgang; Torrahmen und Barrieren decken Tor-Luecke und Querschnitt ab.
 ##   5. Weltgrenzen: Strahl-Sonden aus jedem Uebergang (allein) und jedem Sektor samt seinen Uebergaengen
@@ -18,7 +19,7 @@ const R := WorldSectorData.Region
 const A := SeamlessLoadingGate.End.A
 const B := SeamlessLoadingGate.End.B
 const BLOCK := SectorLink.GateBlockType
-const LOOPS := [R.LOOP_NATURE, R.LOOP_SWAMP, R.LOOP_MOUNTAIN, R.LOOP_DESERT]
+const LOOPS := [R.LOOP_NATURE, R.LOOP_SWAMP, R.LOOP_MOUNTAIN]
 const TRANSITION_SCENES := [
 	"res://scenes/transitions/rock_pass_canyon.tscn", "res://scenes/transitions/rock_pass_gorge.tscn",
 	"res://scenes/transitions/rock_pass_serpentine.tscn", "res://scenes/transitions/rock_pass_steep.tscn",
@@ -87,9 +88,9 @@ func _run() -> void:
 	quit(1 if _fails > 0 else 0)
 
 
-# --- 1. Thematische Schleifen ----------------------------------------------------------
+# --- 1. Thematische Gebiete ------------------------------------------------------------
 func _test_loop_themes() -> void:
-	print("Thematische Kleeblatt-Schleifen")
+	print("Thematische Gebiete um die Kathedrale")
 	for region in LOOPS:
 		var theme: Dictionary = WorldSectorData.LOOP_THEMES.get(region, {})
 		var tags := {}
@@ -100,16 +101,16 @@ func _test_loop_themes() -> void:
 		_check(not theme.is_empty() and missing.is_empty(), "%s: %s deckt %s ab (fehlt: %s)" % [
 				R.keys()[region], theme.get("name", "?"), str(theme.get("biomes", [])), str(missing)])
 	var names := WorldSectorData.LOOP_THEMES.values().map(func(t: Dictionary) -> String: return t.name)
-	_check(names.size() == LOOPS.size() and _as_set(names).size() == names.size(), "jede Schleife mit eigenem Profil")
-	var summit := map.sector(&"mountain_summit")
-	var foot := map.sector(&"mountain_foothills")
+	_check(names.size() == LOOPS.size() and _as_set(names).size() == names.size(), "jedes Gebiet mit eigenem Profil")
+	var hand := map.sector(&"arc_hand")
+	var foot := map.sector(&"arc_foot")
 	var mountain: float = ClimateComponent.REGION_TEMP[R.LOOP_MOUNTAIN]
-	_check(summit.tags.has("snow") and mountain + summit.temperature_offset < mountain + foot.temperature_offset,
-			"Gipfel verschneit und kaelter (%.0f° vs. Vorgebirge %.0f°)" % [
-			mountain + summit.temperature_offset, mountain + foot.temperature_offset])
-	var climb := map.find_path(&"mountain_foothills", &"mountain_summit")
+	_check(mountain + hand.temperature_offset < mountain + foot.temperature_offset,
+			"oben an der Hand kaelter (%.0f° vs. Bogenfuss %.0f°)" % [
+			mountain + hand.temperature_offset, mountain + foot.temperature_offset])
+	var climb := map.find_path(&"arc_foot", &"arc_hand")
 	_check(climb.size() >= 3 and climb.all(func(id: StringName) -> bool: return map.sector(id).region == R.LOOP_MOUNTAIN),
-			"Berganstieg Vorgebirge -> Gipfel ueber %d Sektoren" % climb.size())
+			"Aufstieg Bogenfuss -> Hand ueber %d Sektoren" % climb.size())
 
 
 func _as_set(arr: Array) -> Dictionary:
@@ -121,7 +122,7 @@ func _as_set(arr: Array) -> Dictionary:
 
 # --- 2. Aeussere Nischen + Arena-Ausbuchtungen -----------------------------------------
 func _test_outer_niches() -> void:
-	print("Aeussere Ziel-/Rueckzugs-Nischen je Schleife")
+	print("Aeussere Ziel-/Rueckzugs-Nischen je Gebiet")
 	var purposes := {}
 	for region in LOOPS:
 		var niches := map.in_region(region).filter(func(s: WorldSectorData) -> bool: return s.dead_end)
@@ -131,12 +132,12 @@ func _test_outer_niches() -> void:
 			for t in s.tags:
 				if WorldSectorData.SPOT_TAGS.has(t):
 					purposes[t] = true
-		_check(niches.size() >= 2 and ok and sleep, "%s: %d aeussere Nischen mit Zweck, aussen liegend, eine Ruhe-Nische" % [
+		_check(niches.size() >= 1 and ok and sleep, "%s: %d aeussere Nischen mit Zweck, aussen liegend, eine Ruhe-Nische" % [
 				R.keys()[region], niches.size()])
 	_check(purposes.size() == WorldSectorData.SPOT_TAGS.size(), "Ruhe-, Rohstoff-, Futter- und Anomalie-Spots vorhanden %s" % str(purposes.keys()))
 
 
-## Sackgasse mit einem Nachbarn, Zweck-Tag, auf der Karte weiter aussen als ihr Nachbar.
+## Sackgasse mit einem Nachbarn, Zweck-Tag, auf der Karte weiter von der Kathedrale weg als ihr Nachbar.
 func _niche_ok(s: WorldSectorData) -> bool:
 	var n := map.neighbors(s.id)
 	if n.size() != 1 or not Array(s.tags).any(func(t: String) -> bool: return WorldSectorData.SPOT_TAGS.has(t)):
@@ -157,7 +158,7 @@ func _test_arena_alcoves() -> void:
 				await _check_retreat_into_alcove(boss, id, node)
 			if node != null:
 				node.free()
-	_check(LOOPS.all(func(r: int) -> bool: return arena_loops.has(r)), "jede Schleife hat eine Arena mit Ausbuchtung")
+	_check(LOOPS.all(func(r: int) -> bool: return arena_loops.has(r)), "jedes Gebiet hat eine Arena mit Ausbuchtung")
 
 
 ## Angeschlagenes Monster zieht in die Ausbuchtung (bleibt in der Arena) und ruht dort.
@@ -176,21 +177,23 @@ func _check_retreat_into_alcove(boss: CreatureData, id: StringName, node: Whiteb
 
 # --- 3. Freischaltung -----------------------------------------------------------------
 func _test_unlock_progression() -> void:
-	print("Freischaltung der Schleifen")
+	print("Freischaltung der Gebiete")
 	var blocked := map.links.filter(func(l: SectorLink) -> bool: return l.block != BLOCK.NONE and not l.monster_only)
 	_check(blocked.all(func(l: SectorLink) -> bool: return l.has_unlock_condition()),
 			"alle %d gesperrten Uebergaenge haben eine Freischalt-Bedingung (kein Dauer-Softlock)" % blocked.size())
 	var reach := _reachable()
-	_check(_loop_open(reach, R.LOOP_NATURE) and not _loop_open(reach, R.LOOP_DESERT)
+	var start_open := [&"forest_edge", &"root_forest", &"causeway", &"cliff_gate", &"forecourt", &"graveyard"]
+	_check(start_open.all(func(id: StringName) -> bool: return reach.has(id)) and not reach.has(&"nave")
 			and not _loop_open(reach, R.LOOP_SWAMP) and not _loop_open(reach, R.LOOP_MOUNTAIN),
-			"Start: nur die Wald-Schleife offen")
+			"Start: Festland, Landzunge, Vorhof + Friedhof offen; Kirchenschiff, Kueste, Felsbogen zu")
 	var quests := world.get_node("QuestLog") as QuestLog
 	var opened := [0]
 	wm.link_unlocked.connect(func(_l: SectorLink) -> void: opened[0] += 1)
 	quests._complete("forge", null)
 	reach = _reachable()
-	_check(opened[0] >= 2 and _loop_open(reach, R.LOOP_DESERT) and not _loop_open(reach, R.LOOP_SWAMP),
-			"Auftrag 'Funken am Amboss' oeffnet die Wuesten-Schleife (beide Anbindungen)")
+	_check(opened[0] >= 1 and _loop_open(reach, R.LOOP_MOUNTAIN) and not _loop_open(reach, R.LOOP_SWAMP)
+			and reach.has(&"roof") and not reach.has(&"nave"),
+			"Auftrag 'Funken am Amboss' oeffnet den Felsbogen (Absprung von der Hand aufs Dach)")
 	for id: String in QuestLog.QUESTS:
 		if quests.state(id) != QuestLog.State.DONE:
 			quests._complete(id, null)
@@ -202,9 +205,9 @@ func _test_unlock_progression() -> void:
 		roster.recover_essence(bosses[i].element)
 		reach = _reachable()
 		if i == 0:
-			_check(_loop_open(reach, R.LOOP_SWAMP) and not _loop_open(reach, R.LOOP_MOUNTAIN), "1. Essenz oeffnet die Kuesten-Schleife")
+			_check(_loop_open(reach, R.LOOP_SWAMP) and not reach.has(&"nave"), "1. Essenz oeffnet die Kueste")
 		elif i == 1:
-			_check(_loop_open(reach, R.LOOP_MOUNTAIN), "2. Essenz oeffnet den Berganstieg")
+			_check(reach.has(&"nave"), "2. Essenz oeffnet das Kirchenschiff")
 	_check(reach.size() == map.sectors.size(), "voller Fortschritt: alle %d Sektoren erreichbar" % map.sectors.size())
 
 
@@ -221,7 +224,7 @@ func _reachable() -> Dictionary:
 	return seen
 
 
-## Rundlauf-Sektoren der Schleife (ohne Nischen) erreichbar.
+## Sektoren des Gebiets (ohne Nischen) erreichbar.
 func _loop_open(reach: Dictionary, region: int) -> bool:
 	return map.in_region(region).all(func(s: WorldSectorData) -> bool: return s.dead_end or reach.has(s.id))
 
@@ -419,7 +422,7 @@ func _gates_touch(a: SeamlessLoadingGate, b: SeamlessLoadingGate) -> bool:
 ## Decke: Guardian-Kapsel prallt ab, Greifhaken-Strahl geht durch (nicht anhakbar).
 func _test_ceiling() -> void:
 	print("Unsichtbare Decke ueber Sektor und Pass")
-	var sector := _instance("res://scenes/areas/world/mountain_summit.tscn") as WhiteboxSector
+	var sector := _instance("res://scenes/areas/world/causeway.tscn") as WhiteboxSector
 	await _frames(3)
 	var top := sector.to_global(Vector3(0, sector.wall_height() - 4.0, 0))
 	_check(_capsule_blocked(top, Vector3.UP * 30.0), "Sektor: Kapsel kommt nicht ueber die Wandhoehe")

@@ -2,7 +2,8 @@
 // Style-Regeln: gedaempfte Welt (entsaettigt, Flecken, Moos/Schmutz = Verfall), damit Spirits,
 // Anker, Loot und Gefahren als Akzente herausstechen; grobe Steinfugen statt Mikro-Detail
 // (geben bei hohem Tempo weiter Geschwindigkeits-Feedback wie das alte Raster); Rim-Light fuer
-// klare Silhouetten. Nutzt die MultiMesh-Instanzfarbe (COLOR) als Tint.
+// klare Silhouetten. Nutzt die MultiMesh-Instanzfarbe (COLOR) als Tint; deren Alpha < 0.5 = Naturstein/Holz
+// (keine Fugen, Maserung in Laengsrichtung) statt Mauerwerk.
 shader_type spatial;
 
 uniform vec3 base_color : source_color = vec3(0.42, 0.44, 0.48);
@@ -19,6 +20,7 @@ uniform bool use_instance_tint = false;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec3 instance_tint;
+varying float masonry;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -40,6 +42,7 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	instance_tint = use_instance_tint ? COLOR.rgb : vec3(1.0);
+	masonry = use_instance_tint ? step(0.5, COLOR.a) : 1.0;
 }
 
 void fragment() {
@@ -59,11 +62,12 @@ void fragment() {
 
 	vec3 col = base_color * instance_tint;
 	col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), desaturate);
-	col *= mix(0.72, 1.08, fbm(uv * 0.12)) * mix(0.88, 1.06, block);
+	col *= mix(0.72, 1.08, fbm(uv * 0.12)) * mix(0.88, 1.06, mix(0.5, block, masonry));
+	col *= mix(mix(0.78, 1.1, fbm(vec2(uv.x * 0.7, uv.y * 0.06))), 1.0, masonry);
 	// Moos/Schmutz sammelt sich auf Oberseiten.
 	float moss = smoothstep(0.55, 0.95, world_normal.y) * smoothstep(0.45, 0.72, fbm(uv * 0.3 + 7.0));
 	col = mix(col, moss_color * mix(0.8, 1.2, block), moss * moss_amount);
-	col = mix(col, line_color, joint * 0.85);
+	col = mix(col, line_color, joint * 0.85 * masonry);
 
 	ALBEDO = col;
 	ROUGHNESS = 0.9;

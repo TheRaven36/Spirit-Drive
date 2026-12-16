@@ -4,6 +4,55 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-16 – Neue Karte: Kathedrale am Meer (ersetzt das Kleeblatt)
+Nach dem Entwurf zum Grafik-/Welt-Prompt: eine riesige, teils eingestürzte und verbrannte Kathedrale auf einer
+Landzunge, ein Felsbogen, der sich spiralförmig um sie windet und als „schützende Hand“ über ihr hängt, auf der
+anderen Seite ein Küstenpfad mit Fluss bis ins Meer. Wie bei Monster Hunter einzelne Areale, verbunden durch
+unterschiedliche Ladewege. Alles noch Whitebox (graue Grundformen), aber mit eigenem Grundriss je Areal.
+- **20 Areale in 5 Gebieten** (`data/world/cathedral_world.tres`):
+  - **Festland:** Waldsaum (Vorposten), Wurzelwald, Moosmulde (Schlafnische).
+  - **Landzunge:** Pilgerdamm (Säulenruinen), Torfelsen.
+  - **Kathedrale:** Vorhof mit 5-m-Ringmauer (Lager), Kirchenschiff, Kathedraldach, Friedhof.
+  - **Felsbogen:** Bogenfuß (Vorposten), Spiralgrat, Die schützende Hand, Windhorst (Nische).
+  - **Küste:** Klippenpfad, Flusslauf, Mündung (Vorposten), Gezeitensumpf, Wrackbucht (Nische).
+  - HQ und Kathedralen-Höhle bleiben wie bisher.
+- **Grundrisse je Areal (`WhiteboxSector.layout`):**
+  - **Kirchenschiff:** Säulenreihen, ein Teil davon gebrochen, mit Querbalken zum Schwingen.
+  - **Vorhof:** Ringmauer mit eingestürzten Stücken und Torbögen.
+  - **Friedhof:** Grabsteinreihen und tote Bäume.
+  - **Wald:** Stämme mit Ästen und Bogenwurzeln als Grapple-Punkte.
+  - **Küste und Fluss:** Felsen und Wasserflächen.
+  - **Spiralgrat:** Felsspirale zum Aufsteigen.
+  - **Hand:** Spirale mit Überhang.
+  - **Dach:** Dachschrägen mit Brandlöchern.
+- **Kathedralen-Kulisse:** In jedem Außen-Areal steht die Kathedrale mit Türmen und Felsbogen als Silhouette am
+  Horizont, ohne Kollision, damit man sich immer orientieren kann.
+- **Natur ohne Mauerfugen:** Felsen, Bäume und Waldboden zeigen keine Steinblöcke mehr; das bleibt Mauerwerk vorbehalten.
+- **Freischaltung:**
+  - Offen zu Beginn: Festland, Landzunge, Vorhof und Friedhof.
+  - Auftrag „Funken am Amboss“ öffnet den Felsbogen. Von der Hand springt man per Einbahn-Abkürzung aufs Dach oder in den Vorhof.
+  - 1. Essenz öffnet die Küste und den Flussweg zum Wald.
+  - 2. Essenzen öffnen das Kirchenschiff, sowohl über das Hauptportal als auch vom Dach.
+- **Wege dazwischen:**
+  - Felspässe: Schlucht, Klamm, Serpentine, Steilhang.
+  - Tunnel.
+  - Lange Wege: Pilgerweg, Spiralaufstieg, Flussweg.
+  - Einbahn-Absprünge.
+- **Vorladen:** Nachbar-Areale laden im Hintergrund mit voller Priorität vor, Areale zwei Schritte entfernt nebenbei.
+  Gesperrtes und weiter Entferntes wird nicht vorgeladen. Ehrlich dazu:
+  - Godot lädt eine Szene ganz oder gar nicht. Die gewünschten „80–95 % / 50 %“ sind deshalb als Priorität umgesetzt, nicht als Prozentwert.
+  - Monster laufen erst, wenn das Areal angedockt ist.
+- **Fauna:**
+  - Neue Riesenlibelle als großer Flieger in Wald und Küste: Sturzflug, ein bewegliches Ziel zum Anhaken.
+  - Aschenfalke kreist jetzt über Landzunge und Kathedrale.
+  - Bosse und Alphas wohnen in den neuen Arealen.
+- **Tests:** `world_map_test`, `world_bounds_test`, `minimap_test`, `ecosystem_test`, `base_progress_test`,
+  `transition_test` und `flying_enemy_test` sind auf die neue Karte umgestellt. Neu geprüft werden:
+  - Grundrisse der Kathedralen-Areale.
+  - Felsbogen als Rundweg um das Kirchenschiff.
+  - Küste als zweiter Weg zum Festland.
+  - Vorladen.
+
 ### 2026-12-15 – Grafik: Dark-Fantasy-Stein statt Prototyp-Raster
 Erster Schritt zum Stil aus dem Grafik-Prompt (5 Style-Regeln). Bisher lag auf aller Geometrie das
 Prototyp-Raster – deshalb sah das Spiel aus wie der Editor.

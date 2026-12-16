@@ -40,7 +40,7 @@ godot --headless --path . --script res://tests/spirit_entity_test.gd
 # Homebase-Stationen + Tunnel-Loading-Gate (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/homebase_test.gd
 godot --headless --path . --script res://tests/tunnel_test.gd
-# Kleeblatt-Welt: Graph, Sperren, Lager, Schnellreise, Streaming-Kette (Exit-Code 0 = ok)
+# Kathedralen-Karte: Graph, Sperren, Lager, Schnellreise, Streaming-Kette, Vorladen (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/world_map_test.gd
 # Uebergaenge: beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/transition_test.gd
@@ -64,7 +64,7 @@ godot --headless --path . --script res://tests/fauna_test.gd
 godot --headless --path . --script res://tests/big_monster_test.gd
 # Oekosystem: 9 Bosse + Freischaltung, Essenz, Population, Besiedlung, monster_only-Rueckzug (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/ecosystem_test.gd
-# Kleeblatt-Struktur + Weltgrenzen: Themen, Nischen, Freischaltung, Pass-Formen, Strahl-Sonden, Absturz (Exit-Code 0 = ok)
+# Weltstruktur + Weltgrenzen: Themen, Nischen, Freischaltung, Pass-Formen, Strahl-Sonden, Absturz (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/world_bounds_test.gd
 # Prolog: Portal-Schluessel, Ruine, Guardian-Geschirr, Spirit-Statuen + Konfrontationen, Ausgang (Exit-Code 0 = ok)
 godot --headless --path . --script res://tests/prologue_test.gd
@@ -102,7 +102,7 @@ godot --headless --path . --script res://tests/harvest_loot_test.gd
 ## Projektstruktur
 ```
 scenes/          Szenen (.tscn); scenes/areas/ = streamfähige Areale
-scenes/areas/world/  Whitebox-Sektoren der Kleeblatt-Welt
+scenes/areas/world/  Whitebox-Sektoren der Kathedralen-Karte
 scenes/areas/prologue.tscn  Prolog-Areal (Start ueber scenes/main.tscn)
 scenes/transitions/  Felspass-Varianten, abfallende Hoehlen-Abkuerzung, langer Weg
 scenes/ui/       HUD-Szenen (minimal_hud.tscn)
@@ -112,8 +112,8 @@ scripts/ecosystem/ Oekosystem: Tierarten-Daten, Klein-Tiere/Rudel/Flieger, Gross
 scripts/prologue/ Prolog-Ablauf (Prologue) + Spirit-Statuen
 scripts/ui/      HUD-Skripte und -Widgets
 data/spirits/    Die 9 Basis-Spirits (.tres) inkl. Faehigkeiten-Pools
-data/world/      Welt-Graph (kleeblatt_world.tres) + Hardcore-Platzhalter
-data/ecosystem/  fauna_catalog.tres (neutrale Fauna, 9 Rudel, Alphas, 9 Spirit-Hauptbosse)
+data/world/      Welt-Graph (cathedral_world.tres) + Hardcore-Platzhalter
+data/ecosystem/  fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger, Alphas, 9 Spirit-Hauptbosse)
 assets/          shaders/, models/ (guardian.glb), textures/ …
 tools/           build_guardian_model.gd (erzeugt guardian.glb), UID-Fix
 tests/           Headless-Tests

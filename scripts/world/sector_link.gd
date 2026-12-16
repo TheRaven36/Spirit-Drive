@@ -1,6 +1,6 @@
 class_name SectorLink
 extends Resource
-## Eine Verbindung im Kleeblatt-Graph zwischen zwei Sektoren (Kante des WorldMapData-Graphen).
+## Eine Verbindung im Welt-Graph zwischen zwei Sektoren (Kante des WorldMapData-Graphen).
 ## Standard: beidseitig begehbar. one_way = nur von from_sector nach to_sector (z. B. Drop/Abkuerzung).
 ## monster_only = Ausweich-/Fluchtweg fuer Bosse/Monster; der Spieler bekommt dafuer keinen Uebergang.
 

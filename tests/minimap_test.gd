@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless-Test fuer die Minimap: Kartenpositionen (Kleeblatt-Layout), gezoomte Ansicht = aktueller
+## Headless-Test fuer die Minimap: Kartenpositionen (Kathedralen-Karte), gezoomte Ansicht = aktueller
 ## Sektor + Nachbarn, Spieler-Punkt (auch anteilig im Uebergang), Vollkarte per toggle_map.
 ## Aufruf: godot --headless --path . --script res://tests/minimap_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
@@ -44,19 +44,20 @@ func _test_layout() -> void:
 	for s in wm.map.sectors:
 		seen[s.map_position] = true
 	_check(seen.size() == wm.map.sectors.size(), "jeder Sektor hat eine eigene Kartenposition")
-	var c := wm.map.sector(&"center_crossing").map_position
-	var quad := {
-		R.LOOP_NATURE: Vector2(-1, -1), R.LOOP_MOUNTAIN: Vector2(1, -1),
-		R.LOOP_SWAMP: Vector2(1, 1), R.LOOP_DESERT: Vector2(1, 1),
-	}
+	var c := _pos(&"forecourt")
+	var quad := {R.LOOP_NATURE: Vector2(-1, 1), R.LOOP_MOUNTAIN: Vector2(-1, -1), R.LOOP_SWAMP: Vector2(1, 1)}
 	for region: int in quad:
 		var mid := Vector2.ZERO
 		var secs := wm.map.in_region(region)
 		for s in secs:
 			mid += s.map_position / secs.size()
 		var d := (mid - c).sign()
-		_check(d == quad[region], "%s liegt als Blatt %s vom Zentrum" % [R.keys()[region], str(quad[region])])
-	_check(wm.map.sector(&"hq").map_position.y > c.y + 5.0, "HQ unten am Staengel")
+		_check(d == quad[region], "%s liegt in Richtung %s vom Vorhof" % [R.keys()[region], str(quad[region])])
+	_check(_pos(&"hq").y > c.y + 5.0 and _pos(&"nave").y < c.y, "HQ unten auf dem Festland, Kirchenschiff hinter dem Vorhof")
+	var nave := _pos(&"nave")
+	var turn := [&"arc_foot", &"arc_spiral", &"arc_hand"].map(func(id: StringName) -> float:
+			return fposmod((_pos(id) - nave).angle(), TAU))
+	_check(turn[0] < turn[1] and turn[1] < turn[2], "Felsbogen windet sich um das Kirchenschiff")
 
 
 func _test_zoomed_view() -> void:
@@ -65,8 +66,8 @@ func _test_zoomed_view() -> void:
 	_check(mini.current_sector() == &"cathedral_cave", "aktueller Sektor: Kathedralen-Hoehle")
 	_check(Array(mini.focus_sectors()) == [&"cathedral_cave", &"hq"], "Fokus: Hoehle + HQ")
 	var view := mini.target_view()
-	_check(view.has_point(_pos(&"hq")) and not view.has_point(_pos(&"center_crossing")),
-			"Ausschnitt zeigt Nachbarn, nicht das Zentrum")
+	_check(view.has_point(_pos(&"hq")) and not view.has_point(_pos(&"forecourt")),
+			"Ausschnitt zeigt Nachbarn, nicht den Vorhof")
 	var all := full.target_view()
 	_check(wm.map.sectors.all(func(s: WorldSectorData) -> bool: return all.has_point(s.map_position)),
 			"Vollkarte enthaelt alle %d Sektoren" % wm.map.sectors.size())
@@ -88,7 +89,7 @@ func _test_player_in_tunnel() -> void:
 	var hq := tunnel.area(SeamlessLoadingGate.End.B)
 	_place(hq.get_node("Spawn").global_position + Vector3.UP)
 	await _frames(4)
-	_check(mini.current_sector() == &"hq" and Array(mini.focus_sectors()) == [&"hq", &"cathedral_cave", &"stem_1"],
+	_check(mini.current_sector() == &"hq" and Array(mini.focus_sectors()) == [&"hq", &"cathedral_cave", &"forest_edge"],
 			"im HQ: Fokus HQ + erreichbare Nachbarn, ohne Einbahn-Ankunft (%s)" % str(mini.focus_sectors()))
 	mini.queue_redraw()
 	full.queue_redraw()

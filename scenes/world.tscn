@@ -30,7 +30,7 @@
 
 [ext_resource type="Script" path="res://scripts/world/world_map_manager.gd" id="17_worldmap"]
 
-[ext_resource type="Resource" path="res://data/world/kleeblatt_world.tres" id="18_kleeblatt"]
+[ext_resource type="Resource" path="res://data/world/cathedral_world.tres" id="18_map"]
 
 [ext_resource type="Resource" path="res://data/world/hardcore_contrast_map.tres" id="19_hardcore"]
 
@@ -183,7 +183,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2000, 0, 0)
 
 [node name="WorldMap" type="Node" parent="."]
 script = ExtResource("17_worldmap")
-map = ExtResource("18_kleeblatt")
+map = ExtResource("18_map")
 hardcore_map = ExtResource("19_hardcore")
 areas_path = NodePath("../Areas")
 guardian_path = NodePath("../Guardian")

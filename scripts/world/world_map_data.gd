@@ -1,6 +1,6 @@
 class_name WorldMapData
 extends Resource
-## Datengetriebener Welt-Graph (Kleeblatt): Sektoren als Knoten, SectorLinks als Kanten.
+## Datengetriebener Welt-Graph (z. B. Kathedralen-Karte): Areale als Knoten, SectorLinks als Kanten.
 ## Keine feste Groesse: Sektoren/Links im Inspector ergaenzen oder entfernen genuegt.
 ## Reine Abfragen ohne Laufzeit-Zustand (Sperren/Lager haelt der WorldMapManager).
 

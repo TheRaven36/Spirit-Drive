@@ -14,7 +14,7 @@ extends SeamlessLoadingGate
 const SEGMENT := 4.0
 const OVERLAP := 2.0
 const ARCH_THICKNESS := Vector2(3.0, 2.0)
-const COL_ROCK := Color(0.62, 0.55, 0.47)
+const COL_ROCK := Color(0.62, 0.55, 0.47, 0)
 const COL_ARCH := Color(1.2, 1.1, 1.0)
 
 ## Mittellinie (lokal; Start Richtung +Z, Ende Richtung +Z). Das Ende bestimmt den ExitAnchor.
@@ -40,10 +40,10 @@ func _build_geometry() -> void:
 	while off <= length:
 		var f := curve.sample_baked_with_rotation(off)
 		var seg := SEGMENT * OVERLAP
-		boxes.append(_segment(f, Vector3(0, -half.y - 0.5, 0), Vector3(full_width, 1, seg), Color.WHITE))
+		boxes.append(_segment(f, Vector3(0, -half.y - 0.5, 0), Vector3(full_width, 1, seg), WhiteboxSector.NATURAL))
 		for side in [-1.0, 1.0]:
 			boxes.append(_segment(f, Vector3(side * (half.x + wall_thickness * 0.5), 0, 0),
-					Vector3(wall_thickness, cross_section.y, seg), Color.WHITE))
+					Vector3(wall_thickness, cross_section.y, seg), WhiteboxSector.NATURAL))
 		off += SEGMENT
 	boxes.append_array(_arch_boxes())
 	boxes.append_array(_frame_boxes())
@@ -62,10 +62,10 @@ func _frame_boxes() -> Array[Dictionary]:
 		var f := mouth_transform(end)
 		for side in [-1.0, 1.0]:
 			var x: float = side * (cross_section.x + side_w) * 0.5
-			out.append(_segment(f, Vector3(x, 0, 0), Vector3(side_w, outer.y, FRAME_THICKNESS), Color.WHITE))
+			out.append(_segment(f, Vector3(x, 0, 0), Vector3(side_w, outer.y, FRAME_THICKNESS), WhiteboxSector.NATURAL))
 		if top_h > 0.0:
 			var y := bottom + 1.0 + cross_section.y + top_h * 0.5
-			out.append(_segment(f, Vector3(0, y, 0), Vector3(cross_section.x, top_h, FRAME_THICKNESS), Color.WHITE))
+			out.append(_segment(f, Vector3(0, y, 0), Vector3(cross_section.x, top_h, FRAME_THICKNESS), WhiteboxSector.NATURAL))
 	return out
 
 
@@ -77,7 +77,7 @@ func _ceiling_boxes() -> Array[Dictionary]:
 	while off <= length:
 		var f := curve.sample_baked_with_rotation(off)
 		out.append(_segment(f, Vector3(0, cross_section.y * 0.5 + 0.5, 0),
-				Vector3(full_width, 1, SEGMENT * OVERLAP), Color.WHITE))
+				Vector3(full_width, 1, SEGMENT * OVERLAP), WhiteboxSector.NATURAL))
 		off += SEGMENT
 	return out
 

@@ -56,8 +56,8 @@ func _test_catalog() -> void:
 
 
 func _test_world_spread() -> void:
-	print("Verbreitung in der Kleeblatt-Welt")
-	var map := load("res://data/world/kleeblatt_world.tres") as WorldMapData
+	print("Verbreitung auf der Kathedralen-Karte")
+	var map := load("res://data/world/cathedral_world.tres") as WorldMapData
 	var air := map.sectors.filter(func(s: WorldSectorData) -> bool:
 			return Ecosystem.has_airspace(s) and s.camp == WorldSectorData.CampKind.NONE)
 	_check(air.size() >= 5, "%d offene/vertikale Wildnis-Sektoren mit Luftraum" % air.size())

@@ -187,25 +187,25 @@ func _test_merchant_and_board() -> void:
 
 func _test_fast_travel_rules() -> void:
 	print("SafeZone + Schnellreise")
-	wm._set_camp(&"center_crossing", CAMP.TIER_1)
+	wm._set_camp(&"forecourt", CAMP.TIER_1)
 	var hq := wm.sector_node(&"hq")
 	_place(hq.get_node("Spawn").global_position + Vector3.UP)
 	await _frames(4)
-	_check(wm.is_in_safe_zone(g) and not wm.has_supply_route() and not wm.can_fast_travel(g, &"center_crossing"),
+	_check(wm.is_in_safe_zone(g) and not wm.has_supply_route() and not wm.can_fast_travel(g, &"forecourt"),
 			"ohne Versorgungsweg keine Schnellreise (trotz SafeZone + gebautem Lager)")
 	p.stash.append_array(["holz", "holz", "holz", "holz", "stein", "stein"])
 	ql.accept("supply_route")
-	_check(ql.turn_in("supply_route", p) and wm.has_supply_route() and wm.can_fast_travel(g, &"center_crossing"),
+	_check(ql.turn_in("supply_route", p) and wm.has_supply_route() and wm.can_fast_travel(g, &"forecourt"),
 			"Versorgungsweg gebaut: Schnellreise frei")
-	_check(not wm.can_fast_travel(g, &"swamp_ruins"), "nur zu gebauten Lagern")
+	_check(not wm.can_fast_travel(g, &"estuary"), "nur zu gebauten Lagern")
 	_place(hq.global_position + Vector3(-200, 1.2, 0))  # ganzes HQ ist SafeZone -> westlich daneben
 	await _frames(4)
-	_check(not wm.is_in_safe_zone(g) and not wm.can_fast_travel(g, &"center_crossing"), "ausserhalb der SafeZone gesperrt")
+	_check(not wm.is_in_safe_zone(g) and not wm.can_fast_travel(g, &"forecourt"), "ausserhalb der SafeZone gesperrt")
 
 
 func _test_loot_pickup() -> void:
 	print("Loot")
-	var stem := (load("res://scenes/areas/world/stem_1.tscn") as PackedScene).instantiate() as Node3D
+	var stem := (load("res://scenes/areas/world/causeway.tscn") as PackedScene).instantiate() as Node3D
 	stem.position = Vector3(2000, 0, 0)
 	world.get_node("Areas").add_child(stem)
 	LootPickup.scatter(stem, ["holz", "stein"], 7)

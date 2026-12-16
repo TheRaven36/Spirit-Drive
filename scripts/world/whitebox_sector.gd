@@ -1,8 +1,12 @@
 class_name WhiteboxSector
 extends Node3D
-## Whitebox-Sektor des Kleeblatt-Weltgeruests: Boden, Randwaende mit Toren an den Exits und
-## Saeulen/Monolithe als Grapple-Anker – alles ein StaticBody3D + ein MultiMesh (Performance-Regel).
+## Whitebox-Areal der Kathedralen-Karte: Boden, Randwaende mit Toren an den Exits und ein Grundriss
+## (layout) passend zum Ort – Kirchenschiff, Vorhof, Friedhof, Wald, Kueste, Fluss, Felsspirale, Hand, Dach
+## oder freie Saeulen. Alles ein StaticBody3D + ein MultiMesh je Stufe (Performance-Regel).
 ## Feste Geometrie, nach seed reproduzierbar (kein Terrain-Backen zur Laufzeit).
+## Grapple-Punkte bewusst verteilt statt flaechendeckend: Saeulen, Balken, Aeste, Wurzeln, Felsbaender.
+## Nur Optik: Wasserflaeche (water_rect) und die ferne Silhouette von Kathedrale + Felsbogen
+##   (backdrop_direction) ueber der Randwand – Orientierung und Groessenverhaeltnis.
 ##
 ## Weltgrenze (lueckenlos): Randwaende immer WALL_HEADROOM hoeher als die hoechste Saeule, ueber jeder
 ##   Tor-Luecke ein Sturz ab GATE_HEIGHT (den Rest der Luecke dichtet der Torrahmen des Uebergangs ab),
@@ -39,7 +43,45 @@ const PILLAR_SPACING := 14.0
 const EDGE_MARGIN := 10.0
 const MAX_TRIES := 400
 const COL_PILLAR := Color(1.15, 1.15, 1.2)
+const COL_BEAM := Color(0.95, 0.9, 0.85)
+## Alpha 0 = Naturstein/Holz ohne Fugen (world_stone-Shader), sonst Mauerwerk.
+const NATURAL := Color(1, 1, 1, 0)
+const COL_WOOD := Color(1.05, 0.8, 0.6, 0)
+const COL_ROCK := Color(0.85, 0.85, 0.82, 0)
 const STONE_SHADER := preload("res://assets/shaders/world_stone.gdshader")
+## Kirchenschiff: Saeulenreihen bei +-NAVE_ROW * Breite, Abstand, frei bleibende Enden, Anteil eingestuerzter Saeulen.
+const NAVE_ROW := 0.3
+const NAVE_SPACING := 30.0
+const NAVE_END := 34.0
+const BROKEN_SHARE := 0.3
+const BEAM := 3.0
+## Vorhof: Umfassungsmauer (5 m) bei FORECOURT_RING * Groesse, Abschnittslaenge, Anteil eingestuerzt.
+const FORECOURT_RING := 0.36
+const RING_HEIGHT := 5.0
+const RING_SEGMENT := 14.0
+const RING_COLLAPSE := 0.3
+## Friedhof: Raster der Grabsteine (x, z) und Belegung.
+const GRAVE_STEP := Vector2(6, 9)
+const GRAVE_SHARE := 0.6
+## Felsspirale: Kern-Kantenlaenge, Anzahl Felsbaender, Drehung je Band (rad).
+const SPIRAL_CORE := 34.0
+const SPIRAL_STEPS := 11
+const SPIRAL_TURN := 0.75
+## Dach: halbe Breite (Anteil der Sektorbreite), Neigung, Segmentlaenge, Anteil abgebrannter Segmente.
+const ROOF_HALF := 0.28
+const ROOF_PITCH := 0.55
+const ROOF_SEGMENT := 20.0
+const ROOF_BURNED := 0.25
+## Wasser (nur Optik): Hoehe ueber dem Boden – knoecheltief, man watet hindurch.
+const WATER_Y := 0.4
+const WATER_COLOR := Color(0.06, 0.14, 0.17, 0.82)
+## Ferne Silhouette: Abstand hinter der Randwand, Farbe (verschwimmt im Nebel), Bloecke des Felsbogens.
+const BACKDROP_DISTANCE := 420.0
+const BACKDROP_COLOR := Color(0.32, 0.33, 0.37)
+const BACKDROP_ARC_BLOCKS := 14
+
+## Grundriss der Geometrie im Inneren (statt freier Saeulen).
+enum Layout { PILLARS, NAVE, FORECOURT, GRAVEYARD, FOREST, COAST, RIVER, ROCK_SPIRAL, HAND, ROOF }
 
 @export var size := Vector2(160, 160)
 @export var theme_color := Color(0.45, 0.47, 0.5)
@@ -50,6 +92,13 @@ const STONE_SHADER := preload("res://assets/shaders/world_stone.gdshader")
 @export var layout_seed := 1
 ## So viele der hoechsten Saeulen gehoeren zur Grob-Stufe (Landmarken).
 @export var landmark_count := 2
+@export var layout := Layout.PILLARS
+## Boden und Randwaende als Naturstein (Wald, Fels, Kueste) statt Mauerwerk (Kathedrale, Ruinen).
+@export var natural_ground := false
+## Wasserflaeche (Meer, Fluss, Sumpf) als Rechteck im Grundriss (x/z); leer = kein Wasser.
+@export var water_rect := Rect2()
+## Richtung (x/z) zur Kathedrale: dort ragt ihre Silhouette samt Felsbogen hinter der Randwand auf. Null = keine.
+@export var backdrop_direction := Vector2.ZERO
 
 var build_detail_on_ready := true
 var _detail_boxes: Array[Dictionary] = []
@@ -58,15 +107,17 @@ var _detail_built := false
 
 func _ready() -> void:
 	var boxes: Array[Dictionary] = [_box(Vector3(0, -0.5, 0),
-			Vector3(size.x + 2 * WALL_THICKNESS, 1, size.y + 2 * WALL_THICKNESS), Color.WHITE)]
+			Vector3(size.x + 2 * WALL_THICKNESS, 1, size.y + 2 * WALL_THICKNESS), _ground_tint())]
 	boxes.append_array(_wall_boxes())
 	boxes.append_array(_alcove_boxes())
-	var pillars := _pillar_boxes()
+	var pillars := _feature_boxes()
 	pillars.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.size.y > b.size.y)
 	boxes.append_array(pillars.slice(0, landmark_count))
 	_detail_boxes = pillars.slice(landmark_count)
 	add_box_cluster(self, "Geometry", boxes, theme_color)
 	add_boundary(self, _ceiling_boxes())
+	_build_water()
+	_build_backdrop()
 	if build_detail_on_ready:
 		build_detail()
 
@@ -89,10 +140,24 @@ static func _box(pos: Vector3, box_size: Vector3, tint: Color, basis := Basis())
 	return {"xf": Transform3D(basis, pos), "size": box_size, "color": tint}
 
 
+## Balken von a nach b (Aeste, Wurzeln, Streben, Treibholz) mit quadratischem Querschnitt thick.
+static func _beam(a: Vector3, b: Vector3, thick: float, tint: Color) -> Dictionary:
+	var dir := (b - a).normalized()
+	var up := Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
+	return _box((a + b) * 0.5, Vector3(thick, thick, a.distance_to(b)), tint, Basis.looking_at(dir, up))
+
+
 ## Viele Boxen als ein StaticBody3D (je eine Shape) + ein MultiMesh (Einheits-Box, skaliert).
 ## Auch von RockPassTransition genutzt.
 static func add_box_cluster(parent: Node3D, cluster_name: String, boxes: Array[Dictionary],
 		base_color: Color) -> StaticBody3D:
+	var body := _add_body(parent, cluster_name, boxes)
+	parent.add_child(_box_mesh(cluster_name + "Mesh", boxes, base_color))
+	return body
+
+
+## Ein MultiMesh (1 Draw Call) aus Einheits-Boxen im Welt-Stein-Material.
+static func _box_mesh(mesh_name: String, boxes: Array[Dictionary], base_color: Color) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -102,18 +167,16 @@ static func add_box_cluster(parent: Node3D, cluster_name: String, boxes: Array[D
 		var xf: Transform3D = boxes[i].xf
 		mm.set_instance_transform(i, Transform3D(xf.basis * Basis.from_scale(boxes[i].size), xf.origin))
 		mm.set_instance_color(i, boxes[i].color)
-	var body := _add_body(parent, cluster_name, boxes)
 	var mat := ShaderMaterial.new()
 	mat.shader = STONE_SHADER
 	mat.set_shader_parameter("base_color", base_color)
 	mat.set_shader_parameter("cell_size", 4.0)
 	mat.set_shader_parameter("use_instance_tint", true)
 	var mmi := MultiMeshInstance3D.new()
-	mmi.name = cluster_name + "Mesh"
+	mmi.name = mesh_name
 	mmi.multimesh = mm
 	mmi.material_override = mat
-	parent.add_child(mmi)
-	return body
+	return mmi
 
 
 ## Unsichtbare Collision-Boxen nur auf BOUNDARY_LAYER (Weltgrenze, kein Mesh). Auch von den Uebergaengen genutzt.
@@ -195,7 +258,7 @@ func _wall_boxes() -> Array[Dictionary]:
 ## Wandstueck der Laenge wall_len entlang tangent, von Hoehe from_y bis to_y.
 func _wall(center: Vector3, tangent: Vector3, wall_len: float, from_y: float, to_y: float) -> Dictionary:
 	var thick := Vector3(WALL_THICKNESS, to_y - from_y, WALL_THICKNESS)
-	return _box(center + Vector3.UP * (from_y + to_y) * 0.5, thick + tangent * (wall_len - WALL_THICKNESS), Color.WHITE)
+	return _box(center + Vector3.UP * (from_y + to_y) * 0.5, thick + tangent * (wall_len - WALL_THICKNESS), _ground_tint())
 
 
 ## Luecken auf dieser Kante als (Position entlang der Kante, Breite) – sortiert.
@@ -221,11 +284,11 @@ func _alcove_boxes() -> Array[Dictionary]:
 	var outer := ALCOVE_SIZE.x + 2 * t
 	for m in retreats():
 		var xf := m.transform
-		out.append(_box(xf * Vector3(0, -0.5, (depth + t) * 0.5), Vector3(outer, 1, depth + t), Color.WHITE, xf.basis))
-		out.append(_box(xf * Vector3(0, h * 0.5, depth + t * 0.5), Vector3(outer, h, t), Color.WHITE, xf.basis))
+		out.append(_box(xf * Vector3(0, -0.5, (depth + t) * 0.5), Vector3(outer, 1, depth + t), _ground_tint(), xf.basis))
+		out.append(_box(xf * Vector3(0, h * 0.5, depth + t * 0.5), Vector3(outer, h, t), _ground_tint(), xf.basis))
 		for side in [-1.0, 1.0]:
 			out.append(_box(xf * Vector3(side * (ALCOVE_SIZE.x + t) * 0.5, h * 0.5, depth * 0.5),
-					Vector3(t, h, depth), Color.WHITE, xf.basis))
+					Vector3(t, h, depth), _ground_tint(), xf.basis))
 	return out
 
 
@@ -241,24 +304,393 @@ func _ceiling_boxes() -> Array[Dictionary]:
 	return out
 
 
-# --- Saeulen / Monolithe -----------------------------------------------------
-func _pillar_boxes() -> Array[Dictionary]:
+# --- Grundrisse ------------------------------------------------------------------
+func _feature_boxes() -> Array[Dictionary]:
+	match layout:
+		Layout.NAVE:
+			return _nave_boxes()
+		Layout.FORECOURT:
+			return _forecourt_boxes()
+		Layout.GRAVEYARD:
+			return _graveyard_boxes()
+		Layout.FOREST:
+			return _forest_boxes()
+		Layout.COAST:
+			return _coast_boxes()
+		Layout.RIVER:
+			return _river_boxes()
+		Layout.ROCK_SPIRAL:
+			return _spiral_boxes()
+		Layout.HAND:
+			var out := _spiral_boxes()
+			out.append_array(_hand_boxes())
+			return out
+		Layout.ROOF:
+			return _roof_boxes()
+	return _pillar_boxes()
+
+
+func _rng() -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout_seed
+	return rng
+
+
+## Bis zu count freie Bodenpunkte (Abstand zu Exits/Spawn/Camp und untereinander) in area (leer = ganzer Boden).
+func _scatter(rng: RandomNumberGenerator, count: int, spacing: float, area := Rect2()) -> Array[Vector3]:
+	if area.size == Vector2.ZERO:
+		area = Rect2(-size * 0.5 + Vector2.ONE * EDGE_MARGIN, size - Vector2.ONE * 2.0 * EDGE_MARGIN)
 	var keep_clear := _keep_clear_points()
-	var placed: Array[Vector3] = []
+	var out: Array[Vector3] = []
+	for i in MAX_TRIES:
+		if out.size() >= count:
+			break
+		var p := Vector3(rng.randf_range(area.position.x, area.end.x), 0, rng.randf_range(area.position.y, area.end.y))
+		if not _near(p, keep_clear, CLEAR_RADIUS) and not _near(p, out, spacing):
+			out.append(p)
+	return out
+
+
+func _ground_tint() -> Color:
+	return NATURAL if natural_ground else Color.WHITE
+
+
+## Freie Saeulen (Ruinen) bzw. Felsnadeln (natural_ground).
+func _pillar_boxes() -> Array[Dictionary]:
+	var rng := _rng()
 	var out: Array[Dictionary] = []
-	var tries := 0
-	while out.size() < pillar_count and tries < MAX_TRIES:
-		tries += 1
-		var p := Vector3(rng.randf_range(-0.5, 0.5) * (size.x - 2 * EDGE_MARGIN), 0,
-				rng.randf_range(-0.5, 0.5) * (size.y - 2 * EDGE_MARGIN))
-		if _near(p, keep_clear, CLEAR_RADIUS) or _near(p, placed, PILLAR_SPACING):
+	var tint := COL_ROCK if natural_ground else COL_PILLAR
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
+		var h := rng.randf_range(pillar_height.x, pillar_height.y)
+		out.append(_box(p + Vector3.UP * h * 0.5, Vector3(pillar_width, h, pillar_width), tint))
+	return out
+
+
+## Kirchenschiff: zwei Reihen riesiger Saeulen (ein Teil eingestuerzt), Quer- und Laengsbalken zwischen
+## intakten Saeulen zum Schwingen und Entlanghangeln, umgestuerzte Saeulentrommeln am Boden.
+func _nave_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	var keep_clear := _keep_clear_points()
+	var x := size.x * NAVE_ROW
+	var n := int((size.y - 2.0 * NAVE_END) / NAVE_SPACING) + 1
+	var tops := {}  # Vector2i(Seite, Index) -> Hoehe der Saeule
+	for i in n:
+		var z := -size.y * 0.5 + NAVE_END + i * NAVE_SPACING
+		for side in [-1, 1]:
+			var h := rng.randf_range(pillar_height.x, pillar_height.y)
+			if rng.randf() < BROKEN_SHARE:
+				h *= rng.randf_range(0.25, 0.55)
+			if _near(Vector3(side * x, 0, z), keep_clear, CLEAR_RADIUS):
+				continue
+			tops[Vector2i(side, i)] = h
+			out.append(_box(Vector3(side * x, h * 0.5, z), Vector3(pillar_width, h, pillar_width), COL_PILLAR))
+	var intact := pillar_height.x * 0.8
+	for key: Vector2i in tops:
+		var h: float = tops[key]
+		var z := -size.y * 0.5 + NAVE_END + key.y * NAVE_SPACING
+		var other: float = tops.get(Vector2i(-key.x, key.y), 0.0)
+		if key.x == -1 and minf(h, other) >= intact:
+			out.append(_box(Vector3(0, minf(h, other) - BEAM, z), Vector3(2.0 * x, BEAM, BEAM), COL_BEAM))
+		var next: float = tops.get(Vector2i(key.x, key.y + 1), 0.0)
+		if minf(h, next) >= intact:
+			var y := minf(h, next) * 0.6
+			out.append(_beam(Vector3(key.x * x, y, z), Vector3(key.x * x, y, z + NAVE_SPACING), BEAM, COL_BEAM))
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
+		var d := pillar_width * 0.8
+		out.append(_box(p + Vector3.UP * d * 0.5, Vector3(d, d, rng.randf_range(10, 18)), COL_PILLAR,
+				Basis(Vector3.UP, rng.randf() * TAU)))
+	return out
+
+
+## Vorhof: 5 m hohe Umfassungsmauer (Abschnitte, teils eingestuerzt, offen vor jedem Tor), Torboegen
+## und Mauerreste im Hof, vier Obelisken als Landmarken.
+func _forecourt_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	var keep_clear := _keep_clear_points()
+	var ring := size * FORECOURT_RING
+	for normal: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.RIGHT, Vector3.LEFT]:
+		var tangent := Vector3(absf(normal.z), 0, absf(normal.x))
+		var r := ring.x if normal.x != 0 else ring.y
+		var reach := ring.y if normal.x != 0 else ring.x
+		var t := -reach
+		while t < reach:
+			var c := normal * r + tangent * (t + RING_SEGMENT * 0.5)
+			t += RING_SEGMENT
+			if rng.randf() < RING_COLLAPSE or _near(c, keep_clear, CLEAR_RADIUS) or _faces_exit(c, normal, tangent):
+				continue
+			out.append(_box(c + Vector3.UP * RING_HEIGHT * 0.5, Vector3(1.5, RING_HEIGHT, 1.5)
+					+ tangent * (RING_SEGMENT - 1.5), COL_PILLAR))
+	for corner: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+		var p := corner * Vector3(ring.x, 0, ring.y) * 0.75
+		out.append(_box(p + Vector3.UP * pillar_height.y * 0.5, Vector3(5, pillar_height.y, 5), COL_PILLAR))
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING * 2.0, Rect2(-ring * 0.6, ring * 1.2)):
+		out.append_array(_arch(p, rng.randf() * PI, rng.randf_range(pillar_height.x * 0.5, pillar_height.x)))
+	return out
+
+
+## Liegt das Mauerstueck vor einem Tor derselben Seite? (Dann bleibt dort ein Durchgang.)
+func _faces_exit(c: Vector3, normal: Vector3, tangent: Vector3) -> bool:
+	return exits().any(func(m: Marker3D) -> bool:
+		return m.position.dot(normal) > 0.0 and absf(m.position.dot(tangent) - c.dot(tangent)) < GATE_GAP)
+
+
+## Torbogen: zwei Pfosten + Sturz, um yaw gedreht.
+func _arch(p: Vector3, yaw: float, h: float) -> Array[Dictionary]:
+	var b := Basis(Vector3.UP, yaw)
+	var w := 12.0
+	var out: Array[Dictionary] = [
+		_box(p + b.x * w * 0.5 + Vector3.UP * h * 0.5, Vector3(2.5, h, 2.5), COL_PILLAR, b),
+		_box(p - b.x * w * 0.5 + Vector3.UP * h * 0.5, Vector3(2.5, h, 2.5), COL_PILLAR, b),
+		_box(p + Vector3.UP * (h + 1.25), Vector3(w + 2.5, 2.5, 2.5), COL_BEAM, b),
+	]
+	return out
+
+
+## Friedhof: Reihen schiefer Grabsteine, Gruefte, Mausoleums-Tuerme (Landmarken), tote Baeume.
+func _graveyard_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	var keep_clear := _keep_clear_points()
+	var half := size * 0.5 - Vector2.ONE * 2.0 * EDGE_MARGIN
+	var x := -half.x
+	while x < half.x:
+		var z := -half.y
+		while z < half.y:
+			var p := Vector3(x, 0, z)
+			z += GRAVE_STEP.y
+			if rng.randf() > GRAVE_SHARE or _near(p, keep_clear, CLEAR_RADIUS * 0.5):
+				continue
+			var h := rng.randf_range(1.2, 2.2)
+			var tilt := Basis(Vector3.RIGHT, rng.randf_range(-0.25, 0.25)) * Basis(Vector3.FORWARD, rng.randf_range(-0.2, 0.2))
+			out.append(_box(p + Vector3.UP * h * 0.5, Vector3(1.0, h, 0.35), COL_PILLAR, tilt))
+		x += GRAVE_STEP.x
+	var crypts := _scatter(rng, pillar_count, PILLAR_SPACING * 2.0)
+	for i in crypts.size():
+		var p := crypts[i]
+		out.append(_box(p + Vector3.UP * 3.0, Vector3(8, 6, 11), COL_PILLAR, Basis(Vector3.UP, rng.randf() * PI)))
+		if i % 2 == 0:
+			var h := rng.randf_range(pillar_height.x, pillar_height.y)
+			out.append(_box(p + Vector3.UP * h * 0.5, Vector3(3, h, 3), COL_PILLAR))
+		else:
+			out.append_array(_dead_tree(p + Vector3(9, 0, 0), rng))
+	return out
+
+
+func _dead_tree(p: Vector3, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var h := rng.randf_range(10, 16)
+	var out: Array[Dictionary] = [_box(p + Vector3.UP * h * 0.5, Vector3(1.4, h, 1.4), COL_WOOD)]
+	for i in 2:
+		var yaw := rng.randf() * TAU
+		var from := p + Vector3.UP * h * rng.randf_range(0.55, 0.9)
+		out.append(_beam(from, from + Vector3(cos(yaw), 0.6, sin(yaw)) * 6.0, 0.8, COL_WOOD))
+	return out
+
+
+## Wald: dicke Staemme mit weit ausladenden Aesten und Bogen-Wurzeln (natuerliche Grapple-/Hangel-Punkte).
+func _forest_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING * 1.5):
+		var h := rng.randf_range(pillar_height.x, pillar_height.y)
+		out.append(_box(p + Vector3.UP * h * 0.5, Vector3(pillar_width, h, pillar_width), COL_WOOD))
+		for i in 3:
+			var yaw := rng.randf() * TAU
+			var dir := Vector3(cos(yaw), 0, sin(yaw))
+			var from := p + Vector3.UP * h * rng.randf_range(0.45, 0.85)
+			out.append(_beam(from, from + dir * rng.randf_range(9, 15) + Vector3.UP * 4.0, 1.4, COL_WOOD))
+		var root_yaw := rng.randf() * TAU
+		var root_dir := Vector3(cos(root_yaw), 0, sin(root_yaw))
+		var apex := p + root_dir * 7.0 + Vector3.UP * 6.0
+		out.append(_beam(p + root_dir * 2.0 + Vector3.UP * 2.0, apex, 2.0, COL_WOOD))
+		out.append(_beam(apex, p + root_dir * 13.0 - Vector3.UP * 0.5, 2.0, COL_WOOD))
+	return out
+
+
+## Kueste: Brandungsfelsen im Wasser (Landmarken), Findlinge am Ufer, Treibholz, Felsvorspruenge an der Landwand.
+func _coast_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	for p in _scatter(rng, ceili(pillar_count * 0.5), PILLAR_SPACING * 2.0, water_rect.grow(-EDGE_MARGIN)):
+		var h := rng.randf_range(pillar_height.x, pillar_height.y)
+		var w := rng.randf_range(pillar_width, pillar_width * 1.8)
+		out.append(_box(p + Vector3.UP * h * 0.5, Vector3(w, h, w * 0.8), COL_ROCK, Basis(Vector3.UP, rng.randf() * PI)))
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
+		if water_rect.has_point(Vector2(p.x, p.z)):
+			continue
+		var s := rng.randf_range(3, 8)
+		out.append(_box(p + Vector3.UP * s * 0.3, Vector3(s, s * 0.8, s * 1.2), COL_ROCK,
+				Basis(Vector3.UP, rng.randf() * PI) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3))))
+		var yaw := rng.randf() * TAU
+		out.append(_beam(p + Vector3(6, 0.5, 0), p + Vector3(6, 0.5, 0) + Vector3(cos(yaw), 0, sin(yaw)) * 10.0, 0.9, COL_WOOD))
+	out.append_array(_wall_ledges(rng, -_water_side()))
+	return out
+
+
+## Fluss: Wasserlauf (water_rect), quer liegende Baumstaemme als Bruecken, Felsvorspruenge ueber dem Wasser,
+## Uferfelsen als Landmarken.
+func _river_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	var keep_clear := _keep_clear_points()
+	var bank := water_rect.size.x * 0.5 + 4.0
+	var cx := water_rect.get_center().x
+	var z := -size.y * 0.5 + 30.0
+	while z < size.y * 0.5 - 30.0:
+		var y := rng.randf_range(1.0, 3.0)
+		if not _near(Vector3(cx, 0, z), keep_clear, CLEAR_RADIUS):
+			out.append(_beam(Vector3(cx - bank - 3.0, y, z), Vector3(cx + bank + 3.0, y + rng.randf_range(-1, 1), z), 1.6, COL_WOOD))
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var ledge_y := rng.randf_range(pillar_height.x * 0.5, pillar_height.x)
+		var post := Vector3(cx + side * (bank + 10.0), 0, z + 12.0)
+		z += rng.randf_range(28, 40)
+		if _near(post, keep_clear, CLEAR_RADIUS):
+			continue
+		out.append(_box(Vector3(cx + side * (bank + 2.0), ledge_y, post.z), Vector3(14, 3, 9), COL_ROCK))
+		out.append(_box(post + Vector3.UP * ledge_y * 0.5, Vector3(5, ledge_y, 5), COL_ROCK))
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
+		if absf(p.x - cx) < bank + 14.0:
 			continue
 		var h := rng.randf_range(pillar_height.x, pillar_height.y)
-		out.append(_box(p + Vector3.UP * h * 0.5, Vector3(pillar_width, h, pillar_width), COL_PILLAR))
-		placed.append(p)
+		out.append(_box(p + Vector3.UP * h * 0.5, Vector3(pillar_width, h, pillar_width * 1.4), COL_ROCK,
+				Basis(Vector3.UP, rng.randf() * PI)))
 	return out
+
+
+## Felsbogen: massiver Felskern in der Mitte, um den sich Felsbaender spiralfoermig nach oben winden
+## (Aufstieg + Absprungkanten), dazu Felszacken am Rand.
+func _spiral_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var top := pillar_height.y
+	var out: Array[Dictionary] = [_box(Vector3.UP * top * 0.5, Vector3(SPIRAL_CORE, top, SPIRAL_CORE), COL_ROCK,
+			Basis(Vector3.UP, 0.5))]
+	for i in SPIRAL_STEPS:
+		var a := i * SPIRAL_TURN
+		var dir := Vector3(cos(a), 0, sin(a))
+		var y := lerpf(4.0, top - 6.0, float(i) / (SPIRAL_STEPS - 1))
+		out.append(_box(dir * (SPIRAL_CORE * 0.5 + 7.0) + Vector3.UP * y, Vector3(10, 2.5, 18), COL_ROCK,
+				Basis(Vector3.UP, -a)))
+	var outer := Rect2(-size * 0.5 + Vector2.ONE * EDGE_MARGIN, size - Vector2.ONE * 2.0 * EDGE_MARGIN)
+	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
+		if Vector2(p.x, p.z).length() < SPIRAL_CORE + 16.0 or not outer.has_point(Vector2(p.x, p.z)):
+			continue
+		var h := rng.randf_range(pillar_height.x * 0.4, pillar_height.x)
+		out.append(_box(p + Vector3.UP * h * 0.5, Vector3(pillar_width, h, pillar_width * 1.3), COL_ROCK,
+				Basis(Vector3.UP, rng.randf() * PI)))
+	return out
+
+
+## Die "schuetzende Hand": aus der Nordwand waechst ein Felsarm hoch und ragt als Felsplatte mit
+## Fingern weit ueber das Areal – fest im Fels verankert, kein freies Schweben.
+func _hand_boxes() -> Array[Dictionary]:
+	var top := pillar_height.y
+	var wrist := Vector3(0, top * 0.5, -size.y * 0.5 + 14.0)
+	var palm := Vector3(0, top * 0.85, -size.y * 0.5 + 44.0)
+	var out: Array[Dictionary] = [
+		_box(wrist, Vector3(30, top, 24), COL_ROCK),
+		_box(palm, Vector3(46, 8, 52), COL_ROCK, Basis(Vector3.RIGHT, -0.08)),
+	]
+	for i in 4:
+		var x := (i - 1.5) * 11.0
+		var root := palm + Vector3(x, -2.0, 24.0)
+		out.append(_beam(root, root + Vector3(x * 0.3, -9.0, 26.0), 5.0, COL_ROCK))
+	return out
+
+
+## Kathedraldach: Satteldach in Segmenten (manche abgebrannt -> Loecher), Strebebogen zu aeusseren
+## Pfeilern mit Fialen, zwei Turmspitzen als Landmarken.
+func _roof_boxes() -> Array[Dictionary]:
+	var rng := _rng()
+	var out: Array[Dictionary] = []
+	var w := size.x * ROOF_HALF
+	var ridge := pillar_height.x
+	var eave := ridge - w * tan(ROOF_PITCH)
+	var slab := Vector3(w / cos(ROOF_PITCH), 1.5, ROOF_SEGMENT)
+	var z := -size.y * 0.5 + 40.0
+	while z < size.y * 0.5 - 30.0:
+		for side in [-1.0, 1.0]:
+			if rng.randf() < ROOF_BURNED:
+				continue
+			out.append(_box(Vector3(side * w * 0.5, (ridge + eave) * 0.5, z), slab, COL_PILLAR,
+					Basis(Vector3.FORWARD, side * ROOF_PITCH)))
+			var pier := Vector3(side * (w + 16.0), 0, z)
+			out.append(_box(pier + Vector3.UP * (eave + 8.0) * 0.5, Vector3(4, eave + 8.0, 4), COL_PILLAR))
+			out.append(_beam(pier + Vector3.UP * (eave - 2.0), Vector3(side * w, eave - 4.0, z), 2.0, COL_BEAM))
+		z += ROOF_SEGMENT
+	for side in [-1.0, 1.0]:
+		var tower := Vector3(side * w * 0.6, 0, -size.y * 0.5 + 18.0)
+		out.append(_box(tower + Vector3.UP * pillar_height.y * 0.5, Vector3(12, pillar_height.y, 12), COL_PILLAR))
+	return out
+
+
+## Felsvorspruenge entlang der Randwand mit Normale normal (Hangel-/Grapple-Punkte in Hoehe).
+func _wall_ledges(rng: RandomNumberGenerator, normal: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var keep_clear := _keep_clear_points()
+	var tangent := Vector3(absf(normal.z), 0, absf(normal.x))
+	var half := (size.x if normal.x != 0 else size.y) * 0.5
+	var reach := (size.y if normal.x != 0 else size.x) * 0.5 - 20.0
+	var t := -reach
+	while t < reach:
+		var y := rng.randf_range(pillar_height.x * 0.5, pillar_height.x)
+		var foot := normal * (half - 4.0) + tangent * t
+		t += rng.randf_range(26, 38)
+		if not _near(foot, keep_clear, CLEAR_RADIUS):
+			out.append(_box(foot + Vector3.UP * y, Vector3(8, 2.5, 8) + tangent * 6.0, COL_ROCK))
+	return out
+
+
+## Achse, auf deren Seite das Wasser liegt (Landwand = Gegenseite).
+func _water_side() -> Vector3:
+	var c := water_rect.get_center()
+	if absf(c.x) > absf(c.y):
+		return Vector3(signf(c.x), 0, 0)
+	return Vector3(0, 0, signf(c.y) if c.y != 0.0 else 1.0)
+
+
+# --- Nur Optik: Wasser + ferne Silhouette ----------------------------------------
+func _build_water() -> void:
+	if water_rect.size == Vector2.ZERO:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = WATER_COLOR
+	mat.roughness = 0.05
+	mat.metallic = 0.3
+	var plane := PlaneMesh.new()
+	plane.size = water_rect.size
+	plane.material = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "Water"
+	mi.mesh = plane
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(water_rect.get_center().x, WATER_Y, water_rect.get_center().y)
+	add_child(mi)
+
+
+## Kathedrale (Schiff, Fronttuerme mit Spitzen, Vierungsturm) und der Felsbogen, der sich darueber
+## schwingt – weit hinter der Randwand, ohne Collision, verschwimmt im Nebel.
+func _build_backdrop() -> void:
+	if backdrop_direction == Vector2.ZERO:
+		return
+	var dir := Vector3(backdrop_direction.x, 0, backdrop_direction.y).normalized()
+	var side := dir.cross(Vector3.UP)
+	var c := dir * (maxf(size.x, size.y) * 0.5 + BACKDROP_DISTANCE)
+	var face := Basis.looking_at(dir)
+	var boxes: Array[Dictionary] = [_box(c + Vector3.UP * 60, Vector3(90, 120, 260), COL_PILLAR, face),
+			_box(c + dir * 40 + Vector3.UP * 170, Vector3(30, 100, 30), COL_PILLAR, face)]
+	for s: float in [-1.0, 1.0]:
+		var tower := c - dir * 140 + side * s * 34
+		boxes.append(_box(tower + Vector3.UP * 110, Vector3(34, 220, 34), COL_PILLAR, face))
+		boxes.append(_box(tower + Vector3.UP * 265, Vector3(12, 90, 12), COL_PILLAR, face))
+	for i in BACKDROP_ARC_BLOCKS:
+		var t := PI * (i + 0.5) / BACKDROP_ARC_BLOCKS
+		var p := c + side * cos(t) * 240.0 + Vector3.UP * sin(t) * 330.0 + dir * (40.0 + 60.0 * sin(t * 0.5))
+		boxes.append(_box(p, Vector3(70, 70, 70), COL_ROCK, Basis(dir, t)))
+	var mmi := _box_mesh("Backdrop", boxes, BACKDROP_COLOR)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 static func _near(p: Vector3, points: Array[Vector3], radius: float) -> bool:

@@ -1,6 +1,6 @@
 class_name MiniMap
 extends Control
-## Karte des Kleeblatt-Graphen (Sektoren = Punkte, Spieler-Verbindungen = Linien) aus WorldMapData.
+## Karte des Welt-Graphen (Sektoren = Punkte, Spieler-Verbindungen = Linien) aus WorldMapData.
 ##   full_view = false: Ausschnitt um den aktuellen Sektor + seine Nachbarn (Minimap unten rechts).
 ##   full_view = true:  ganze Karte mit allen Namen (Overlay, Taste M / D-Pad hoch).
 ## Spieler-Punkt: im Sektor auf dessen Kartenposition, im Uebergang anteilig auf der Verbindungslinie.

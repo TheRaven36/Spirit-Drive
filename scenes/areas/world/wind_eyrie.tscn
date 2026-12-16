@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="1_sector"]
+
+[node name="WindEyrie" type="Node3D"]
+script = ExtResource("1_sector")
+size = Vector2(160, 160)
+theme_color = Color(0.46, 0.44, 0.42, 1)
+pillar_count = 5
+pillar_height = Vector2(25, 55)
+pillar_width = 5
+layout_seed = 111875
+landmark_count = 2
+layout = 7
+natural_ground = true
+backdrop_direction = Vector2(0.9487, 0.3162)
+
+[node name="Exits" type="Node3D" parent="."]
+
+[node name="arc_spiral" type="Marker3D" parent="Exits"]
+position = Vector3(80, 0, 0)
+rotation = Vector3(0, 1.5707963, 0)
+
+[node name="Retreats" type="Node3D" parent="."]
+
+[node name="Alcove" type="Marker3D" parent="Retreats"]
+position = Vector3(-80, 0, 0)
+rotation = Vector3(0, -1.5707963, 0)
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(50, 0, 0)

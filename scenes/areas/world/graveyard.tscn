@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="1_sector"]
+
+[node name="Graveyard" type="Node3D"]
+script = ExtResource("1_sector")
+size = Vector2(160, 160)
+theme_color = Color(0.5, 0.5, 0.52, 1)
+pillar_count = 8
+pillar_height = Vector2(18, 34)
+pillar_width = 3
+layout_seed = 80199
+landmark_count = 2
+layout = 3
+
+[node name="Exits" type="Node3D" parent="."]
+
+[node name="forecourt" type="Marker3D" parent="Exits"]
+position = Vector3(-80, 0, 0)
+rotation = Vector3(0, -1.5707963, 0)
+
+[node name="cliff_path" type="Marker3D" parent="Exits"]
+position = Vector3(80, 0, 0)
+rotation = Vector3(0, 1.5707963, 0)
+
+[node name="Retreats" type="Node3D" parent="."]
+
+[node name="Alcove" type="Marker3D" parent="Retreats"]
+position = Vector3(0, 0, -80)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(-50, 0, 0)

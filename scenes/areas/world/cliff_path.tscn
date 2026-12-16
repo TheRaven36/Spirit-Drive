@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/whitebox_sector.gd" id="1_sector"]
+
+[node name="CliffPath" type="Node3D"]
+script = ExtResource("1_sector")
+size = Vector2(180, 180)
+theme_color = Color(0.46, 0.44, 0.42, 1)
+pillar_count = 8
+pillar_height = Vector2(20, 45)
+pillar_width = 6
+layout_seed = 119794
+landmark_count = 3
+layout = 5
+natural_ground = true
+water_rect = Rect2(27, -90, 63, 180)
+backdrop_direction = Vector2(-0.7682, -0.6402)
+
+[node name="Exits" type="Node3D" parent="."]
+
+[node name="graveyard" type="Marker3D" parent="Exits"]
+position = Vector3(-90, 0, 0)
+rotation = Vector3(0, -1.5707963, 0)
+
+[node name="river_bend" type="Marker3D" parent="Exits"]
+position = Vector3(0, 0, 90)
+
+[node name="Retreats" type="Node3D" parent="."]
+
+[node name="Alcove" type="Marker3D" parent="Retreats"]
+position = Vector3(90, 0, 0)
+rotation = Vector3(0, 1.5707963, 0)
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(-60, 0, 0)

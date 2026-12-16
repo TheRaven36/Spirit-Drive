@@ -1,6 +1,6 @@
 class_name WorldMapManager
 extends Node
-## Laufzeit-Seite des Kleeblatt-Weltgeruests (ein Knoten in world.tscn, kein Singleton -> coop-tauglich:
+## Laufzeit-Seite der Weltkarte (ein Knoten in world.tscn, kein Singleton -> coop-tauglich:
 ## alle Guardians teilen sich den Welt-Zustand dieses Knotens).
 ##
 ## Streaming-Kette: Laedt ein SeamlessLoadingGate einen Sektor, setzt der Manager fuer jede weitere
@@ -10,7 +10,7 @@ extends Node
 ## Sperren: Laufzeit-Zustand je Link (Start = SectorLink.block); unlock_link() oeffnet auch das Gate.
 ##   Freischaltung: refresh_unlocks() oeffnet jede Sperre, deren Bedingung (SectorLink.unlock_quest erledigt,
 ##   unlock_essences Spirit-Essenzen zurueckgewonnen) erfuellt ist – bei jedem erledigten Auftrag und jeder
-##   neuen Essenz. So oeffnen sich die Kleeblatt-Schleifen schrittweise.
+##   neuen Essenz. So oeffnen sich Felsbogen, Kueste und Kirchenschiff schrittweise.
 ## Absturz-Rettung: Faellt ein Guardian FALL_MARGIN unter den tiefsten geladenen Boden (Sektor oder
 ##   Uebergang), landet er wieder an seiner letzten sicheren Bodenposition (Rueckfallebene hinter den
 ##   lueckenlosen Weltgrenzen).
@@ -18,6 +18,9 @@ extends Node
 ##   und erst mit Versorgungsweg (QuestLog-Ausbau "transport", ohne QuestLog frei).
 ## Loot: beim Laden streut der Sektor Material seiner Region (LootPickup.scatter) und Erntestellen
 ## (HarvestNode.scatter: Kraeuter/Erz/Kristall, mit dem Messer zu ernten).
+## Vorladen: Areale bis PRELOAD_DEPTH Schritte vom geladenen Areal entfernt liegen als fertige PackedScene
+##   im Speicher – direkte Nachbarn mit voller Kraft (Sub-Threads), zwei Schritte entfernt nebenbei.
+##   Betritt man einen Uebergang, holt das Gate die Szene sofort aus dem Cache statt erst zu laden.
 
 signal sector_loaded(id: StringName, node: Node3D)
 signal sector_unloaded(id: StringName)
@@ -61,6 +64,8 @@ const SPAWN_LIFT := 1.0
 const FALL_MARGIN := 40.0
 ## Gespeicherte sichere Position muss so nah ueber Boden liegen (sonst ist ihr Areal schon entladen).
 const SAFE_GROUND_PROBE := 4.0
+## So viele Schritte (offene Spieler-Wege) weit wird vorgeladen.
+const PRELOAD_DEPTH := 2
 
 @export var map: WorldMapData
 ## Platzhalter fuer die spaetere Hardcore-Kontrast-Map (Feuer/Vulkan vs. Eis/Blizzard), noch deaktiviert.
@@ -78,6 +83,8 @@ var _gates := {}    # SectorLink -> SeamlessLoadingGate
 var _travel_target: StringName
 var _travel_guardian: Node3D
 var _safe := {}     # Guardian -> letzte Position auf dem Boden
+var _preloaded := {}   # Szenen-Pfad -> PackedScene (fertig, Referenz haelt sie im Cache)
+var _preloading := {}  # Szenen-Pfad -> true (Hintergrund-Laden laeuft)
 
 
 func _ready() -> void:
@@ -159,6 +166,7 @@ func _on_sector_loaded(id: StringName, node: Node3D) -> void:
 	for l in map.links_of(id):
 		if not l.monster_only and gate_for(l) == null:
 			_spawn_gate(l, id)
+	_update_preload()
 	sector_loaded.emit(id, node)
 
 
@@ -170,6 +178,7 @@ func _on_sector_unloaded(id: StringName) -> void:
 			if g != null:
 				g.queue_free()
 			_gates.erase(l)
+	_update_preload()
 	sector_unloaded.emit(id)
 
 
@@ -220,6 +229,72 @@ func scene_for(link: SectorLink) -> String:
 	return TRANSITION_SCENES[link.transition]
 
 
+# --- Vorladen ------------------------------------------------------------------
+## Abstand (Schritte ueber offene Spieler-Wege) jedes Areals bis max_depth zum naechsten geladenen Areal.
+func distances(max_depth: int) -> Dictionary:
+	var dist := {}
+	var queue: Array[StringName] = []
+	for id: StringName in _loaded:
+		dist[id] = 0
+		queue.append(id)
+	while not queue.is_empty():
+		var cur: StringName = queue.pop_front()
+		if dist[cur] >= max_depth:
+			continue
+		for n in map.neighbors(cur):
+			if not dist.has(n) and block_of(map.link_between(cur, n)) == SectorLink.GateBlockType.NONE:
+				dist[n] = dist[cur] + 1
+				queue.append(n)
+	return dist
+
+
+func is_preloaded(scene_path: String) -> bool:
+	return _preloaded.has(scene_path)
+
+
+func is_preloading(scene_path: String) -> bool:
+	return _preloading.has(scene_path)
+
+
+## Nachbarn (1 Schritt) mit Sub-Threads, 2 Schritte entfernt nebenbei laden; Fernes freigeben.
+func _update_preload() -> void:
+	var wanted := _preload_wanted()
+	for path: String in _preloaded.keys():
+		if not wanted.has(path):
+			_preloaded.erase(path)
+	for path: String in wanted:
+		if not _preloaded.has(path) and not _preloading.has(path):
+			ResourceLoader.load_threaded_request(path, "", wanted[path] == 1)
+			_preloading[path] = true
+
+
+## Szenen-Pfad -> Abstand (1..PRELOAD_DEPTH) der vorzuladenden Areale.
+func _preload_wanted() -> Dictionary:
+	var wanted := {}
+	var dist := distances(PRELOAD_DEPTH)
+	for id: StringName in dist:
+		var s := map.sector(id)
+		if dist[id] > 0 and s != null and s.scene_path != "":
+			wanted[s.scene_path] = mini(wanted.get(s.scene_path, PRELOAD_DEPTH), dist[id])
+	return wanted
+
+
+## Fertige Hintergrund-Ladevorgaenge abholen (nur behalten, was noch gebraucht wird).
+func _collect_preloads() -> void:
+	if _preloading.is_empty():
+		return
+	var wanted := _preload_wanted()
+	for path: String in _preloading.keys():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		_preloading.erase(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var scene := ResourceLoader.load_threaded_get(path)
+			if wanted.has(path):
+				_preloaded[path] = scene
+
+
 # --- Sperren -----------------------------------------------------------------
 ## Einbahn-Abkuerzung schon einmal durchquert (Geroell am falschen Eingang weggestossen)?
 func is_shortcut_open(link: SectorLink) -> bool:
@@ -238,6 +313,7 @@ func unlock_link(link: SectorLink) -> void:
 	var g := gate_for(link)
 	if g != null:
 		g.unlock_gate()
+	_update_preload()
 	link_unlocked.emit(link)
 
 
@@ -441,6 +517,7 @@ func is_fast_travelling() -> bool:
 
 
 func _process(_delta: float) -> void:
+	_collect_preloads()
 	if _travel_target == &"":
 		return
 	var path := map.sector(_travel_target).scene_path

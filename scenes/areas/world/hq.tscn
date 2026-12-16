@@ -11,6 +11,7 @@ pillar_count = 0
 pillar_height = Vector2(14, 30)
 pillar_width = 4.0
 layout_seed = 330
+backdrop_direction = Vector2(0.37, -0.93)
 
 [node name="Exits" type="Node3D" parent="."]
 
@@ -18,10 +19,10 @@ layout_seed = 330
 position = Vector3(0.0, 0, -80.0)
 rotation = Vector3(0, 3.1415927, 0)
 
-[node name="stem_1" type="Marker3D" parent="Exits"]
+[node name="forest_edge" type="Marker3D" parent="Exits"]
 position = Vector3(0.0, 0, 80.0)
 
-[node name="center_crossing" type="Marker3D" parent="Exits"]
+[node name="forecourt" type="Marker3D" parent="Exits"]
 position = Vector3(80.0, 0, 0.0)
 rotation = Vector3(0, 1.5707963, 0)
 
