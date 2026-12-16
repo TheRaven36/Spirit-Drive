@@ -6,7 +6,8 @@ extends Node3D
 ## Feste Geometrie, nach seed reproduzierbar (kein Terrain-Backen zur Laufzeit).
 ## Grapple-Punkte bewusst verteilt statt flaechendeckend: Saeulen, Balken, Aeste, Wurzeln, Felsbaender.
 ## Nur Optik: Wasserflaeche (water_rect) und die ferne Silhouette von Kathedrale + Felsbogen
-##   (backdrop_direction) ueber der Randwand – Orientierung und Groessenverhaeltnis. Im Vorhof ragt die
+##   (backdrop_direction) ueber der Randwand – Orientierung und Groessenverhaeltnis; der Felsbogen liegt in
+##   Weltachsen wie auf der Karte (Fuss im Suedwesten, Hand ueber dem Dach). Im Vorhof ragt die
 ##   Fassade mit Tuermen und Fensterrose direkt hinter der Nordwand auf; im Kirchenschiff leuchten
 ##   Lanzettfenster und eine Fensterrose, durch die Lichtkegel (Volumen-Nebel) ins Schiff fallen.
 ##
@@ -88,10 +89,31 @@ const RING_COLLAPSE := 0.3
 ## Friedhof: Raster der Grabsteine (x, z) und Belegung.
 const GRAVE_STEP := Vector2(6, 9)
 const GRAVE_SHARE := 0.6
-## Felsspirale: Kern-Kantenlaenge, Anzahl Felsbaender, Drehung je Band (rad).
+## Felsspirale: Kern aus SPIRAL_TIERS gedrehten Felsbloecken, alle ab Boden (zaehlen als Landmarken), nach
+## oben schmaler (Kante SPIRAL_CORE -> * SPIRAL_TAPER) und hoeher (SPIRAL_BASE * Gipfel -> Gipfel);
+## Anzahl Felsbaender, Drehung je Band (rad).
 const SPIRAL_CORE := 34.0
+const SPIRAL_TIERS := 3
+const SPIRAL_TAPER := 0.6
+const SPIRAL_BASE := 0.55
 const SPIRAL_STEPS := 11
 const SPIRAL_TURN := 0.75
+## Felsbogen im Spiralgrat: springt am freien Rand auf und laeuft auf SPIRAL_ARCH_HEAD * Gipfel in den Kern;
+## Segmente, Dicke unten/oben.
+const SPIRAL_ARCH_HEAD := 0.75
+const SPIRAL_ARCH_SEGMENTS := 6
+const SPIRAL_ARCH_THICK := Vector2(8, 6)
+## Felsband: Ueberlappung der Glieder (Anteil der Dicke), Wechsel-Rollwinkel (kantiger Fels statt Rohr).
+const BAND_OVERLAP := 0.35
+const BAND_ROLL := 0.35
+## Hand (Areal-Massstab): Handflaeche (Breite, Dicke, Laenge), Neigung nach vorn, Fingerglied (Laenge,
+## Dicke), relative Fingerlaengen. Im Hand-Areal ist der Kern niedriger (Anteil): die Hand bleibt
+## darueber sichtbar, ihre Fingerspitzen ruhen auf seinem Gipfel.
+const PALM := Vector3(56, 10, 64)
+const PALM_TILT := 0.1
+const FINGER := Vector2(22, 7)
+const FINGER_LENGTHS: Array[float] = [0.8, 1.0, 0.95, 0.75]
+const HAND_CORE := 0.45
 ## Dach: halbe Breite (Anteil der Sektorbreite), Neigung, Segmentlaenge, Anteil abgebrannter Segmente.
 const ROOF_HALF := 0.28
 const ROOF_PITCH := 0.55
@@ -109,7 +131,19 @@ const BACKDROP_DISTANCE := 420.0
 const BACKDROP_COLOR := Color(0.3, 0.31, 0.36)
 ## Fensterrose der Silhouette: Anteil der Leuchtkraft (ohne Nebel waere sie sonst grell).
 const SILHOUETTE_GLOW := 0.3
-const BACKDROP_ARC_BLOCKS := 14
+## Grundlicht der Silhouette: ohne Nebel waeren Unterseiten (Bogen, Hand) sonst schwarz.
+const SILHOUETTE_AMBIENT := Color(0.08, 0.085, 0.1)
+## Felsbogen (Silhouette, in Weltachsen wie die Karte): Winkel um die Kathedrale (x/z, rad) vom Fuss
+## (Suedwest, Bogenfuss) zum Handgelenk (Nordnordwest, Hand-Areal), Radius unten/oben (windet sich enger),
+## Hoehe am Handgelenk, Dicke unten/oben, Segmente; Hand: Massstab, Hoehe, Versatz zum Handgelenk hin.
+const ARC_ANGLES := Vector2(2.45, 4.3)
+const ARC_RADIUS := Vector2(240, 190)
+const ARC_TOP := 390.0
+const ARC_THICK := Vector2(90, 50)
+const ARC_SEGMENTS := 12
+const HAND_SCALE := 2.0
+const HAND_Y := 440.0
+const HAND_OFFSET := 40.0
 ## Kathedrale (Silhouette): Schiff (Breite, Hoehe, Laenge), Strebepfeiler je Seite, Fassade (Breite, Hoehe,
 ## Tiefe), Turm-Stufen (Hoehe, Kante) nach oben schmaler, Turmspitze (Hoehe, Kante), Fensterrose (Radius, Hoehe).
 const NAVE_HULL := Vector3(90, 120, 260)
@@ -187,11 +221,13 @@ static func _box(pos: Vector3, box_size: Vector3, tint: Color, basis := Basis())
 	return {"xf": Transform3D(basis, pos), "size": box_size, "color": tint}
 
 
-## Balken von a nach b (Aeste, Wurzeln, Streben, Treibholz) mit quadratischem Querschnitt thick.
-static func _beam(a: Vector3, b: Vector3, thick: float, tint: Color) -> Dictionary:
+## Balken von a nach b (Aeste, Wurzeln, Streben, Treibholz) mit quadratischem Querschnitt thick,
+## um die eigene Achse um roll gedreht.
+static func _beam(a: Vector3, b: Vector3, thick: float, tint: Color, roll := 0.0) -> Dictionary:
 	var dir := (b - a).normalized()
 	var up := Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
-	return _box((a + b) * 0.5, Vector3(thick, thick, a.distance_to(b)), tint, Basis.looking_at(dir, up))
+	return _box((a + b) * 0.5, Vector3(thick, thick, a.distance_to(b)), tint,
+			Basis.looking_at(dir, up) * Basis(Vector3.FORWARD, roll))
 
 
 ## Viele Boxen als ein StaticBody3D (je eine Shape) + ein MultiMesh (Einheits-Box, skaliert).
@@ -367,9 +403,11 @@ func _feature_boxes() -> Array[Dictionary]:
 		Layout.RIVER:
 			return _river_boxes()
 		Layout.ROCK_SPIRAL:
-			return _spiral_boxes()
+			var out := _spiral_boxes(pillar_height.y)
+			out.append_array(_spiral_arch_boxes(pillar_height.y))
+			return out
 		Layout.HAND:
-			var out := _spiral_boxes()
+			var out := _spiral_boxes(pillar_height.y * HAND_CORE)
 			out.append_array(_hand_boxes())
 			return out
 		Layout.ROOF:
@@ -613,18 +651,19 @@ func _river_boxes() -> Array[Dictionary]:
 	return out
 
 
-## Felsbogen: massiver Felskern in der Mitte, um den sich Felsbaender spiralfoermig nach oben winden
-## (Aufstieg + Absprungkanten), dazu Felszacken am Rand.
-func _spiral_boxes() -> Array[Dictionary]:
+## Felsspirale: Felskern bis top in der Mitte (gestufte, gegeneinander gedrehte Bloecke), um den sich
+## Felsbaender spiralfoermig nach oben winden (Aufstieg + Absprungkanten), dazu Felszacken am Rand.
+func _spiral_boxes(top: float) -> Array[Dictionary]:
 	var rng := _rng()
-	var top := pillar_height.y
-	var out: Array[Dictionary] = [_box(Vector3.UP * top * 0.5, Vector3(SPIRAL_CORE, top, SPIRAL_CORE), COL_ROCK,
-			Basis(Vector3.UP, 0.5))]
+	var out: Array[Dictionary] = []
+	for k in SPIRAL_TIERS:
+		var tier := _core_tier(k, top)
+		out.append(_box(Vector3.UP * tier.y * 0.5, Vector3(tier.x, tier.y, tier.x), COL_ROCK, Basis(Vector3.UP, 0.5 + k * 0.6)))
 	for i in SPIRAL_STEPS:
 		var a := i * SPIRAL_TURN
 		var dir := Vector3(cos(a), 0, sin(a))
 		var y := lerpf(4.0, top - 6.0, float(i) / (SPIRAL_STEPS - 1))
-		out.append(_box(dir * (SPIRAL_CORE * 0.5 + 7.0) + Vector3.UP * y, Vector3(10, 2.5, 18), COL_ROCK,
+		out.append(_box(dir * (_core_half(y, top) + 5.0) + Vector3.UP * y, Vector3(10, 2.5, 18), COL_ROCK,
 				Basis(Vector3.UP, -a)))
 	var outer := Rect2(-size * 0.5 + Vector2.ONE * EDGE_MARGIN, size - Vector2.ONE * 2.0 * EDGE_MARGIN)
 	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
@@ -636,20 +675,76 @@ func _spiral_boxes() -> Array[Dictionary]:
 	return out
 
 
-## Die "schuetzende Hand": aus der Nordwand waechst ein Felsarm hoch und ragt als Felsplatte mit
-## Fingern weit ueber das Areal – fest im Fels verankert, kein freies Schweben.
+## Kern-Block k: (Kante, Hoehe) – unten breit und niedrig, oben schmal bis zum Gipfel top.
+static func _core_tier(k: int, top: float) -> Vector2:
+	var f := float(k) / (SPIRAL_TIERS - 1)
+	return Vector2(SPIRAL_CORE * lerpf(1.0, SPIRAL_TAPER, f), top * lerpf(SPIRAL_BASE, 1.0, f))
+
+
+## Halbe Kernbreite auf Hoehe y: breitester Block, der noch hoeher reicht.
+static func _core_half(y: float, top: float) -> float:
+	for k in SPIRAL_TIERS:
+		var tier := _core_tier(k, top)
+		if tier.y > y:
+			return tier.x * 0.5
+	return SPIRAL_CORE * SPIRAL_TAPER * 0.5
+
+
+## Felsbogen im Spiralgrat: springt am ersten freien Rand (ohne Tor/Ausbuchtung) steil vom Boden auf und
+## laeuft flach in den Kern – Rampe nach oben, Unterseite zum Anhaken (wie der grosse Bogen).
+func _spiral_arch_boxes(top: float) -> Array[Dictionary]:
+	for normal: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var half := (size.x if normal.x != 0 else size.y) * 0.5
+		if not _gaps_on_edge(normal, half).is_empty():
+			continue
+		var head_y := top * SPIRAL_ARCH_HEAD
+		var foot := normal * (half - EDGE_MARGIN)
+		var head := normal * _core_half(head_y, top)
+		var points: Array[Vector3] = []
+		for k in SPIRAL_ARCH_SEGMENTS + 1:
+			var t := float(k) / SPIRAL_ARCH_SEGMENTS
+			points.append(foot.lerp(head, t) + Vector3.UP * head_y * sin(t * PI * 0.5))
+		return _rock_band(points, SPIRAL_ARCH_THICK)
+	return []
+
+
+## Die "schuetzende Hand": aus der Nordwand waechst ein Felsarm hoch, die Hand ragt weit ueber das Areal,
+## ihre Finger kruemmen sich bis auf den Gipfel des Kerns – fest im Fels verankert, kein freies Schweben.
 func _hand_boxes() -> Array[Dictionary]:
 	var top := pillar_height.y
-	var wrist := Vector3(0, top * 0.5, -size.y * 0.5 + 14.0)
-	var palm := Vector3(0, top * 0.85, -size.y * 0.5 + 44.0)
-	var out: Array[Dictionary] = [
-		_box(wrist, Vector3(30, top, 24), COL_ROCK),
-		_box(palm, Vector3(46, 8, 52), COL_ROCK, Basis(Vector3.RIGHT, -0.08)),
-	]
-	for i in 4:
-		var x := (i - 1.5) * 11.0
-		var root := palm + Vector3(x, -2.0, 24.0)
-		out.append(_beam(root, root + Vector3(x * 0.3, -9.0, 26.0), 5.0, COL_ROCK))
+	var out: Array[Dictionary] = [_box(Vector3(0, top * 0.5, -size.y * 0.5 + 14.0), Vector3(30, top, 24), COL_ROCK)]
+	out.append_array(_hand_at(Vector3(0, top * 0.9, -size.y * 0.5 + 44.0), Vector3.BACK, 1.0))
+	return out
+
+
+## Hand: Handflaeche um palm (waagrecht, Finger Richtung front, vorn leicht gesenkt), vier Finger aus zwei
+## Gliedern und ein Daumen, die sich nach unten kruemmen; s skaliert (Areal 1.0, Silhouette HAND_SCALE).
+static func _hand_at(palm: Vector3, front: Vector3, s: float) -> Array[Dictionary]:
+	var side := front.cross(Vector3.UP)
+	var p := PALM * s
+	var reach := FINGER.x * s
+	var thick := FINGER.y * s
+	var out: Array[Dictionary] = [_box(palm, p, COL_ROCK, Basis.looking_at(front) * Basis(Vector3.RIGHT, -PALM_TILT))]
+	for i in FINGER_LENGTHS.size():
+		var length: float = reach * FINGER_LENGTHS[i]
+		var knuckle := palm + front * p.z * 0.45 + side * (i - 1.5) * p.x * 0.24 + Vector3.DOWN * p.y * 0.4
+		var joint := knuckle + (front + Vector3.DOWN * 0.5) * length
+		out.append(_beam(knuckle, joint, thick, COL_ROCK))
+		out.append(_beam(joint, joint + (front * 0.3 + Vector3.DOWN) * length, thick * 0.85, COL_ROCK))
+	var root := palm + side * p.x * 0.5 - front * p.z * 0.1
+	var thumb := root + (side * 0.6 + front * 0.6 + Vector3.DOWN * 0.5) * reach
+	out.append(_beam(root, thumb, thick * 1.1, COL_ROCK))
+	out.append(_beam(thumb, thumb + (front * 0.6 + Vector3.DOWN * 0.8) * reach * 0.8, thick, COL_ROCK))
+	return out
+
+
+## Felsband entlang points: ueberlappende Glieder (Dicke thick.x -> thick.y), abwechselnd gerollt.
+static func _rock_band(points: Array[Vector3], thick: Vector2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for k in points.size() - 1:
+		var th := lerpf(thick.x, thick.y, float(k) / (points.size() - 2))
+		var d := (points[k + 1] - points[k]).normalized() * th * BAND_OVERLAP
+		out.append(_beam(points[k] - d, points[k + 1] + d, th, COL_ROCK, BAND_ROLL * (1 - 2 * (k % 2))))
 	return out
 
 
@@ -737,7 +832,7 @@ func _build_backdrop() -> void:
 	var front := c - dir * NAVE_HULL.z * 0.5
 	var boxes := _nave_hull_boxes(c, dir)
 	boxes.append_array(_facade_boxes(front, dir, 0.0))
-	boxes.append_array(_arc_boxes(c, dir))
+	boxes.append_array(_arc_boxes(c))
 	_add_silhouette("Backdrop", boxes, front, dir)
 
 
@@ -815,14 +910,21 @@ static func _span(p: Vector3, foot: Vector2, from_y: float, to_y: float, basis: 
 	return _box(Vector3(p.x, (from_y + to_y) * 0.5, p.z), Vector3(foot.x, to_y - from_y, foot.y), COL_PILLAR, basis)
 
 
-## Felsbogen, der sich ueber die Kathedrale schwingt (die "schuetzende Hand").
-func _arc_boxes(c: Vector3, dir: Vector3) -> Array[Dictionary]:
-	var side := dir.cross(Vector3.UP)
-	var out: Array[Dictionary] = []
-	for i in BACKDROP_ARC_BLOCKS:
-		var t := PI * (i + 0.5) / BACKDROP_ARC_BLOCKS
-		var p := c + side * cos(t) * 240.0 + Vector3.UP * sin(t) * 330.0 + dir * (40.0 + 60.0 * sin(t * 0.5))
-		out.append(_box(p, Vector3(70, 70, 70), COL_ROCK, Basis(dir, t)))
+## Felsbogen um die Kathedrale c (Weltachsen: aus jedem Areal passend zur Karte): steigt im Suedwesten
+## steil auf, windet sich enger werdend ueber Westen nach Nordnordwest und reicht als Hand ueber das Dach.
+func _arc_boxes(c: Vector3) -> Array[Dictionary]:
+	var points: Array[Vector3] = []
+	for k in ARC_SEGMENTS + 1:
+		var t := float(k) / ARC_SEGMENTS
+		var a := lerpf(ARC_ANGLES.x, ARC_ANGLES.y, t)
+		points.append(c + Vector3(cos(a), 0, sin(a)) * lerpf(ARC_RADIUS.x, ARC_RADIUS.y, t)
+				+ Vector3.UP * ARC_TOP * sin(t * PI * 0.5))
+	var out := _rock_band(points, ARC_THICK)
+	var wrist: Vector3 = points[-1]
+	var back := Vector3(wrist.x - c.x, 0, wrist.z - c.z).normalized()
+	var palm := c + back * HAND_OFFSET + Vector3.UP * HAND_Y
+	out.append(_beam(wrist, palm + back * PALM.z * HAND_SCALE * 0.4, ARC_THICK.y, COL_ROCK))
+	out.append_array(_hand_at(palm, -back, HAND_SCALE))
 	return out
 
 
@@ -914,6 +1016,8 @@ static func _silhouette_material() -> StandardMaterial3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
 	mat.disable_fog = true
+	mat.emission_enabled = true
+	mat.emission = SILHOUETTE_AMBIENT
 	return mat
 
 

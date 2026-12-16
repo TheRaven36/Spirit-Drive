@@ -54,7 +54,8 @@ scripts/
                             Szene, hohe Waende + unsichtbare Decke), SlopedCaveShortcut,
                             WhiteboxSector (Grundriss je layout: Saeulen, Kirchenschiff, Vorhof, Friedhof,
                             Wald, Kueste, Fluss, Felsspirale, Hand, Dach; Wasser, Kathedralen-Silhouette ohne
-                            Nebel, Fassade hinter dem Vorhof, Fenster/Fensterrose/Lichtkegel im Kirchenschiff;
+                            Nebel, Felsbogen mit Hand in Weltachsen, Fassade hinter dem Vorhof,
+                            Fenster/Fensterrose/Lichtkegel im Kirchenschiff, Spiralgrat-Bogen, Hand greift den Kern;
                             Grob-Stufe "Geometry" + Detail-Stufe "Detail", Weltgrenze:
                             hohe Randwaende, Torsturz, Decke auf BOUNDARY_LAYER, Ausbuchtungen),
                             WorldMapData/WorldSectorData (LOOP_THEMES, SPOT_TAGS)/SectorLink (Graph-Daten,
@@ -103,7 +104,7 @@ tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/tunnel_test.gd          Tunnel: Geometrie, asynchrones Laden/Entladen in beide Richtungen
-tests/world_map_test.gd       Kathedralen-Graph + Grundrisse + Details, Sperren, Lager/Schnellreise, Streaming-Kette, Vorladen
+tests/world_map_test.gd       Kathedralen-Graph + Grundrisse + Details (Kathedrale, Felsbogen), Sperren, Lager/Schnellreise, Streaming-Kette, Vorladen
 tests/transition_test.gd      Alle Verbindungen beidseitig passierbar, Umkehr, Pass-Varianten, langer Weg
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)
 tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise

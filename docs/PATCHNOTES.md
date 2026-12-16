@@ -4,6 +4,33 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-16 – Felsbogen ausgearbeitet: Spirale um die Kathedrale, schützende Hand
+- **Felsbogen in der Ferne:** Statt 14 Würfeln im Halbkreis ist er jetzt ein kantiges Felsband:
+  - Es steigt im Südwesten steil vom Boden auf und windet sich enger werdend über den Westen nach Nordnordwest.
+  - Von dort reicht ein Unterarm hoch, und eine **riesige Hand** hängt mit gekrümmten Fingern über der Kathedrale.
+  - Er liegt jetzt **in Weltachsen wie auf der Karte**: Der Fuß zeigt zum Bogenfuß, das Handgelenk zum Hand-Areal.
+    Vorher drehte sich der Bogen mit jedem Blickpunkt mit. Jetzt sieht man von jedem Areal aus eine andere,
+    aber stimmige Seite und kann sich daran orientieren.
+  - Vom Friedhof und der Küste aus greift die Hand auf einen zu; vom Wald aus sieht man den Bogen links aufsteigen.
+- **Spiralgrat:**
+  - Der Kern besteht aus drei gestuften, gegeneinander gedrehten Felsblöcken statt eines glatten Turms.
+  - Die Felsbänder liegen jetzt direkt am Fels an.
+  - Am freien Rand, ohne Tor, springt ein **Felsbogen** steil vom Boden auf und läuft flach in den Kern.
+    Er dient als Rampe nach oben, seine Unterseite zum Anhaken und Schwingen.
+  - Windhorst bekommt den Felsbogen ebenfalls.
+- **Die schützende Hand:**
+  - Die Hand hat jetzt vier Finger aus zwei Gliedern und einen Daumen.
+  - Die Finger krümmen sich bis auf den Gipfel des Felskerns; die Hand umgreift ihn.
+  - Der Kern ist niedriger, damit die Hand vom Eingang aus über ihm sichtbar ist (vorher verdeckte der Kern sie).
+  - Vom Gipfel führen die Finger als Anker nach oben auf die Handfläche.
+- **Bugfix – schwarze Unterseiten:** Ohne Nebel waren die Unterseiten der Silhouette tiefschwarz.
+  - Ein schwaches Grundlicht hellt sie jetzt auf.
+  - Nachts bleibt die Silhouette trotzdem dunkler als der Himmel.
+- **Tests:** `world_map_test` prüft:
+  - Der Bogen steigt Richtung Bogenfuß auf, die Hand hängt über den Türmen.
+  - Der Spiralgrat-Bogen steht nicht vor einem Tor.
+  - Die Finger greifen auf den Kern.
+
 ### 2026-12-16 – Kathedrale ausgearbeitet: Türme, Fensterrosen, Lichtkegel
 - **Kirchenschiff:**
   - Gotische Spitzbögen zwischen den Säulen ersetzen die geraden Längsbalken; weiterhin zum Anhaken und Entlanghangeln.

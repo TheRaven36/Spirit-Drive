@@ -34,6 +34,7 @@ func _run() -> void:
 	_test_regions()
 	_test_cathedral_layouts()
 	_test_cathedral_details()
+	_test_arc_details()
 	_test_monster_and_one_way()
 	_test_no_sector_limit()
 	_test_hardcore_placeholder()
@@ -148,6 +149,57 @@ func _test_cathedral_details() -> void:
 	_check(facade != null and facade.get_child_count() == 0 and top > 4.0 * court.wall_height(),
 			"Vorhof: Fassade mit Tuermen ragt %.0f m auf (nur Optik, keine Collision)" % top)
 	court.free()
+
+
+## Felsbogen: Silhouette folgt der Karte (Fuss Richtung Bogenfuss, Handgelenk Richtung Hand) und haengt als Hand
+## ueber den Tuermen; Spiralgrat mit Felsbogen am freien Rand; im Hand-Areal greifen die Finger auf den Kern.
+func _test_arc_details() -> void:
+	print("Felsbogen-Details")
+	var spiral := (load(map.sector(&"arc_spiral").scene_path) as PackedScene).instantiate() as WhiteboxSector
+	var arc := spiral._arc_boxes(Vector3.ZERO)
+	var nave := map.sector(&"nave").map_position
+	var towers := 0.0
+	for b: Dictionary in spiral._facade_boxes(Vector3.ZERO, Vector3.FORWARD, 0.0):
+		towers = maxf(towers, b.xf.origin.y + b.size.y * 0.5)
+	var hand_low := INF
+	for b: Dictionary in arc.slice(WhiteboxSector.ARC_SEGMENTS + 1):
+		hand_low = minf(hand_low, _low_corner(b).y)
+	_check(_toward(arc[0].xf.origin, map.sector(&"arc_foot").map_position - nave)
+			and _toward(arc[WhiteboxSector.ARC_SEGMENTS - 1].xf.origin, map.sector(&"arc_hand").map_position - nave)
+			and hand_low > towers, "Silhouette: Bogen steigt Richtung Bogenfuss auf, Hand haengt ueber den Tuermen (%.0f > %.0f m)" % [
+			hand_low, towers])
+	var top := spiral.pillar_height.y
+	var arch := spiral._spiral_arch_boxes(top)
+	var head: float = 0.0 if arch.is_empty() else arch.back().xf.origin.y
+	_check(not arch.is_empty() and spiral.exits().all(func(m: Marker3D) -> bool:
+			return m.position.distance_to(arch[0].xf.origin) > WhiteboxSector.CLEAR_RADIUS) and head > 0.6 * top,
+			"Spiralgrat: Felsbogen springt am freien Rand auf und laeuft auf %.0f m in den Kern" % head)
+	spiral.free()
+	var hand := (load(map.sector(&"arc_hand").scene_path) as PackedScene).instantiate() as WhiteboxSector
+	var core_top := hand.pillar_height.y * WhiteboxSector.HAND_CORE
+	var boxes := hand._hand_boxes()
+	var tip := Vector3.INF
+	for b: Dictionary in boxes.slice(2):
+		var low := _low_corner(b)
+		tip = low if low.y < tip.y else tip
+	_check(_low_corner(boxes[1]).y > core_top + 10.0 and tip.y < core_top + 3.0
+			and Vector2(tip.x, tip.z).length() < WhiteboxSector.SPIRAL_CORE * 0.5,
+			"Hand: Handflaeche ueber dem Kern (%.0f m), Finger greifen auf seinen Gipfel (%.0f m)" % [core_top, tip.y])
+	hand.free()
+
+
+## Liegt p (x/z) etwa in Kartenrichtung dir?
+func _toward(p: Vector3, dir: Vector2) -> bool:
+	return absf(Vector2(p.x, p.z).angle_to(dir)) < deg_to_rad(30.0)
+
+
+## Tiefste Ecke einer Box-Beschreibung (WhiteboxSector._box).
+func _low_corner(b: Dictionary) -> Vector3:
+	var low := Vector3.INF
+	for i in 8:
+		var corner: Vector3 = b.xf * ((Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1) - Vector3.ONE * 0.5) * b.size)
+		low = corner if corner.y < low.y else low
+	return low
 
 
 func _test_monster_and_one_way() -> void:
