@@ -2,7 +2,7 @@
 
 Neueste Einträge immer oben.
 
-## Unreleased
+## v0.11 – Release 2026-12-16
 
 ### 2026-12-16 – Küste und Fluss ausgearbeitet: bewegtes Wasser, Wasserfall, Felstor, Schiffswrack
 - **Wasser (neuer `water`-Shader, alle Wasserflächen):**
