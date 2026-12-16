@@ -4,6 +4,30 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-16 – Kathedrale ausgearbeitet: Türme, Fensterrosen, Lichtkegel
+- **Kirchenschiff:**
+  - Gotische Spitzbögen zwischen den Säulen ersetzen die geraden Längsbalken; weiterhin zum Anhaken und Entlanghangeln.
+  - Eingestürzte Säulen sind verkohlt.
+  - In beiden Seitenwänden leuchten Lanzettfenster in warmem Licht.
+  - Über dem Tor zum Dach sitzt eine kühle Fensterrose mit Maßwerk.
+  - Durch jedes dritte Fenster und durch die Rose fallen **Lichtkegel** schräg ins Schiff, sichtbar im Volumen-Nebel.
+- **Vorhof:** Hinter der Nordwand ragt die Kathedralen-Fassade auf:
+  - Giebel mit Fensterrose.
+  - Links ein Turm mit Spitze, rechts ein abgebrochener, verkohlter Turm.
+  - Insgesamt rund 345 m hoch, der Guardian ist winzig daneben.
+  - Nur Optik: keine Collision, die Unterkante liegt verdeckt hinter der Wand und über den Tunneln nach Norden.
+- **Kathedrale in der Ferne:**
+  - Gestufte Türme, Satteldach, Strebepfeiler mit Strebebögen, Fassade mit Rose, der Felsbogen darüber.
+  - Jetzt auch vom Friedhof aus zu sehen.
+- **Bugfix – Silhouette im Nebel:** In Forward+ verschluckte der Volumen-Nebel die ferne Kathedrale fast vollständig;
+  nur ein Licht blieb übrig. Die Silhouette nimmt jetzt keinen Nebel mehr an:
+  - Sie ist ein dunkler, beleuchteter Umriss, etwas dunkler als der Himmel, und wird nachts mit der Sonne dunkler.
+  - Ihre Fensterrose leuchtet gedämpft.
+- **Dach:** Die beiden Türme haben eine Galerie (Landepunkt) und eine Fiale.
+- **Tests:** `world_map_test` prüft:
+  - Fenster, Fensterrose und Lichtkegel im Kirchenschiff.
+  - Die Vorhof-Fassade (Höhe, keine Collision).
+
 ### 2026-12-16 – Neue Karte: Kathedrale am Meer (ersetzt das Kleeblatt)
 Nach dem Entwurf zum Grafik-/Welt-Prompt: eine riesige, teils eingestürzte und verbrannte Kathedrale auf einer
 Landzunge, ein Felsbogen, der sich spiralförmig um sie windet und als „schützende Hand“ über ihr hängt, auf der

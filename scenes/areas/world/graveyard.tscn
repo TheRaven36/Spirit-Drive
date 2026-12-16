@@ -12,6 +12,7 @@ pillar_width = 3
 layout_seed = 80199
 landmark_count = 2
 layout = 3
+backdrop_direction = Vector2(-0.7433, -0.669)
 
 [node name="Exits" type="Node3D" parent="."]
 

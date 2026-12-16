@@ -6,7 +6,9 @@ extends Node3D
 ## Feste Geometrie, nach seed reproduzierbar (kein Terrain-Backen zur Laufzeit).
 ## Grapple-Punkte bewusst verteilt statt flaechendeckend: Saeulen, Balken, Aeste, Wurzeln, Felsbaender.
 ## Nur Optik: Wasserflaeche (water_rect) und die ferne Silhouette von Kathedrale + Felsbogen
-##   (backdrop_direction) ueber der Randwand – Orientierung und Groessenverhaeltnis.
+##   (backdrop_direction) ueber der Randwand – Orientierung und Groessenverhaeltnis. Im Vorhof ragt die
+##   Fassade mit Tuermen und Fensterrose direkt hinter der Nordwand auf; im Kirchenschiff leuchten
+##   Lanzettfenster und eine Fensterrose, durch die Lichtkegel (Volumen-Nebel) ins Schiff fallen.
 ##
 ## Weltgrenze (lueckenlos): Randwaende immer WALL_HEADROOM hoeher als die hoechste Saeule, ueber jeder
 ##   Tor-Luecke ein Sturz ab GATE_HEIGHT (den Rest der Luecke dichtet der Torrahmen des Uebergangs ab),
@@ -48,6 +50,7 @@ const COL_BEAM := Color(0.95, 0.9, 0.85)
 const NATURAL := Color(1, 1, 1, 0)
 const COL_WOOD := Color(1.05, 0.8, 0.6, 0)
 const COL_ROCK := Color(0.85, 0.85, 0.82, 0)
+const COL_CHARRED := Color(0.5, 0.45, 0.42)
 const STONE_SHADER := preload("res://assets/shaders/world_stone.gdshader")
 ## Kirchenschiff: Saeulenreihen bei +-NAVE_ROW * Breite, Abstand, frei bleibende Enden, Anteil eingestuerzter Saeulen.
 const NAVE_ROW := 0.3
@@ -55,6 +58,28 @@ const NAVE_SPACING := 30.0
 const NAVE_END := 34.0
 const BROKEN_SHARE := 0.3
 const BEAM := 3.0
+## Gotischer Spitzbogen zwischen zwei Saeulen: Kaempfer (Anteil Saeulenhoehe), Stich (Anteil Spannweite).
+const ARCH_SPRING := 0.55
+const ARCH_RISE := 0.6
+## Fenster im Kirchenschiff: Lanzette (Breite, Hoehe) ab LANCET_Y * Wandhoehe; Fensterrose (Radius,
+## Mitte als Anteil der Wandhoehe), Masswerk (Speichen ueber den Durchmesser, Rahmen-Steine).
+const LANCET := Vector2(5, 34)
+const LANCET_Y := 0.45
+const ROSE_RADIUS := 16.0
+const ROSE_Y := 0.68
+const ROSE_SPOKES := 4
+const ROSE_RIM := 12
+## Glas: warmes Seitenlicht, kuehle Rose (Kontrast statt Stilbruch); Leuchtkraft.
+const LANCET_GLASS := Color(1.0, 0.8, 0.5)
+const ROSE_GLASS := Color(0.55, 0.6, 1.0)
+const GLASS_ENERGY := 5.0
+## Lichtkegel durch jedes SHAFT_EVERY-te Fenster: Oeffnungswinkel, Licht- und Nebel-Staerke (sichtbarer
+## Kegel), Abfall mit der Entfernung (klein = Strahl reicht bis zum Boden).
+const SHAFT_EVERY := 3
+const SHAFT_ANGLE := 9.0
+const SHAFT_ENERGY := 6.0
+const SHAFT_FOG := 6.0
+const SHAFT_FALLOFF := 0.25
 ## Vorhof: Umfassungsmauer (5 m) bei FORECOURT_RING * Groesse, Abschnittslaenge, Anteil eingestuerzt.
 const FORECOURT_RING := 0.36
 const RING_HEIGHT := 5.0
@@ -72,13 +97,31 @@ const ROOF_HALF := 0.28
 const ROOF_PITCH := 0.55
 const ROOF_SEGMENT := 20.0
 const ROOF_BURNED := 0.25
+## Dach-Tuerme: Galerie (Anteil Turmhoehe), Fiale (Hoehe, Kante) – bleibt unter der Decke.
+const TOWER_GALLERY := 0.7
+const PINNACLE := Vector2(14, 5)
 ## Wasser (nur Optik): Hoehe ueber dem Boden – knoecheltief, man watet hindurch.
 const WATER_Y := 0.4
 const WATER_COLOR := Color(0.06, 0.14, 0.17, 0.82)
-## Ferne Silhouette: Abstand hinter der Randwand, Farbe (verschwimmt im Nebel), Bloecke des Felsbogens.
+## Ferne Silhouette: Abstand hinter der Randwand, Farbe, Bloecke des Felsbogens. Die Silhouette nimmt keinen
+## Nebel an (im Volumen-Nebel waere sie unsichtbar): dunkler, beleuchteter Umriss – Silhouette vor Detail.
 const BACKDROP_DISTANCE := 420.0
-const BACKDROP_COLOR := Color(0.32, 0.33, 0.37)
+const BACKDROP_COLOR := Color(0.3, 0.31, 0.36)
+## Fensterrose der Silhouette: Anteil der Leuchtkraft (ohne Nebel waere sie sonst grell).
+const SILHOUETTE_GLOW := 0.3
 const BACKDROP_ARC_BLOCKS := 14
+## Kathedrale (Silhouette): Schiff (Breite, Hoehe, Laenge), Strebepfeiler je Seite, Fassade (Breite, Hoehe,
+## Tiefe), Turm-Stufen (Hoehe, Kante) nach oben schmaler, Turmspitze (Hoehe, Kante), Fensterrose (Radius, Hoehe).
+const NAVE_HULL := Vector3(90, 120, 260)
+const BUTTRESSES := 5
+const FACADE := Vector3(110, 170, 12)
+const TOWER_TIERS: Array[Vector2] = [Vector2(140, 36), Vector2(70, 28), Vector2(45, 20)]
+const SPIRE := Vector2(90, 10)
+const FACADE_ROSE := Vector2(26, 115)
+## Vorhof: Fassade so weit hinter der Nordwand; Unterkante so weit unter der Wandkrone (von innen
+## verdeckt, liegt ueber den Uebergaengen nach Norden).
+const FACADE_GAP := 20.0
+const FACADE_SINK := 20.0
 
 ## Grundriss der Geometrie im Inneren (statt freier Saeulen).
 enum Layout { PILLARS, NAVE, FORECOURT, GRAVEYARD, FOREST, COAST, RIVER, ROCK_SPIRAL, HAND, ROOF }
@@ -118,6 +161,10 @@ func _ready() -> void:
 	add_boundary(self, _ceiling_boxes())
 	_build_water()
 	_build_backdrop()
+	if layout == Layout.NAVE:
+		_build_nave_windows()
+	elif layout == Layout.FORECOURT:
+		_build_facade()
 	if build_detail_on_ready:
 		build_detail()
 
@@ -366,8 +413,8 @@ func _pillar_boxes() -> Array[Dictionary]:
 	return out
 
 
-## Kirchenschiff: zwei Reihen riesiger Saeulen (ein Teil eingestuerzt), Quer- und Laengsbalken zwischen
-## intakten Saeulen zum Schwingen und Entlanghangeln, umgestuerzte Saeulentrommeln am Boden.
+## Kirchenschiff: zwei Reihen riesiger Saeulen (ein Teil eingestuerzt und verkohlt), Querbalken und
+## Spitzboegen zwischen intakten Saeulen zum Schwingen und Entlanghangeln, umgestuerzte Saeulentrommeln.
 func _nave_boxes() -> Array[Dictionary]:
 	var rng := _rng()
 	var out: Array[Dictionary] = []
@@ -379,12 +426,14 @@ func _nave_boxes() -> Array[Dictionary]:
 		var z := -size.y * 0.5 + NAVE_END + i * NAVE_SPACING
 		for side in [-1, 1]:
 			var h := rng.randf_range(pillar_height.x, pillar_height.y)
+			var tint := COL_PILLAR
 			if rng.randf() < BROKEN_SHARE:
 				h *= rng.randf_range(0.25, 0.55)
+				tint = COL_CHARRED
 			if _near(Vector3(side * x, 0, z), keep_clear, CLEAR_RADIUS):
 				continue
 			tops[Vector2i(side, i)] = h
-			out.append(_box(Vector3(side * x, h * 0.5, z), Vector3(pillar_width, h, pillar_width), COL_PILLAR))
+			out.append(_box(Vector3(side * x, h * 0.5, z), Vector3(pillar_width, h, pillar_width), tint))
 	var intact := pillar_height.x * 0.8
 	for key: Vector2i in tops:
 		var h: float = tops[key]
@@ -394,12 +443,18 @@ func _nave_boxes() -> Array[Dictionary]:
 			out.append(_box(Vector3(0, minf(h, other) - BEAM, z), Vector3(2.0 * x, BEAM, BEAM), COL_BEAM))
 		var next: float = tops.get(Vector2i(key.x, key.y + 1), 0.0)
 		if minf(h, next) >= intact:
-			var y := minf(h, next) * 0.6
-			out.append(_beam(Vector3(key.x * x, y, z), Vector3(key.x * x, y, z + NAVE_SPACING), BEAM, COL_BEAM))
+			out.append_array(_pointed_arch(Vector3(key.x * x, minf(h, next) * ARCH_SPRING, z), NAVE_SPACING))
 	for p in _scatter(rng, pillar_count, PILLAR_SPACING):
 		var d := pillar_width * 0.8
 		out.append(_box(p + Vector3.UP * d * 0.5, Vector3(d, d, rng.randf_range(10, 18)), COL_PILLAR,
 				Basis(Vector3.UP, rng.randf() * TAU)))
+	return out
+
+
+## Spitzbogen von a in +Z ueber span: zwei Balken bis zum Scheitel (Hangel- und Grapple-Kanten).
+static func _pointed_arch(a: Vector3, span: float) -> Array[Dictionary]:
+	var apex := a + Vector3(0, span * ARCH_RISE, span * 0.5)
+	var out: Array[Dictionary] = [_beam(a, apex, BEAM, COL_BEAM), _beam(apex, a + Vector3(0, 0, span), BEAM, COL_BEAM)]
 	return out
 
 
@@ -599,7 +654,7 @@ func _hand_boxes() -> Array[Dictionary]:
 
 
 ## Kathedraldach: Satteldach in Segmenten (manche abgebrannt -> Loecher), Strebebogen zu aeusseren
-## Pfeilern mit Fialen, zwei Turmspitzen als Landmarken.
+## Pfeilern, zwei Tuerme mit Galerie und Fiale als Landmarken.
 func _roof_boxes() -> Array[Dictionary]:
 	var rng := _rng()
 	var out: Array[Dictionary] = []
@@ -620,7 +675,10 @@ func _roof_boxes() -> Array[Dictionary]:
 		z += ROOF_SEGMENT
 	for side in [-1.0, 1.0]:
 		var tower := Vector3(side * w * 0.6, 0, -size.y * 0.5 + 18.0)
-		out.append(_box(tower + Vector3.UP * pillar_height.y * 0.5, Vector3(12, pillar_height.y, 12), COL_PILLAR))
+		var top := pillar_height.y
+		out.append(_box(tower + Vector3.UP * top * 0.5, Vector3(12, top, 12), COL_PILLAR))
+		out.append(_box(tower + Vector3.UP * top * TOWER_GALLERY, Vector3(20, 2, 20), COL_BEAM))
+		out.append(_box(tower + Vector3.UP * (top + PINNACLE.x * 0.5), Vector3(PINNACLE.y, PINNACLE.x, PINNACLE.y), COL_PILLAR))
 	return out
 
 
@@ -669,28 +727,218 @@ func _build_water() -> void:
 	add_child(mi)
 
 
-## Kathedrale (Schiff, Fronttuerme mit Spitzen, Vierungsturm) und der Felsbogen, der sich darueber
-## schwingt – weit hinter der Randwand, ohne Collision, verschwimmt im Nebel.
+## Kathedrale (Schiff, Fassade mit Tuermen, Vierungsturm) und der Felsbogen, der sich darueber
+## schwingt – weit hinter der Randwand, ohne Collision, als dunkle Silhouette ohne Nebel.
 func _build_backdrop() -> void:
 	if backdrop_direction == Vector2.ZERO:
 		return
 	var dir := Vector3(backdrop_direction.x, 0, backdrop_direction.y).normalized()
-	var side := dir.cross(Vector3.UP)
 	var c := dir * (maxf(size.x, size.y) * 0.5 + BACKDROP_DISTANCE)
+	var front := c - dir * NAVE_HULL.z * 0.5
+	var boxes := _nave_hull_boxes(c, dir)
+	boxes.append_array(_facade_boxes(front, dir, 0.0))
+	boxes.append_array(_arc_boxes(c, dir))
+	_add_silhouette("Backdrop", boxes, front, dir)
+
+
+## Vorhof: die Fassade ragt direkt hinter der Nordwand auf (erst ab der Wandkrone sichtbar).
+func _build_facade() -> void:
+	var dir := Vector3.FORWARD
+	var front := dir * (size.y * 0.5 + WALL_THICKNESS + FACADE_GAP)
+	_add_silhouette("Facade", _facade_boxes(front, dir, wall_height() - FACADE_SINK), front, dir)
+
+
+## Nur Optik: Silhouette ohne Collision, Schatten und Nebel + leuchtende Fensterrose vor der Fassade.
+func _add_silhouette(node_name: String, boxes: Array[Dictionary], front: Vector3, dir: Vector3) -> void:
+	var mmi := _box_mesh(node_name, boxes, BACKDROP_COLOR)
+	mmi.material_override = _silhouette_material()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	var rose := _rose_window(FACADE_ROSE.x, ROSE_GLASS, true)
+	rose.transform = Transform3D(Basis.looking_at(dir), front - dir + Vector3.UP * FACADE_ROSE.y)
+	add_child(rose)
+
+
+## Schiff mit Satteldach, Vierungsturm, Strebepfeiler mit Strebeboegen (c = Mitte am Boden).
+func _nave_hull_boxes(c: Vector3, dir: Vector3) -> Array[Dictionary]:
+	var side := dir.cross(Vector3.UP)
 	var face := Basis.looking_at(dir)
-	var boxes: Array[Dictionary] = [_box(c + Vector3.UP * 60, Vector3(90, 120, 260), COL_PILLAR, face),
-			_box(c + dir * 40 + Vector3.UP * 170, Vector3(30, 100, 30), COL_PILLAR, face)]
+	var ridge := NAVE_HULL.x * 0.7
+	var out: Array[Dictionary] = [
+		_box(c + Vector3.UP * NAVE_HULL.y * 0.5, NAVE_HULL, COL_PILLAR, face),
+		_box(c + Vector3.UP * NAVE_HULL.y, Vector3(ridge, ridge, NAVE_HULL.z), COL_PILLAR, face * Basis(Vector3.BACK, PI * 0.25)),
+		_box(c + dir * NAVE_HULL.z * 0.15 + Vector3.UP * NAVE_HULL.y * 1.4, Vector3(30, 100, 30), COL_PILLAR, face),
+	]
+	for k in BUTTRESSES:
+		var along := dir * ((k + 0.5) / BUTTRESSES - 0.5) * NAVE_HULL.z * 0.9
+		for s: float in [-1.0, 1.0]:
+			var pier := c + along + side * s * NAVE_HULL.x * 0.85
+			out.append(_box(pier + Vector3.UP * NAVE_HULL.y * 0.375, Vector3(10, NAVE_HULL.y * 0.75, 10), COL_PILLAR, face))
+			out.append(_beam(pier + Vector3.UP * NAVE_HULL.y * 0.7, c + along + side * s * NAVE_HULL.x * 0.5
+					+ Vector3.UP * NAVE_HULL.y * 0.92, 6.0, COL_PILLAR))
+	return out
+
+
+## Fassade mit Giebel ab Hoehe base, links ein Turm mit Spitze, rechts der abgebrochene (asymmetrisch).
+## front = Mitte der Fassade am Boden, dir zeigt ins Schiff.
+func _facade_boxes(front: Vector3, dir: Vector3, base: float) -> Array[Dictionary]:
+	var side := dir.cross(Vector3.UP)
+	var face := Basis.looking_at(dir)
+	var wall := front + dir * FACADE.z * 0.5
+	var out: Array[Dictionary] = [_span(wall, Vector2(FACADE.x, FACADE.z), base, FACADE.y, face),
+			_box(wall + Vector3.UP * FACADE.y, Vector3(FACADE.x * 0.7, FACADE.x * 0.7, FACADE.z), COL_PILLAR,
+				face * Basis(Vector3.BACK, PI * 0.25))]
+	var tower := TOWER_TIERS[0].y
 	for s: float in [-1.0, 1.0]:
-		var tower := c - dir * 140 + side * s * 34
-		boxes.append(_box(tower + Vector3.UP * 110, Vector3(34, 220, 34), COL_PILLAR, face))
-		boxes.append(_box(tower + Vector3.UP * 265, Vector3(12, 90, 12), COL_PILLAR, face))
+		var foot := front + side * s * (FACADE.x + tower) * 0.5 + dir * tower * 0.5
+		out.append_array(_tower_boxes(foot, face, base, s > 0.0))
+	return out
+
+
+## Turm in Stufen (nach oben schmaler) mit Spitze; broken: nach der zweiten Stufe abgebrochen, verkohlter Stumpf.
+func _tower_boxes(foot: Vector3, face: Basis, base: float, broken: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var y := 0.0
+	for tier in TOWER_TIERS.slice(0, 2 if broken else TOWER_TIERS.size()):
+		if y + tier.x > base:
+			out.append(_span(foot, Vector2(tier.y, tier.y), maxf(y, base), y + tier.x, face))
+		y += tier.x
+	if broken:
+		out.append(_box(foot + Vector3.UP * (y + 8.0), Vector3(14, 26, 10), COL_CHARRED, face * Basis(Vector3.BACK, 0.5)))
+	else:
+		out.append(_span(foot, Vector2(SPIRE.y, SPIRE.y), y, y + SPIRE.x, face))
+	return out
+
+
+## Box mit Grundflaeche foot (x, z) von Hoehe from_y bis to_y.
+static func _span(p: Vector3, foot: Vector2, from_y: float, to_y: float, basis: Basis) -> Dictionary:
+	return _box(Vector3(p.x, (from_y + to_y) * 0.5, p.z), Vector3(foot.x, to_y - from_y, foot.y), COL_PILLAR, basis)
+
+
+## Felsbogen, der sich ueber die Kathedrale schwingt (die "schuetzende Hand").
+func _arc_boxes(c: Vector3, dir: Vector3) -> Array[Dictionary]:
+	var side := dir.cross(Vector3.UP)
+	var out: Array[Dictionary] = []
 	for i in BACKDROP_ARC_BLOCKS:
 		var t := PI * (i + 0.5) / BACKDROP_ARC_BLOCKS
 		var p := c + side * cos(t) * 240.0 + Vector3.UP * sin(t) * 330.0 + dir * (40.0 + 60.0 * sin(t * 0.5))
-		boxes.append(_box(p, Vector3(70, 70, 70), COL_ROCK, Basis(dir, t)))
-	var mmi := _box_mesh("Backdrop", boxes, BACKDROP_COLOR)
+		out.append(_box(p, Vector3(70, 70, 70), COL_ROCK, Basis(dir, t)))
+	return out
+
+
+# --- Nur Optik: Fenster + Lichtkegel im Kirchenschiff ----------------------------
+## Lanzettfenster in beiden Seitenwaenden (zwischen den Saeulen, nicht ueber Luecken), Fensterrose ueber
+## dem Nord-Tor; durch jedes SHAFT_EVERY-te Fenster und die Rose faellt ein Lichtkegel schraeg ins Schiff.
+func _build_nave_windows() -> void:
+	var h := wall_height()
+	var glass: Array[Dictionary] = []
+	var tip := Basis(Vector3.RIGHT, PI * 0.25)
+	for i in int((size.y - 2.0 * NAVE_END) / NAVE_SPACING):
+		var z := -size.y * 0.5 + NAVE_END + (i + 0.5) * NAVE_SPACING
+		for side: float in [-1.0, 1.0]:
+			if _in_wall_gap(Vector3(side, 0, 0), z, LANCET.x):
+				continue
+			var p := Vector3(side * (size.x * 0.5 - 0.2), h * LANCET_Y + LANCET.y * 0.5, z)
+			glass.append(_box(p, Vector3(0.4, LANCET.y, LANCET.x), Color.WHITE))
+			glass.append(_box(p + Vector3.UP * LANCET.y * 0.5, Vector3(0.4, LANCET.x * 0.7, LANCET.x * 0.7), Color.WHITE, tip))
+			if (i + int(side > 0.0)) % SHAFT_EVERY == 0:
+				add_child(_light_shaft(p, Vector3(-side * size.x * 0.12, 0, z + NAVE_SPACING * 0.6), LANCET_GLASS))
+	add_child(_glow_mesh("Windows", glass, LANCET_GLASS))
+	var rose := _rose_window(ROSE_RADIUS, ROSE_GLASS, false)
+	rose.position = Vector3(0, h * ROSE_Y, -size.y * 0.5 + 0.6)
+	add_child(rose)
+	add_child(_light_shaft(rose.position, Vector3(0, 0, -size.y * 0.15), ROSE_GLASS))
+
+
+## Liegt t (entlang der Kante) mit der Breite width in einer Luecke der Randwand mit Normale normal?
+func _in_wall_gap(normal: Vector3, t: float, width: float) -> bool:
+	var half := (size.x if normal.x != 0 else size.y) * 0.5
+	return _gaps_on_edge(normal, half).any(func(g: Vector2) -> bool: return absf(t - g.x) < (g.y + width) * 0.5 + 2.0)
+
+
+## Fensterrose: leuchtende Glasscheibe mit Masswerk (Speichen, Nabe, Rahmen); Flaeche quer zu lokal Z.
+## silhouette: Teil der Fern-Silhouette (ohne Nebel wie sie).
+func _rose_window(radius: float, glass_color: Color, silhouette: bool) -> Node3D:
+	var rose := Node3D.new()
+	rose.name = "RoseWindow"
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = 0.4
+	var glass := _glass_material(glass_color)
+	if silhouette:
+		glass.disable_fog = true
+		glass.emission_energy_multiplier *= SILHOUETTE_GLOW
+	disc.material = glass
+	var pane := MeshInstance3D.new()
+	pane.mesh = disc
+	pane.rotation.x = PI * 0.5
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rose.add_child(pane)
+	var tracery: Array[Dictionary] = [_box(Vector3.ZERO, Vector3(radius * 0.3, radius * 0.3, 1.2), COL_PILLAR)]
+	for k in ROSE_SPOKES:
+		tracery.append(_box(Vector3.ZERO, Vector3(radius * 0.08, radius * 2.0, 1.2), COL_PILLAR, Basis(Vector3.BACK, PI * k / ROSE_SPOKES)))
+	for k in ROSE_RIM:
+		var a := TAU * k / ROSE_RIM
+		tracery.append(_box(Vector3(cos(a), sin(a), 0) * radius, Vector3(radius * 0.56, radius * 0.1, 1.2), COL_PILLAR,
+				Basis(Vector3.BACK, a + PI * 0.5)))
+	var stone_mesh := _box_mesh("Tracery", tracery, theme_color)
+	if silhouette:
+		stone_mesh.material_override = _silhouette_material()
+	stone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rose.add_child(stone_mesh)
+	return rose
+
+
+## Leuchtende Glasflaechen (ein MultiMesh, keine Collision, kein Schatten).
+static func _glow_mesh(mesh_name: String, boxes: Array[Dictionary], glass_color: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = boxes.size()
+	for i in boxes.size():
+		var xf: Transform3D = boxes[i].xf
+		mm.set_instance_transform(i, Transform3D(xf.basis * Basis.from_scale(boxes[i].size), xf.origin))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = mesh_name
+	mmi.multimesh = mm
+	mmi.material_override = _glass_material(glass_color)
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+	return mmi
+
+
+## Dunkler Stein ohne Nebel (Instanz-Farbe als Toenung).
+static func _silhouette_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = BACKDROP_COLOR
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.disable_fog = true
+	return mat
+
+
+static func _glass_material(glass_color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.08, 0.07, 0.06)
+	mat.emission_enabled = true
+	mat.emission = glass_color
+	mat.emission_energy_multiplier = GLASS_ENERGY
+	return mat
+
+
+## Lichtkegel vom Fenster from schraeg zum Boden to (ohne Schatten; im Volumen-Nebel sichtbar).
+static func _light_shaft(from: Vector3, to: Vector3, light_color: Color) -> SpotLight3D:
+	var light := SpotLight3D.new()
+	light.name = "LightShaft"
+	light.transform = Transform3D(Basis.looking_at(to - from), from)
+	light.spot_range = from.distance_to(to) * 1.25
+	light.spot_angle = SHAFT_ANGLE
+	light.light_color = light_color.lerp(Color.WHITE, 0.5)
+	light.light_energy = SHAFT_ENERGY
+	light.light_volumetric_fog_energy = SHAFT_FOG
+	light.spot_attenuation = SHAFT_FALLOFF
+	light.shadow_enabled = false
+	return light
 
 
 static func _near(p: Vector3, points: Array[Vector3], radius: float) -> bool:

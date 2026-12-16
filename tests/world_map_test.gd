@@ -33,6 +33,7 @@ func _run() -> void:
 	_test_graph_structure()
 	_test_regions()
 	_test_cathedral_layouts()
+	_test_cathedral_details()
 	_test_monster_and_one_way()
 	_test_no_sector_limit()
 	_test_hardcore_placeholder()
@@ -127,6 +128,26 @@ func _test_cathedral_layouts() -> void:
 			wrong.append(str(id))
 		node.free()
 	_check(wrong.is_empty(), "Vorhof/Schiff/Dach/Friedhof, Spirale/Hand, Fluss/Wald %s" % str(wrong))
+
+
+## Kirchenschiff mit Fenstern, Fensterrose und Lichtkegeln; Vorhof mit Fassade, die weit ueber die Wand ragt.
+func _test_cathedral_details() -> void:
+	print("Kathedralen-Details")
+	var nave := (load(map.sector(&"nave").scene_path) as PackedScene).instantiate() as WhiteboxSector
+	root.add_child(nave)
+	var shafts := nave.find_children("*", "SpotLight3D", false, false)
+	_check(nave.get_node_or_null("Windows") != null and nave.get_node_or_null("RoseWindow") != null and shafts.size() >= 4,
+			"Kirchenschiff: Lanzettfenster, Fensterrose, %d Lichtkegel" % shafts.size())
+	nave.free()
+	var court := (load(map.sector(&"forecourt").scene_path) as PackedScene).instantiate() as WhiteboxSector
+	root.add_child(court)
+	var facade := court.get_node_or_null("Facade") as MultiMeshInstance3D
+	var top := 0.0
+	for b: Dictionary in court._facade_boxes(Vector3.ZERO, Vector3.FORWARD, 0.0):  # headless: MultiMesh ohne Daten
+		top = maxf(top, b.xf.origin.y + b.size.y * 0.5)
+	_check(facade != null and facade.get_child_count() == 0 and top > 4.0 * court.wall_height(),
+			"Vorhof: Fassade mit Tuermen ragt %.0f m auf (nur Optik, keine Collision)" % top)
+	court.free()
 
 
 func _test_monster_and_one_way() -> void:
