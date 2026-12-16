@@ -4,6 +4,31 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-16 – Optik nachgeschärft: Klippen, Fluss, Hand, Gelände
+- **Gelände (`terrain`-Shader):**
+  - Die regelmäßigen Schichtstreifen an Steilwänden sind weg. Fels-Rauschen wird jetzt auf die Wandfläche
+    projiziert (nicht mehr von oben gezogen), die Schichten verlaufen unregelmäßig und wellen mit dem Fels.
+  - Relief per Bump-Normale: Fels und Boden wirken aus der Nähe nicht mehr glatt.
+    Es wird mit der Entfernung ausgeblendet (kein Flimmern in der Ferne).
+  - Fels dunkler, erscheint erst an echten Hängen (keine hellen Schlieren auf Wiesen); feinere Bodenkörnung.
+  - Flussufer als nasser Kies und Schlamm (eigener Kanal in der gebackenen Höhenkarte).
+- **Klippen (`Peninsula`):**
+  - Tiefere Rinnen und Rippen in der Kante, Zacken an der Oberkante: keine glatte „Tortenkante“ mehr.
+  - Die Westküste der Nordspitze fällt als Steilhang ins Meer statt als senkrechte Wand in einer Gitterzelle.
+  - ~350 kantige Felsbrocken liegen als Platten an Klippen und Steilufern (ein MultiMesh, ein Kollisions-Body,
+    nutzbar als Grapple-Punkte).
+- **Fluss:**
+  - Mäandert durchs Tal und wechselt die Breite (Engstellen, Weiten).
+  - Flache Mulde statt Rinne mit senkrechten Kanten: Die Uferlinie formt jetzt das Gelände.
+  - Klareres, flacheres Wasser; die Ränder des Wasserbands werden weich ausgeblendet (`soft_sides`).
+  - Schaum an der Wasserlinie (Fluss und Meer) erscheint in weichen Flecken statt als durchgezogene oder
+    gestrichelte Linie – keine „Fahrbahnmarkierung“ mehr.
+- **Hand des Felsbogens:**
+  - Finger mit drei Gliedern, verdickten Knöcheln und einer nach unten gekrümmten, spitzen Kralle.
+  - Gewölbter, rauerer Handrücken statt flacher Platte.
+- **Kathedrale:** Der eingestürzte Turm endet in ungleich hohen, verkohlten Mauerresten statt in einer glatten Schnittfläche.
+- **Beute:** Pickups sind kantige Brocken statt Würfel.
+
 ### 2026-12-16 – Welt-Neustart: durchgehende Landzunge statt Kasten-Räume
 - **Entfernt (Altsystem):**
   - Kasten-Sektoren (`WhiteboxSector`, 19 Sektor-Szenen unter `scenes/areas/world/`) mit Randwänden und Decke.

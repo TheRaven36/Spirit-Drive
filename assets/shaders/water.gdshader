@@ -1,7 +1,8 @@
 // Wasser (Meer, Fluss, Sumpf, Wasserfall): Wellen-Normalen aus Rauschen, die mit der Stroemung (flow)
 // wandern; Schaum als atmender Saum an den Kanten (Ufer, Brandung an der Felswand) und als Wasserlinie an
 // Felsen und Staemmen (Tiefe der Szene unter der Oberflaeche, unabhaengig vom Blickwinkel); foam_base =
-// Grund-Schaum in Stroemungsrichtung gestreckt, zerfranste Seiten (Wasserfall). Style-Regeln: gedaempft,
+// Grund-Schaum in Stroemungsrichtung gestreckt, zerfranste Seiten (Wasserfall); soft_sides = Band ohne
+// Saum, Raender weich ausgeblendet (Fluss: die Uferlinie macht das Gelaende). Style-Regeln: gedaempft,
 // aber lesbar – Ufer, Hindernisse und Fliessrichtung auf einen Blick.
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque;
@@ -18,6 +19,9 @@ uniform float wave_strength : hint_range(0.0, 1.0) = 0.3;
 uniform float shore_foam = 1.6;
 uniform float contact_foam = 0.3;
 uniform float foam_base : hint_range(0.0, 1.0) = 0.0;
+uniform float soft_sides : hint_range(0.0, 1.0) = 0.0;
+// Breite (m) der weichen Ausblendung bei soft_sides.
+uniform float side_fade = 4.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 
 float hash(vec2 p) {
@@ -58,15 +62,19 @@ void fragment() {
 	NORMAL_MAP = vec3(clamp(-grad * wave_strength * 0.5, -1.0, 1.0) * 0.5 + 0.5, 1.0);
 
 	float grain = noise(p * 0.8);
-	float edge = min(min(UV.x, 1.0 - UV.x) * size_m.x, min(UV.y, 1.0 - UV.y) * size_m.y);
+	float side = min(UV.x, 1.0 - UV.x) * size_m.x;
+	float edge = min(side, min(UV.y, 1.0 - UV.y) * size_m.y);
 	// Saum atmet mit der Zeit vor und zurueck (Brandung, Uferwellen).
 	float surf = 0.5 + 0.5 * sin(TIME * 1.3 - edge * 0.7 + grain * 5.0);
-	float foam = smoothstep(shore_foam, shore_foam * 0.2, edge - grain * shore_foam * 0.6) * mix(0.45, 0.9, surf);
+	float foam = smoothstep(shore_foam, shore_foam * 0.2, edge - grain * shore_foam * 0.6) * mix(0.45, 0.9, surf)
+			* (1.0 - soft_sides);
 	// Wasserlinie nur auf liegenden Flaechen (am Wasserfall laege die Wand direkt dahinter).
 	float level = step(0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	float contact = smoothstep(contact_foam, contact_foam * 0.3,
 			depth_below(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX));
-	foam = max(foam, contact * level * (0.6 + 0.4 * grain));
+	// Wasserlinie in weichen, unregelmaessigen Flecken (keine durchgezogene oder gestrichelte Linie).
+	float patches = smoothstep(0.35, 0.75, noise(p * 0.15 + grain));
+	foam = max(foam, contact * level * patches * 0.75);
 	vec2 stretch = abs(flow.x) > abs(flow.y) ? vec2(0.12, 0.5) : vec2(0.5, 0.12);
 	foam = max(foam, foam_base * mix(0.3, 1.0, smoothstep(0.3, 0.7, noise(p * stretch))));
 	// Steiles Wasser (Wasserfall-Stueck eines Flussbands) schaeumt von selbst.
@@ -76,9 +84,9 @@ void fragment() {
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(water_color.rgb, foam_color, foam);
 	ALPHA = mix(clamp(water_color.a + fresnel * 0.15, 0.0, 1.0), 1.0, foam);
-	// Wasserfall: zerfranste Seiten statt gerader Kanten.
-	float side = min(UV.x, 1.0 - UV.x) * size_m.x;
+	// Wasserfall: zerfranste Seiten statt gerader Kanten; Fluss: Raender weich ausblenden.
 	ALPHA *= mix(1.0, smoothstep(0.0, shore_foam, side - grain * shore_foam), foam_base);
+	ALPHA *= mix(1.0, smoothstep(0.0, side_fade, edge - grain * side_fade * 0.5), soft_sides);
 	ROUGHNESS = mix(0.06, 0.85, foam);
 	METALLIC = mix(0.2, 0.0, foam);
 	// Wasserfall-Gischt leuchtet leicht (Blickfang auch an der schattigen Wand).

@@ -1,20 +1,26 @@
-// Terrain der Landzunge: hebt das Gitter (ein Vertex je Texel) auf die gebackenen Hoehen (height_map, Float)
-// und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf Flaechen, Erdflecken,
-// Fels an Haengen mit Schichtbaendern (lesbare Klippen-Silhouette statt Mikro-Detail), Sand am Meer,
-// Schlamm im Sumpf; unter Wasser dunkler. Keine Texturen: Rauschen im Weltraum, Rim-Light.
+// Terrain der Landzunge: hebt das Gitter (ein Vertex je Texel) auf die gebackenen Hoehen (height_map:
+// R = Hoehe, G = Flussufer) und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf
+// Flaechen, Erdflecken, Fels an Haengen (Rauschen auf die Wandflaeche projiziert -> keine gezogenen
+// Streifen; unregelmaessige, verzogene Schichten), nasser Kies/Schlamm am Fluss, Sand am Meer, Schlamm im
+// Sumpf; unter Wasser dunkler. Keine Texturen: Rauschen im Weltraum, Relief per Bump (nah), Rim-Light.
 shader_type spatial;
 
 uniform sampler2D height_map : filter_nearest, repeat_disable;
 uniform float world_size = 1600.0;
 uniform vec3 grass_color : source_color = vec3(0.25, 0.28, 0.2);
 uniform vec3 earth_color : source_color = vec3(0.3, 0.27, 0.22);
-uniform vec3 rock_color : source_color = vec3(0.4, 0.39, 0.38);
+uniform vec3 rock_color : source_color = vec3(0.33, 0.31, 0.29);
 uniform vec3 sand_color : source_color = vec3(0.5, 0.47, 0.4);
 uniform vec3 mud_color : source_color = vec3(0.2, 0.21, 0.17);
 uniform float rim_amount : hint_range(0.0, 1.0) = 0.2;
+// Relief (m) von Fels und Boden, ausgeblendet zwischen detail_range.x und .y (m) gegen Flimmern.
+uniform float rock_bump = 0.9;
+uniform float ground_bump = 0.06;
+uniform vec2 detail_range = vec2(40.0, 160.0);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+varying float wet;
 
 float h_at(ivec2 c) {
 	ivec2 s = textureSize(height_map, 0);
@@ -47,24 +53,51 @@ void vertex() {
 	NORMAL = normalize(vec3(-dx, 2.0 * spacing, -dz));
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = NORMAL;
+	wet = texelFetch(height_map, clamp(c, ivec2(0), s - 1), 0).g;
+}
+
+// Fels-Rauschen auf der Wandflaeche (triplanar): an Klippen nicht von oben gezogen.
+float rock_noise(vec3 p, vec3 n) {
+	vec3 w = abs(n) / (abs(n.x) + abs(n.y) + abs(n.z));
+	return fbm(p.zy * 0.3) * w.x + fbm(p.xz * 0.3) * w.y + fbm(p.xy * 0.3) * w.z;
+}
+
+// Normale aus einer Hoehe h (Bildschirm-Ableitungen, View-Space): Relief ohne Geometrie.
+vec3 bump(vec3 n, vec3 pos, float h) {
+	vec3 dpdx = dFdx(pos);
+	vec3 dpdy = dFdy(pos);
+	vec3 r1 = cross(dpdy, n);
+	vec3 r2 = cross(n, dpdx);
+	float det = dot(dpdx, r1);
+	vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+	return normalize(abs(det) * n - grad);
 }
 
 void fragment() {
-	float slope = 1.0 - world_normal.y;
+	vec3 n = normalize(world_normal);
+	float slope = 1.0 - n.y;
+	float near = 1.0 - smoothstep(detail_range.x, detail_range.y, length(VERTEX));
 	float broad = fbm(world_pos.xz * 0.04);
 	float fine = fbm(world_pos.xz * 0.35);
+	float grain = noise(world_pos.xz * 2.2);
 	vec3 col = mix(grass_color, earth_color, smoothstep(0.45, 0.7, broad));
-	col *= mix(0.85, 1.08, fine);
-	// Fels an Haengen, Schichtbaender laufen waagrecht durch die Klippen.
-	float rock = smoothstep(0.22, 0.4, slope + (fine - 0.5) * 0.12);
-	float strata = 0.82 + 0.18 * sin(world_pos.y * 0.8 + broad * 6.0);
-	col = mix(col, rock_color * strata * mix(0.85, 1.05, fine), rock);
+	col *= mix(0.85, 1.08, fine) * mix(1.0, mix(0.82, 1.1, grain), near);
+	// Fels an Haengen: Rauschen auf der Wand + Schichten, die mit dem Fels wellen (keine Linien).
+	float rn = rock_noise(world_pos, n);
+	float rock = smoothstep(0.27, 0.38, slope + (fine - 0.5) * 0.1);
+	float layer = noise(vec2(world_pos.y * 0.45 + rn * 2.5, (world_pos.x + world_pos.z) * 0.015));
+	vec3 rock_col = rock_color * mix(0.68, 1.12, rn) * mix(0.86, 1.04, layer);
+	col = mix(col, rock_col, rock);
+	// Flussufer: nasser Kies/Schlamm, im Bett dunkler.
+	vec3 bank = mix(sand_color * 0.8, mud_color, smoothstep(0.4, 0.65, broad));
+	col = mix(col, bank * mix(1.0, 0.65, smoothstep(0.7, 1.0, wet)), wet * (1.0 - rock * 0.5));
 	// Ufer: Sand am Meer, Schlamm im Sumpf (flach, knapp ueber dem Meer).
 	float shore = 1.0 - smoothstep(1.2, 3.2, world_pos.y + (fine - 0.5) * 1.5);
 	col = mix(col, mix(sand_color, mud_color, smoothstep(0.42, 0.6, broad)), shore * (1.0 - rock));
 	col *= mix(0.5, 1.0, smoothstep(-8.0, 0.0, world_pos.y));
 	ALBEDO = col;
-	ROUGHNESS = 0.95;
+	NORMAL = bump(NORMAL, VERTEX, (rn * rock * rock_bump + grain * ground_bump) * near);
+	ROUGHNESS = mix(0.95, 0.75, wet);
 	RIM = rim_amount;
 	RIM_TINT = 0.4;
 }

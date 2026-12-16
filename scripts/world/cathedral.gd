@@ -40,6 +40,9 @@ const PORTAL := Vector2(14, 30)
 const ROSE := Vector2(9, 40)
 const TOWER := Vector4(16, 105, 55, 24)
 const BROKEN_TOWER_H := 82.0
+## Gebrochener Turm: Mauerreste an den Ecken (x/z = Ecke, y = Hoehe in m), verkippt um STUB_TILT (rad).
+const BROKEN_STUBS: PackedVector3Array = [Vector3(-1, 11, -1), Vector3(1, 4, -1), Vector3(1, 15, 1), Vector3(-1, 7, 1)]
+const STUB_TILT := 0.12
 ## Vierungsturm ueber dem First (z, Kante, Hoehe des Schafts, Helm).
 const FLECHE := Vector4(-30, 6, 92, 34)
 const APSE_PILLARS := 7
@@ -183,6 +186,19 @@ static func _tower(p: Vector3, h: float) -> Array[Dictionary]:
 		var tint := COL_CHARRED if h < TOWER.y and top >= h else COL_PILLAR
 		out.append(BoxCluster.box(p + Vector3.UP * (y + top) * 0.5, Vector3(t.x, top - y, t.x), tint))
 		y = top
+		if h < TOWER.y and top >= h:
+			out.append_array(_broken_stubs(p + Vector3.UP * top, t.x))
+	return out
+
+
+## Ungleich hohe, verkippte Mauerreste auf der Bruchkante: keine glatte Schnittflaeche.
+static func _broken_stubs(top: Vector3, width: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for c in BROKEN_STUBS:
+		var size := Vector3(width * 0.32, c.y, width * 0.32)
+		var tilt := Basis(Vector3(c.z, 0, -c.x).normalized(), STUB_TILT)
+		var at := top + Vector3(c.x * width * 0.34, c.y * 0.5, c.z * width * 0.34)
+		out.append(BoxCluster.box(at, size, COL_CHARRED, tilt))
 	return out
 
 

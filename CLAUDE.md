@@ -43,12 +43,13 @@ scripts/
                             Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades); Daten:
                             Material-Kategorien, Kraut-Wirkungen, Alchemie-Rezepte, Waffen-Pfade (Tempo/Wucht)
-  world/                    Peninsula (statische Landzunge: gebackene Hoehenkarte + HeightMapShape3D, Plateau,
-                            Hals, Festland, Steilkueste, Osthang, Fluss, Meer, Decke; height_at/ground_point),
+  world/                    Peninsula (statische Landzunge: gebackene Hoehenkarte (R Hoehe, G Flussufer) +
+                            HeightMapShape3D, Plateau, Hals, Festland, Steilkueste mit Rinnen/Zacken + Felsbrocken,
+                            Osthang, maeandernder Fluss in flacher Mulde, Meer, Decke; height_at/ground_point),
                             Cathedral (fest auf dem Plateau: Schiff mit Pfeilern/Spitzboegen, Seitenschiffe,
                             Strebebogen, Daecher (verbrannte Joche offen), Fassade + Tuerme, Fensterrose, Truemmer),
-                            RockArch (organischer Felsarm: verankerter Fuss, Stuetzwurzel, Hand mit Klauen ueber
-                            dem Dach), OrganicMesh (Roehren/Brocken, facettiert), BoxCluster (Quader-Cluster als ein
+                            RockArch (organischer Felsarm: verankerter Fuss, Stuetzwurzel, Hand mit gegliederten
+                            Krallen-Fingern ueber dem Dach), OrganicMesh (Roehren/Brocken, facettiert), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Zuflucht-Ruinen), ZoneProps (Baeume/Felsen/Saeulenstuempfe je Zone
                             als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
                             Rueckzugsplaetze, Bann; LOOP_THEMES, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
@@ -91,9 +92,9 @@ data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieg
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/build_peninsula.gd)
 assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen), terrain (Gelaende: Gras/Fels/Sand
-                            per Hoehenkarte), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
+                            per Hoehenkarte, Fels triplanar, Bump-Relief, nasse Flussufer), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
-                            Wasserlinie, Stroemung, Wasserfall)
+                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)

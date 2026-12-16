@@ -45,13 +45,13 @@ static func tube(points: PackedVector3Array, radii: PackedFloat32Array, sides: i
 	return _faceted(st)
 
 
-## Findling: verbeulte, unten abgeflachte Kugel (Radius radius).
-static func boulder(radius: float, roughness: float, seed_value: int, tint: Color) -> ArrayMesh:
+## Findling: verbeulte, unten abgeflachte Kugel (Radius radius); wenige Segmente = kantiger Brocken.
+static func boulder(radius: float, roughness: float, seed_value: int, tint: Color, segments := 14) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 1.4
-	sphere.radial_segments = 14
-	sphere.rings = 8
+	sphere.radial_segments = segments
+	sphere.rings = segments / 2 + 1
 	var arrays := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var noise := _noise(seed_value)

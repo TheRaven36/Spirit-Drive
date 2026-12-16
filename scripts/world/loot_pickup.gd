@@ -8,6 +8,8 @@ extends Area3D
 
 const RADIUS := 1.2
 const SIZE := 0.6
+## Brocken-Form: wenige Segmente = kantig (Erz/Holzstueck statt Ei).
+const CHUNK_SEGMENTS := 6
 const HEIGHT := 0.8
 const PER_ZONE := 6
 const COLORS := {
@@ -31,6 +33,9 @@ const SPIN := 1.6
 const BOB := Vector2(0.12, 2.2)
 
 @export var item := "holz"
+## Ein facettierter Brocken fuer alle Pickups (Farbe je Material), einmal gebaut.
+static var _chunk: Mesh
+
 var velocity := Vector3.ZERO
 var falling := false
 var _mesh: MeshInstance3D
@@ -46,17 +51,21 @@ func _ready() -> void:
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	add_child(col)
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE * SIZE
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = COLORS.get(item, Color.WHITE)
 	mat.emission_enabled = true
 	mat.emission = mat.albedo_color * 0.4
-	box.material = mat
 	_mesh = MeshInstance3D.new()
-	_mesh.mesh = box
+	_mesh.mesh = _chunk_mesh()
+	_mesh.material_override = mat
 	add_child(_mesh)
 	body_entered.connect(_on_body_entered)
+
+
+static func _chunk_mesh() -> Mesh:
+	if _chunk == null:
+		_chunk = OrganicMesh.boulder(SIZE * 0.55, 0.4, 4, Color.WHITE, CHUNK_SEGMENTS)
+	return _chunk
 
 
 ## Beute an pos fallen lassen: springt hoch und faellt auf den Boden.

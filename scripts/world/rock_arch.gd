@@ -27,10 +27,21 @@ const ROOTS := [
 	[Vector3(-110, 258, -305), Vector3(-90, 160, -345), Vector3(-70, 50, -372), Vector2(22, 34)],
 ]
 ## Hand: Handflaeche (Laenge, Radius, Stauchung), Finger (Anzahl, Laenge, Radius, Spreizung in m).
-const PALM := Vector3(48, 30, 0.32)
+const PALM := Vector3(46, 26, 0.5)
+const PALM_ROUGHNESS := 0.45
+## Handruecken gewoelbt (m ueber der Linie Handgelenk -> Knoechel): keine flache Platte.
+const PALM_ARCH := 9.0
 const FINGERS := 4
-const FINGER := Vector3(54, 7.5, 13)
+const FINGER := Vector3(58, 7.0, 13)
 const THUMB_SIDE := -1.0
+## Fingerglieder: Laengen-Anteile, Neigung nach unten (rad; negativ = hoch) -> Krallen-Kruemmung.
+const PHALANX_LEN: PackedFloat32Array = [0.38, 0.32, 0.3]
+const PHALANX_PITCH: PackedFloat32Array = [-0.25, 0.7, 1.45]
+## Gelenk-Verdickung (Anteil des Radius) an den Gliedgrenzen, Spitze als Kralle (Anteil des Radius).
+const JOINT_BULGE := 0.3
+const JOINT_WIDTH := 0.06
+const CLAW_TIP := 0.1
+const FINGER_SIDES := 10
 const COLOR_ROCK := Color(0.85, 0.83, 0.8)
 const BASE_COLOR := Color(0.46, 0.44, 0.42)
 
@@ -48,26 +59,45 @@ func _ready() -> void:
 	_build_hand(points[-1], (points[-1] - points[-6]).normalized())
 
 
-## Handflaeche als breite, flache Verlaengerung des Grats; Finger und Daumen krallen nach unten.
+## Handflaeche als massige, kantige Verlaengerung des Grats; Finger und Daumen krallen nach unten.
 func _build_hand(wrist: Vector3, dir: Vector3) -> void:
 	var flat := Vector3(dir.x, 0, dir.z).normalized()
 	var side := flat.cross(Vector3.UP)
-	var palm_end := wrist + flat * PALM.x - Vector3.UP * 6.0
-	var palm := PackedVector3Array([wrist - flat * 10.0, wrist + flat * PALM.x * 0.5, palm_end])
-	_add_part("Palm", OrganicMesh.tube(palm, PackedFloat32Array([PALM.y * 0.7, PALM.y, PALM.y * 0.85]),
-			SIDES, ROUGHNESS, 20, COLOR_ROCK, PALM.z))
+	var palm_end := wrist + flat * PALM.x - Vector3.UP * 8.0
+	var palm := PackedVector3Array([wrist - flat * 10.0, wrist + flat * PALM.x * 0.5 + Vector3.UP * PALM_ARCH, palm_end])
+	_add_part("Palm", OrganicMesh.tube(palm, PackedFloat32Array([PALM.y * 0.8, PALM.y, PALM.y * 0.9]),
+			SIDES, PALM_ROUGHNESS, 20, COLOR_ROCK, PALM.z))
 	for f in FINGERS + 1:
 		var thumb := f == FINGERS
 		var offset := (f - (FINGERS - 1) * 0.5) * FINGER.z
 		var base := palm_end + side * (offset if not thumb else THUMB_SIDE * PALM.y * 0.9)
 		var reach := FINGER.x * (0.6 if thumb else 1.0 - absf(offset) / (FINGER.z * FINGERS * 1.5))
 		var out := flat if not thumb else (flat + side * THUMB_SIDE).normalized()
-		var knuckle := base + out * reach * 0.4 + Vector3.UP * 6.0
-		var tip := knuckle + out * reach * 0.25 - Vector3.UP * reach * 0.8
-		var curve := OrganicMesh.smooth_curve(PackedVector3Array([base - out * 6.0, knuckle, tip]))
-		var pts := OrganicMesh.sample(curve, STEP * 0.5)
-		_add_part("Finger%d" % f, OrganicMesh.tube(pts, _ramp(pts.size(), Vector2(FINGER.y, FINGER.y * 0.35)),
-				8, ROUGHNESS * 0.6, 30 + f, COLOR_ROCK))
+		var pts := OrganicMesh.sample(OrganicMesh.smooth_curve(_finger_path(base - out * 6.0, out, reach)), STEP * 0.4)
+		_add_part("Finger%d" % f, OrganicMesh.tube(pts, _finger_radii(pts.size(), FINGER.y * (1.2 if thumb else 1.0)),
+				FINGER_SIDES, ROUGHNESS, 30 + f, COLOR_ROCK))
+
+
+## Gelenkpunkte eines Fingers: Glieder je PHALANX_LEN/-PITCH, das letzte krallt fast senkrecht nach unten.
+static func _finger_path(base: Vector3, out: Vector3, reach: float) -> PackedVector3Array:
+	var pts := PackedVector3Array([base])
+	for i in PHALANX_LEN.size():
+		var a := PHALANX_PITCH[i]
+		pts.append(pts[-1] + (out * cos(a) - Vector3.UP * sin(a)) * reach * PHALANX_LEN[i])
+	return pts
+
+
+## Radius entlang des Fingers: verjuengt zur Kralle, an den Gelenken verdickt (Knoechel).
+static func _finger_radii(count: int, radius: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var joints := [PHALANX_LEN[0], PHALANX_LEN[0] + PHALANX_LEN[1]]
+	for i in count:
+		var t := float(i) / maxi(count - 1, 1)
+		var bulge := 0.0
+		for j: float in joints:
+			bulge += JOINT_BULGE * exp(-pow((t - j) / JOINT_WIDTH, 2.0))
+		out.append(lerpf(radius, radius * CLAW_TIP, pow(t, 1.4)) * (1.0 + bulge))
+	return out
 
 
 ## Mesh + Trimesh-Kollision (ein StaticBody je Teil).
