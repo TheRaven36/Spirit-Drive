@@ -8,8 +8,10 @@ extends Area3D
 
 const RADIUS := 1.2
 const SIZE := 0.6
-## Brocken-Form: wenige Segmente = kantig (Erz/Holzstueck statt Ei).
-const CHUNK_SEGMENTS := 6
+## Brocken-Form: wenige Segmente = kantig; hochkant gestreckt und geneigt -> Splitter statt Bohne.
+const CHUNK_SEGMENTS := 4
+const CHUNK_SHAPE := Vector3(0.75, 1.6, 0.75)
+const CHUNK_TILT := 0.3
 const HEIGHT := 0.8
 const PER_ZONE := 6
 const COLORS := {
@@ -58,13 +60,15 @@ func _ready() -> void:
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = _chunk_mesh()
 	_mesh.material_override = mat
+	_mesh.scale = CHUNK_SHAPE
+	_mesh.rotation.z = CHUNK_TILT
 	add_child(_mesh)
 	body_entered.connect(_on_body_entered)
 
 
 static func _chunk_mesh() -> Mesh:
 	if _chunk == null:
-		_chunk = OrganicMesh.boulder(SIZE * 0.55, 0.4, 4, Color.WHITE, CHUNK_SEGMENTS)
+		_chunk = OrganicMesh.boulder(SIZE * 0.55, 0.25, 4, Color.WHITE, CHUNK_SEGMENTS)
 	return _chunk
 
 

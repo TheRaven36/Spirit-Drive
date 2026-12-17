@@ -3,7 +3,8 @@ extends Node
 ## Tag-/Nacht-Uhr + Wetter (Welt-Zustand, ein Knoten in world.tscn, kein Singleton).
 ## Zeit in Tagen (days, 0.5 = Mittag des ersten Tages). Phasen DAWN/DAY/DUSK/NIGHT nach Stunde,
 ## Wetter wird zu jedem neuen Tag reproduzierbar aus weather_seed gewuerfelt.
-## Wirkung: Sonne (Hoehe, Licht, Farbe), Himmel + Nebel (Nacht dunkel, Morgen-/Abendrot warm), Regen –
+## Wirkung: Sonne (Hoehe, Licht, Farbe), Himmel (sky.gdshader: Verlauf, Wolken je Wetter) + Nebel
+##   (Nacht dunkel mit Mond-Ambient, Morgen-/Abendrot warm), Regen –
 ##   und monster_modifiers() als Abfrage fuer
 ##   Monster-Auftauchen/-Verhalten in den Sektoren (Spawn-Rate, Aggression, Sichtweite).
 ## ticked(days) treibt zeitabhaengige Systeme (Garten: Aussenwelt-Zeit).
@@ -36,17 +37,26 @@ const MONSTER_WEATHER := [
 	{"spawn": 1.2, "aggression": 1.0, "sight": 0.8},
 	{"spawn": 1.3, "aggression": 1.25, "sight": 0.7},
 ]
-const NIGHT_ENERGY := 0.12
+const NIGHT_ENERGY := 0.18
 const MOON_COLOR := Color(0.55, 0.65, 1.0)
 const SUN_COLOR := Color(1.0, 0.95, 0.85)
-const NIGHT_SKY := Color(0.04, 0.06, 0.14)
+const NIGHT_SKY := Color(0.05, 0.08, 0.18)
 ## Nachts verschwimmt die Welt in dunklem Blau statt in hellem Tagesnebel.
 const NIGHT_FOG := Color(0.1, 0.13, 0.21)
-const NIGHT_HORIZON := Color(0.13, 0.16, 0.28)
+const NIGHT_HORIZON := Color(0.14, 0.18, 0.32)
 ## Morgen-/Abendrot: Horizont, Nebel und Sonne faerben sich warm, solange die Sonne tief steht.
-const DUSK_TINT := Color(1.0, 0.52, 0.28)
+const DUSK_TINT := Color(1.0, 0.48, 0.22)
 ## Sonnenhoehe (sin), bis zu der das Abendrot wirkt.
 const DUSK_WIDTH := 0.35
+## Zenit in der Daemmerung: violett ueber dem gluehenden Horizont.
+const DUSK_SKY := Color(0.24, 0.17, 0.32)
+## Der Himmel vernebelt wie Gelaende in dieser Entfernung (m): klar -> Wolken sichtbar,
+## Nebelwetter -> Himmel so dicht wie die ferne Welt (keine helleren Silhouetten vor dunklem Himmel).
+const SKY_FOG_DISTANCE := 600.0
+## Wolkendecke je Wetter (0 = klar, 1 = geschlossen).
+const WEATHER_CLOUDS := [0.4, 0.62, 0.55, 0.78, 0.9]
+## Wolkenzug pro Spieltag (Verschiebung in Wolken-Koordinaten).
+const CLOUD_DRIFT := Vector2(6.0, 2.0)
 ## Regen-Partikel: Anteil der Tropfen je Wetter (0 = trocken).
 const WEATHER_RAIN := [0.0, 0.0, 0.0, 0.6, 1.0]
 ## Groesster Sonnen-Neigungswinkel (rad) mittags.
@@ -81,8 +91,8 @@ func _ready() -> void:
 	var we := get_node_or_null(environment_path) as WorldEnvironment
 	_env = we.environment if we != null else null
 	if _sky_material() != null:
-		_sky_day = _sky_material().sky_top_color
-		_horizon_day = _sky_material().sky_horizon_color
+		_sky_day = _sky_material().get_shader_parameter(&"top_color")
+		_horizon_day = _sky_material().get_shader_parameter(&"horizon_color")
 	if _env != null:
 		_fog_day = _env.fog_light_color
 	_rain = get_node_or_null(rain_path) as GPUParticles3D
@@ -169,12 +179,18 @@ func _apply_visuals() -> void:
 		_sun.light_color = MOON_COLOR.lerp(SUN_COLOR, light).lerp(DUSK_TINT, dusk * light * 0.6)
 	if _env != null:
 		_env.fog_density = WEATHER_FOG[weather]
+		_env.fog_sky_affect = 1.0 - exp(-_env.fog_density * SKY_FOG_DISTANCE)
+		# Der Nachthimmel ist fast schwarz: nachts kommt das Umgebungslicht aus ambient_light_color
+		# (Mondblau der Szene), tags aus dem Himmel.
+		_env.ambient_light_sky_contribution = light
 		_env.fog_light_color = NIGHT_FOG.lerp(_fog_day, light).lerp(DUSK_TINT * 0.8, dusk * 0.35)
 	if _sky_material() != null:
 		var sky := _sky_material()
-		sky.sky_top_color = NIGHT_SKY.lerp(_sky_day, light)
-		sky.sky_horizon_color = NIGHT_HORIZON.lerp(_horizon_day, light).lerp(DUSK_TINT, dusk * 0.6)
-		sky.ground_horizon_color = sky.sky_horizon_color
+		sky.set_shader_parameter(&"top_color", NIGHT_SKY.lerp(_sky_day, light).lerp(DUSK_SKY, dusk * 0.5))
+		sky.set_shader_parameter(&"horizon_color",
+				NIGHT_HORIZON.lerp(_horizon_day, light).lerp(DUSK_TINT, dusk * 0.75))
+		sky.set_shader_parameter(&"cloud_cover", WEATHER_CLOUDS[weather])
+		sky.set_shader_parameter(&"cloud_offset", CLOUD_DRIFT * days)
 	if _rain != null:
 		_rain.emitting = WEATHER_RAIN[weather] > 0.0
 		_rain.amount_ratio = WEATHER_RAIN[weather]
@@ -185,7 +201,7 @@ func dusk_glow() -> float:
 	return clampf(1.0 - absf(sun_elevation()) / DUSK_WIDTH, 0.0, 1.0)
 
 
-func _sky_material() -> ProceduralSkyMaterial:
+func _sky_material() -> ShaderMaterial:
 	if _env == null or _env.sky == null:
 		return null
-	return _env.sky.sky_material as ProceduralSkyMaterial
+	return _env.sky.sky_material as ShaderMaterial

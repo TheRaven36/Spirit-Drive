@@ -58,7 +58,7 @@ scripts/
                             Bann (Nebelwand + Rueckstoss), Rettung aus Meer/Tiefe, Tiere auf dem Boden halten,
                             Lager, Schnellreise, Loot), LootPickup (Material draussen; drop: Beute faellt zu Boden),
                             HarvestNode (Erntestelle: Kraut/Erz/Kristall, [F] + Messer -> Ernte-Hocke),
-                            DayNightCycle (Uhr, Phasen, Wetter, Monster-Faktoren)
+                            DayNightCycle (Uhr, Phasen, Wetter, Himmel/Nebel/Mond-Ambient, Monster-Faktoren)
   homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
                             MultiMesh), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
@@ -94,7 +94,8 @@ assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/bu
 assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen), terrain (Gelaende: Gras/Fels/Sand
                             per Hoehenkarte, Fels triplanar, Bump-Relief, nasse Flussufer), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
-                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender)
+                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender), sky (Himmel: Verlauf,
+                            Sonnen-/Mondscheibe mit Hof, Wolkendecke je Wetter; Farben setzt DayNightCycle)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)

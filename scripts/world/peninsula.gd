@@ -42,6 +42,8 @@ const GULLY_DEPTH := 28.0
 ## Zacken an der Klippen-Oberkante (Hoehe m, Breite des Rands m): keine gerade Tortenkante.
 const RIM_CRAGS := 12.0
 const RIM_WIDTH := 40.0
+## Zacken in Gruppen (Strukturgroesse m): zerrissene Abschnitte wechseln mit ruhigen, kein Lattenzaun.
+const CRAG_GROUPS := 110.0
 ## Felsbrocken an Klippen: Raster-Abstand (m), Mindest-Steigung, Anteil der Kandidaten, Groesse (m),
 ## Hoehenbereich (vom Meeresgrund nur die Brandungszone, die Grenzgebirge bleiben frei).
 const CLIFF_ROCK_STEP := 10.0
@@ -173,12 +175,13 @@ static func river_bank(x: float, z: float) -> float:
 ## Plateau mit Steilklippe im Westen, langem Hang im Osten; der Hals faellt nach Sueden aufs Festland ab,
 ## die Nordspitze bricht auf einen Strand.
 static func _peninsula(x: float, z: float) -> float:
-	var gully := _fbm(x, z, GULLY_SCALE, 20) * GULLY_DEPTH
+	# Zwei Groessen von Rinnen, damit die Klippenwand nicht gleichmaessig gerillt wirkt.
+	var gully := (_fbm(x, z, GULLY_SCALE, 20) + _fbm(x, z, GULLY_SCALE * 2.7, 25) * 0.8) * GULLY_DEPTH
 	var west := _interp(z, EDGE_Z, EDGE_WEST) + _fbm(x, z, 90, 5) * 30.0 + gully
 	var east := _interp(z, EDGE_Z, EDGE_EAST) + _fbm(x, z, 90, 6) * 24.0
 	var n := NORTH_TIP - z + _fbm(x, z, 80, 8) * 40.0 + gully
 	var rim := maxf(1.0 - smoothstep(0.0, RIM_WIDTH, x - west), 1.0 - smoothstep(0.0, RIM_WIDTH, -n))
-	var top := PLATEAU + _fbm(x, z, 60, 7) * 4.0 + absf(_fbm(x, z, 18, 22)) * 2.0 * RIM_CRAGS * rim
+	var top := PLATEAU + _fbm(x, z, 60, 7) * 4.0 + _rim_crags(x, z) * rim
 	if z > 180.0:
 		top = lerpf(top, MAINLAND, smoothstep(180.0, 400.0, z))
 	var h := minf(top - (top - SEA_FLOOR) * smoothstep(0.0, WEST_CLIFF, west - x),
@@ -193,6 +196,15 @@ static func _peninsula(x: float, z: float) -> float:
 	var drop := top - (top - SEA_FLOOR) * smoothstep(35.0, 35.0 + WEST_CLIFF, n)
 	north = lerpf(minf(north, drop), north, smoothstep(west + 20.0, west + 60.0, x))
 	return minf(h, north)
+
+
+## Zacken am Klippenrand: einzelne hohe Spitzen (quadriertes Rauschen) + kleine Splitter,
+## nur in Abschnitten, die das langwellige Gruppen-Rauschen freigibt.
+static func _rim_crags(x: float, z: float) -> float:
+	var groups := smoothstep(-0.15, 0.2, _fbm(x, z, CRAG_GROUPS, 23))
+	var spire := maxf(_fbm(x, z, 18, 22) * 2.0 + 0.15, 0.0)
+	var chips := absf(_fbm(x, z, 7, 24))
+	return (spire * spire * 1.6 + chips * 0.5) * groups * RIM_CRAGS
 
 
 ## Flusstal oestlich der Landzunge: Talboden, Ruecken zum Meer, Muendungssumpf im Nordosten.

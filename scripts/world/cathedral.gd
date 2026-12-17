@@ -43,6 +43,18 @@ const BROKEN_TOWER_H := 82.0
 ## Gebrochener Turm: Mauerreste an den Ecken (x/z = Ecke, y = Hoehe in m), verkippt um STUB_TILT (rad).
 const BROKEN_STUBS: PackedVector3Array = [Vector3(-1, 11, -1), Vector3(1, 4, -1), Vector3(1, 15, 1), Vector3(-1, 7, 1)]
 const STUB_TILT := 0.12
+## Turmstufen (Breitenanteil, Hoehenanteil der Oberkante) mit Gliederung: Eckpfeiler (Kante, Hoehenanteil
+## der untersten Stufe), Gesims auf jedem Ruecksprung (Ueberstand, Hoehe), Schall-Lanzetten als dunkle
+## Nischen (Breite, Hoehe; zwei je Seite der mittleren Stufe).
+const TOWER_TIERS: PackedVector2Array = [Vector2(1.0, 0.57), Vector2(0.8, 0.9), Vector2(0.62, 1.0)]
+const TOWER_PIER := Vector2(3.5, 0.92)
+const CORNICE := Vector2(1.6, 1.2)
+const LANCET := Vector2(2.2, 13.0)
+const COL_NICHE := Color(0.16, 0.15, 0.17)
+## Masswerk der Fensterrose: Speichen, Innenring (Anteil des Radius), Staerke (m).
+const ROSE_SPOKES := 12
+const ROSE_HUB := 0.3
+const TRACERY := 0.8
 ## Vierungsturm ueber dem First (z, Kante, Hoehe des Schafts, Helm).
 const FLECHE := Vector4(-30, 6, 92, 34)
 const APSE_PILLARS := 7
@@ -67,6 +79,7 @@ func _ready() -> void:
 	boxes.append_array(_apse_boxes())
 	BoxCluster.add(self, "Masonry", boxes, BASE_COLOR)
 	_build_spires()
+	_build_facade_detail()
 	_build_rose()
 	_build_rubble()
 
@@ -170,24 +183,75 @@ func _facade_boxes() -> Array[Dictionary]:
 		out.append(BoxCluster.box(Vector3(s * (PORTAL.x * 0.5 + side_w * 0.5), PILLAR.y * 0.5, z),
 				Vector3(side_w, PILLAR.y, WALL * 2.0), COL_PILLAR))
 	for s: float in [-1.0, 1.0]:
-		out.append_array(_tower(Vector3(s * TOWER.w, 0, z + TOWER.x * 0.4), BROKEN_TOWER_H if s > 0.0 else TOWER.y))
+		out.append_array(_tower(_tower_base(s), _tower_height(s)))
 	return out
 
 
-## Turm mit zwei Ruecksprüngen; gebrochene Tuerme enden verkohlt.
+## Fassaden-Schmuck ohne Kollision (ein MultiMesh): Schall-Lanzetten der Tuerme.
+func _build_facade_detail() -> void:
+	var boxes: Array[Dictionary] = []
+	for s: float in [-1.0, 1.0]:
+		boxes.append_array(_tower_lancets(_tower_base(s), _tower_height(s)))
+	add_child(BoxCluster.mesh("FacadeDetail", boxes, BASE_COLOR))
+
+
+static func _tower_base(side: float) -> Vector3:
+	return Vector3(side * TOWER.w, 0, HALF_LEN + TOWER.x * 0.4)
+
+
+## Der Ost-Turm (+x) ist eingestuerzt.
+static func _tower_height(side: float) -> float:
+	return BROKEN_TOWER_H if side > 0.0 else TOWER.y
+
+
+## Turm mit zwei Ruecksprüngen (Gesims auf jeder Stufe, Eckpfeiler unten); gebrochene Tuerme enden verkohlt.
 static func _tower(p: Vector3, h: float) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var tiers: Array[Vector2] = [Vector2(TOWER.x, 0.57), Vector2(TOWER.x * 0.8, 0.9), Vector2(TOWER.x * 0.62, 1.0)]
+	var out := _tower_piers(p, TOWER.y * TOWER_TIERS[0].y * TOWER_PIER.y)
 	var y := 0.0
-	for t in tiers:
+	for t in TOWER_TIERS:
 		var top := minf(TOWER.y * t.y, h)
 		if top <= y:
 			break
-		var tint := COL_CHARRED if h < TOWER.y and top >= h else COL_PILLAR
-		out.append(BoxCluster.box(p + Vector3.UP * (y + top) * 0.5, Vector3(t.x, top - y, t.x), tint))
+		var width := TOWER.x * t.x
+		var broken := h < TOWER.y and top >= h
+		out.append(BoxCluster.box(p + Vector3.UP * (y + top) * 0.5, Vector3(width, top - y, width),
+				COL_CHARRED if broken else COL_PILLAR))
+		if broken:
+			out.append_array(_broken_stubs(p + Vector3.UP * top, width))
+		else:
+			var ledge := width + CORNICE.x
+			out.append(BoxCluster.box(p + Vector3.UP * top, Vector3(ledge, CORNICE.y, ledge), COL_BEAM))
 		y = top
-		if h < TOWER.y and top >= h:
-			out.append_array(_broken_stubs(p + Vector3.UP * top, t.x))
+	return out
+
+
+## Eckpfeiler der untersten Turmstufe: gliedern den Block und geben Kanten zum Hangeln.
+static func _tower_piers(p: Vector3, h: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var off := (TOWER.x - TOWER_PIER.x) * 0.5 + 1.0
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			out.append(BoxCluster.box(p + Vector3(sx * off, h * 0.5, sz * off),
+					Vector3(TOWER_PIER.x, h, TOWER_PIER.x), COL_PILLAR))
+	return out
+
+
+## Schall-Lanzetten der mittleren Stufe: zwei dunkle Nischen je Seite, oben spitz (auf die Kante
+## gestellte Box) – nur Optik; im gebrochenen Turm fehlen sie, wenn die Stufe nicht mehr reicht.
+static func _tower_lancets(p: Vector3, h: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var mid := TOWER.y * (TOWER_TIERS[0].y + TOWER_TIERS[1].y) * 0.5
+	if mid + LANCET.y > h:
+		return out
+	var half := TOWER.x * TOWER_TIERS[1].x * 0.5
+	var point := Basis(Vector3.BACK, PI * 0.25)
+	for side in 4:
+		var face := Basis(Vector3.UP, side * PI * 0.5)
+		for s: float in [-1.0, 1.0]:
+			var at := p + Vector3.UP * mid + face * Vector3(s * half * 0.36, 0, half)
+			out.append(BoxCluster.box(at, Vector3(LANCET.x, LANCET.y, 0.4), COL_NICHE, face))
+			out.append(BoxCluster.box(at + Vector3.UP * LANCET.y * 0.5, Vector3(LANCET.x * 0.71, LANCET.x * 0.71, 0.4),
+					COL_NICHE, face * point))
 	return out
 
 
@@ -304,7 +368,8 @@ static func _pyramid(radius: float, height: float) -> ArrayMesh:
 	return mesh
 
 
-## Fensterrose ueber dem Portal: gedaempft leuchtendes Glas (kuehles Licht – Akzent) im Steinring.
+## Fensterrose ueber dem Portal: gedaempft leuchtendes Glas (kuehles Licht – Akzent) im Steinring;
+## Masswerk aus Speichen und Innenring teilt das Glas in Felder.
 func _build_rose() -> void:
 	var disc := CylinderMesh.new()
 	disc.top_radius = ROSE.x
@@ -316,19 +381,29 @@ func _build_rose() -> void:
 	glass.emission = ROSE_GLASS
 	glass.emission_energy_multiplier = GLASS_ENERGY
 	disc.material = glass
-	var ring := TorusMesh.new()
-	ring.inner_radius = ROSE.x - 0.5
-	ring.outer_radius = ROSE.x + 1.5
 	var pos := Vector3(0, ROSE.y, HALF_LEN + WALL + 0.1)
-	for m: Mesh in [disc, ring]:
+	var parts := {"RoseWindow": disc, "RoseRing": _ring(ROSE.x + 0.5, 1.0), "RoseHub": _ring(ROSE.x * ROSE_HUB, TRACERY * 0.5)}
+	for part: String in parts:
 		var mi := MeshInstance3D.new()
-		mi.name = "RoseWindow" if m == disc else "RoseRing"
-		mi.mesh = m
+		mi.name = part
+		mi.mesh = parts[part]
 		mi.position = pos
 		mi.rotation.x = PI * 0.5
-		if m == ring:
+		if part != "RoseWindow":
 			mi.material_override = BoxCluster.stone_material(BASE_COLOR)
 		add_child(mi)
+	var spokes: Array[Dictionary] = []
+	for i in ROSE_SPOKES:
+		var dir := Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / ROSE_SPOKES)
+		spokes.append(BoxCluster.beam(pos + dir * ROSE.x * ROSE_HUB, pos + dir * ROSE.x, TRACERY, COL_BEAM))
+	add_child(BoxCluster.mesh("RoseTracery", spokes, BASE_COLOR))
+
+
+static func _ring(radius: float, half_width: float) -> TorusMesh:
+	var ring := TorusMesh.new()
+	ring.inner_radius = radius - half_width
+	ring.outer_radius = radius + half_width
+	return ring
 
 
 ## Geroell im eingestuerzten Abschnitt: Findlinge (ein Mesh, ein MultiMesh, Kugel-Kollision).

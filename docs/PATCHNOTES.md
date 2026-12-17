@@ -4,6 +4,27 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-17 – Optik nachgeschärft: Licht, Himmel, Klippenrand, Fassade
+- **Himmel (neuer `sky`-Shader statt Standard-Himmel):**
+  - Wolkendecke, deren Dichte vom Wetter abhängt (klar locker, Sturm geschlossen). Die Wolken ziehen langsam mit der Spielzeit.
+  - Die Wolken nehmen Farbe vom Licht: mittags grauweiß, abends rot angestrahlt, nachts dunkel mit Mondlicht.
+  - Sonnen- und Mondscheibe mit Hof.
+  - Der Himmel wird nicht mehr vom Distanznebel zugedeckt: Statt einer einheitlich grauen Fläche gibt es
+    blauen Zenit, helles Horizontband und Wolken. Bei Nebelwetter vernebelt der Himmel so dicht wie die
+    ferne Welt (keine hellen Silhouetten vor dunklem Himmel).
+- **Tageszeiten:**
+  - Nacht: Blaues Mond-Umgebungslicht statt fast schwarzem Boden. Kathedrale, Felsbogen und Wege bleiben lesbar.
+  - Abend und Morgen: violetter Zenit über glühendem Horizont, kräftigeres Abendrot.
+  - Weniger Bodendunst: Höhennebel nur noch knapp über dem Meer, dünnerer Volumennebel. Etwas mehr Kontrast und Sättigung.
+- **Klippenrand:** Die Zacken stehen in Gruppen, mit einzelnen hohen Spitzen und ruhigen Abschnitten dazwischen –
+  kein gleichmäßiger „Lattenzaun“ mehr. Die Rinnen in der Klippenwand haben zwei Größen.
+  Der Fuß des Felsbogens steckt jetzt sicher unter dem Meeresgrund.
+- **Kathedrale:**
+  - Fensterrose mit Maßwerk (12 Speichen, Innenring) statt leuchtender Scheibe.
+  - Türme gegliedert: Gesimse auf jedem Rücksprung, Eckpfeiler (auch als Hangelkanten),
+    dunkle Schall-Lanzetten mit Spitzbogen an der mittleren Stufe.
+- **Beute:** Pickups sind hochkant gestellte, facettierte Splitter statt flacher „Bohnen“.
+
 ### 2026-12-16 – Optik nachgeschärft: Klippen, Fluss, Hand, Gelände
 - **Gelände (`terrain`-Shader):**
   - Die regelmäßigen Schichtstreifen an Steilwänden sind weg. Fels-Rauschen wird jetzt auf die Wandfläche

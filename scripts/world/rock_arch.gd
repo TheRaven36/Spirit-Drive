@@ -11,7 +11,7 @@ extends Node3D
 ## Rueckgrat (Welt): Fuss unter Wasser an der Westklippe -> Ellbogen hinter der Apsis -> Handgelenk ueber
 ## dem Chor (die Kathedrale steht bei Peninsula.CATHEDRAL_SITE, Apsis bei z ~ -270).
 const SPINE: PackedVector3Array = [
-	Vector3(-252, -25, 30), Vector3(-278, 90, -40), Vector3(-250, 190, -170), Vector3(-150, 255, -290),
+	Vector3(-252, -36, 30), Vector3(-278, 90, -40), Vector3(-250, 190, -170), Vector3(-150, 255, -290),
 	Vector3(-30, 268, -320), Vector3(50, 255, -270), Vector3(55, 236, -215),
 ]
 ## Radius entlang des Rueckgrats (Anteil der Laenge -> m): massiger Fuss, schlanker Grat, Ansatz der Hand.
