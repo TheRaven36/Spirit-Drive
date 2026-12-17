@@ -1,8 +1,8 @@
 extends SceneTree
 ## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Berg genau
 ## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Berg im Boden verankert,
-## Ueberhang ueber dem Dach, Zapfen in Hakenreichweite, Tunnel zum Durchschwingen, kein Fels in Lagern
-## und Fusswegen, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken, Zonen-Graph +
+## Ueberhang ueber dem Dach, Zapfen in Hakenreichweite, Tunnel zum Durchschwingen, Aufstieg ueber den
+## Westgrat aufs begehbare Hochplateau mit Horst, kein Fels in Lagern und Fusswegen, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken, Zonen-Graph +
 ## Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im Budget),
 ## Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
 ## Aufruf: godot --headless --path . --script res://tests/world_test.gd
@@ -19,6 +19,9 @@ const PROBE_STEP := 4.0
 const OVERHANG_GAP := 40.0
 const TUNNEL_FREE := 0.5
 const TUNNEL_ROOFED := 0.3
+## Aufstieg: Proben je Grat-Abschnitt; Plateau: Proben-Raster (Abstand m, Schritte je Richtung).
+const ASCENT_SAMPLES := 12
+const PLATEAU_GRID := Vector2(10.0, 3)
 ## Rundgang (Zonen in Lauf-Reihenfolge).
 const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"arc", &"north", &"nave",
 		&"descent", &"river", &"hq", &"forest"]
@@ -45,6 +48,7 @@ func _run() -> void:
 
 	_test_landmarks()
 	_test_mountain()
+	_test_ascent()
 	_test_no_box_rooms()
 	_test_graph()
 	_test_on_foot_links()
@@ -90,7 +94,7 @@ func _test_mountain() -> void:
 	_check(not hit.is_empty() and _owner_of(hit.collider) is Mountain and hit.position.y > roof.y + OVERHANG_GAP,
 			"Ueberhang ruht ueber der Vierung (fest, %.0f m ueber dem First)" % (hit.get("position", roof).y - roof.y))
 	var reach := g.grapple_range
-	for b: Array in Mountain.BODIES.slice(3):
+	for b: Array in Mountain.CLAWS:
 		var tip: Vector4 = b[0][-1]
 		_check(tip.y - (site.y + Cathedral.RIDGE) < reach and absf(tip.x - site.x) < Cathedral.TRANSEPT_X,
 				"Zapfen am Dach in Hakenreichweite (Spitze %+.0f m zum First)" % (tip.y - site.y - Cathedral.RIDGE))
@@ -99,6 +103,43 @@ func _test_mountain() -> void:
 	for s in wm.map.sectors:
 		var spawn := wm.spawn_point(s.id)
 		_check(not Mountain.solid(spawn) and not Mountain.solid(spawn + Vector3.UP * 4.0), "%s: Spawn nicht im Fels" % s.id)
+
+
+## Aufstieg zu Fuss: der Westgrat-Kamm fuehrt ohne Steilwand und mit Kopffreiheit vom Westgrat-Lager
+## bis aufs Hochplateau (Windhorst); das Plateau ist eben, der Horst liegt darauf bei den Fliegern.
+func _test_ascent() -> void:
+	print("Aufstieg und Hochplateau")
+	var worst := 0.0
+	var blocked := 0
+	var prev := Vector3.INF
+	var path: Array[Vector4] = Mountain.RIDGE.slice(0, 6)
+	for i in path.size() - 1:
+		for k in ASCENT_SAMPLES:
+			var q := Vector2(path[i].x, path[i].y).lerp(Vector2(path[i + 1].x, path[i + 1].y), float(k) / ASCENT_SAMPLES)
+			var p := Vector3(q.x, Mountain.floor_at(q.x, q.y), q.y)  # Kamm (ueber der Westgalerie)
+			blocked += int(Mountain.solid(p + Vector3.UP * 2.0))
+			if prev != Vector3.INF:
+				worst = maxf(worst, absf(p.y - prev.y) / Vector2(p.x - prev.x, p.z - prev.z).length())
+			prev = p
+	var start := wm.ground_point(Vector3(path[0].x, 0, path[0].y))
+	_check(wm.zone_at(start) == &"arc" and worst <= MAX_SLOPE and blocked == 0,
+			"Westgrat begehbar vom Lager aus (Steigung max %.2f, Kopffreiheit)" % worst)
+	_check(wm.zone_at(prev) == &"north" and absf(prev.y - Mountain.TOP_Y) <= Mountain.TOP_WAVE.x + 1.0,
+			"Grat endet auf dem Hochplateau (Windhorst, %.0f m)" % prev.y)
+	var a := wm.anchor_point(&"north")
+	var lo := INF
+	var hi := -INF
+	for x in range(-PLATEAU_GRID.y, PLATEAU_GRID.y + 1):
+		for z in range(-PLATEAU_GRID.y, PLATEAU_GRID.y + 1):
+			var y := wm.ground_point(a + Vector3(x, 0, z) * PLATEAU_GRID.x).y
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+	_check(hi - lo <= Mountain.TOP_WAVE.x * 2.0 + 1.0 and absf(a.y - Mountain.TOP_Y) <= Mountain.TOP_WAVE.x + 1.0,
+			"Plateau eben um den Anker (Hoehen %.0f..%.0f m)" % [lo, hi])
+	var nest := Vector3(Mountain.NEST.x, a.y, Mountain.NEST.y)
+	var flyers := wm.spawn_point(&"north") + Ecosystem.AIR_OFFSET
+	_check(Ecosystem.has_airspace(wm.map.sector(&"north")) and Vector2(flyers.x - nest.x, flyers.z - nest.z).length() < Mountain.NEST_RADIUS * 2.0,
+			"Flieger nisten am Horst auf dem Plateau")
 
 
 ## Tunnel: Mittellinie mit Freiraum (Kugel ohne Fels), ein Teil der Proben mit Fels darueber.
@@ -138,8 +179,8 @@ func _test_no_box_rooms() -> void:
 	for id in wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id):
 		var a := wm.anchor_point(id) + Vector3(0, 30, 0)
 		var sky := _ray(a, a + Vector3.UP * 300.0)
-		if id == &"nave" or id == &"north":
-			continue  # im Kirchenschiff (Gewoelbe, Dach) bzw. im Kessel unter dem Ueberhang
+		if id == &"nave":
+			continue  # im Kirchenschiff: Gewoelbe und Dach (offene Joche siehe Sichtlinien)
 		_check(sky.is_empty(), "%s: offener Himmel ueber dem Anker" % id)
 
 
@@ -190,8 +231,8 @@ func _test_sight_lines() -> void:
 	print("Sichtlinien")
 	var summit := Mountain.SUMMIT
 	for s in wm.map.sectors:
-		if s.id == &"nave" or s.id == &"north":
-			continue  # im Gewoelbe bzw. unter dem Ueberhang
+		if s.id == &"nave":
+			continue  # im Gewoelbe
 		var eye := wm.spawn_point(s.id) + Vector3.UP * 1.5
 		var hit := _ray(eye, summit, _bodies())
 		var seen := hit.is_empty() or _owner_of(hit.collider) != null

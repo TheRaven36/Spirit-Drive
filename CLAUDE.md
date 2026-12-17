@@ -51,7 +51,8 @@ scripts/
                             Fassade mit Portal/Koenigsgalerie/Rose, Tuerme mit Helm; eingestuerzter Abschnitt = nur
                             Pfeiler, verbrannte Joche, gebrochene Tuerme; Masswerk nur Optik),
                             Mountain (Berg als Hufeisen um die Kathedrale: Dichtefeld aus Grat + Koerpern, Ueberhang mit
-                            Zapfen ueber dem Dach, Tunnel; offline per Surface Nets gebacken, Trimesh-Kollision, solid()),
+                            Zapfen ueber dem Dach, 3 Tunnel, oben flaches Hochplateau mit Horst, Westgrat als Gratweg
+                            hinauf; offline per Surface Nets gebacken, Trimesh-Kollision, solid(), floor_at()),
                             OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh, Surface Nets), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Zuflucht-Ruinen), ZoneProps (Baeume/Felsen/Saeulenstuempfe je Zone
                             als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
@@ -112,7 +113,7 @@ tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/world_test.gd           Landzunge: Kathedrale + Berg genau einmal fest, verankert, Ueberhang/Zapfen/Tunnel,
-                            kein Fels in Spawns/Fusswegen, keine Kasten-Raeume,
+                            Aufstieg ueber den Westgrat, ebenes Plateau, Horst, kein Fels in Spawns/Fusswegen, keine Kasten-Raeume,
                             Zonen-Graph, begehbare Uebergaenge, Sichtlinien, Zonenwechsel <= 200 ms, Hysterese,
                             Bann, Rettung, Tiere auf dem Boden
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)

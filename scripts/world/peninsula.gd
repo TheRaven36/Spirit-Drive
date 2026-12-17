@@ -27,9 +27,11 @@ const HEIGHT_PATH := "res://assets/world/peninsula_height.res"
 const SEA_LEVEL := 0.0
 const SEA_FLOOR := -30.0
 const PLATEAU := 72.0
+## So hoch ueber dem Gelaende wird geprueft, ob der Berg es bedeckt (m).
+const COVER_PROBE := 2.0
 const MAINLAND := 42.0
 ## Obergrenze fuer Flug und Schwung (unsichtbare Decke).
-const CEILING := 520.0
+const CEILING := 420.0
 ## Plateau-Kanten (x West/Ost) je z (Norden = -z): dazwischen das Plateau, westlich Steilklippe,
 ## oestlich der lange Hang zum Fluss; Abstand der Plateau-Spitze im Norden zum Strand.
 const EDGE_Z: PackedFloat32Array = [-430, -380, -300, 60, 180, 380, 420]
@@ -142,9 +144,13 @@ func height_at(x: float, z: float) -> float:
 	return lerpf(top, bottom, f.y)
 
 
-## Bodenpunkt unter/ueber p (y = Gelaendehoehe).
+## Begehbarer Bodenpunkt an p.x/p.z: Gelaende, wo der Berg es bedeckt dessen Oberflaeche (Grat, Plateau).
+## Unter dem Ueberhang und in Tunneln bleibt es das Gelaende (dort ist es nicht bedeckt).
 func ground_point(p: Vector3) -> Vector3:
-	return Vector3(p.x, height_at(p.x, p.z), p.z)
+	var y := height_at(p.x, p.z)
+	if Mountain.solid(Vector3(p.x, y + COVER_PROBE, p.z)):
+		y = Mountain.floor_at(p.x, p.z)  # der Berg bedeckt das Gelaende: auf Grat bzw. Plateau
+	return Vector3(p.x, y, p.z)
 
 
 ## Analytische Hoehe (nur zum Backen): Landzunge, Flusstal, Festland, Flussrinne, Bauplaetze.

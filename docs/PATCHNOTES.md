@@ -4,6 +4,30 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-17 – Berg begehbar: Westgrat-Aufstieg, Hochplateau, Horst
+- **Hochplateau statt Felsgipfel:** Der Berg ist oben bei 300 m flach abgeschnitten. Über Massiv und
+  Überhang liegt ein weites, leicht gewelltes Plateau, auf dem man gut laufen kann. Die Gipfelnadeln sind weg.
+- **Aufstieg zu Fuß über den Westgrat:** Der Westgrat beginnt flach am Lager Westgrat und steigt mit
+  breitem Kamm (etwa 16 m Gratweg) gleichmäßig bis aufs Plateau. Die Steigung liegt durchweg unter der
+  Laufgrenze.
+  - Das Felsrauschen wirkt nur noch an steilen Wänden. Kamm und Plateau bleiben glatt, die Flanken
+    zerklüftet.
+- **Monster am Grat und oben:**
+  - Das Rudel des Westgrat-Lagers (Felskraller) und der Grathorn-Alpha stehen auf dem Grat.
+  - Die Zone Windhorst liegt jetzt auf dem Plateau, mit Moosgrassern, Felskrallern und Grathabichten.
+  - Die Grathabichte nisten an einem Horst aus Ästen auf dem Plateau.
+- **Tunnel:** Die Hochgalerie und die westliche Stütze des Überhangs sind weg (das Plateau braucht die Platte
+  am Stück). Es bleiben Westgalerie (kürzer), Meerfenster und Ostdurchgang.
+- **Boden auf dem Berg:** `Peninsula.ground_point` liefert dort, wo der Berg das Gelände bedeckt, dessen
+  Oberfläche (`Mountain.floor_at`: Grat oder Plateau). Unter dem Überhang und in Tunneln bleibt es das
+  Gelände.
+  - Spots, Spawns und Beute landen so auf Grat und Plateau.
+  - Rettung und Boden-Halten der Tiere prüfen weiter nur gegen das Gelände.
+- **Welt:** Der Übergang Kathedrale–Windhorst ist jetzt eine Klippe. Der Rückzugsplatz am Westgrat liegt
+  am Gratfuß. Die Himmelsdecke liegt wieder bei 420 m.
+- **Tests:** `world_test` prüft den Westgrat vom Lager bis aufs Plateau (Steigung, Kopffreiheit), das ebene
+  Plateau um den Windhorst-Anker und die Flieger am Horst.
+
 ### 2026-12-17 – Berg um die Kathedrale, Kathedrale als gotische Ruine
 - **Berg statt Felsbogen (neu `Mountain`):** Der dünne Felsarm ist weg. Ein Bergmassiv zieht sich wie ein
   Hufeisen um die Kathedrale:

@@ -1,42 +1,49 @@
 class_name Mountain
 extends Node3D
 ## Der Berg um die Kathedrale: ein Hufeisen aus Westgrat, Nordmassiv (faellt im Norden ins Meer) und
-## niedrigerem Ostgrat, nach Sueden zum Portal offen – die Kathedrale steht in seinem Kessel. Vom Massiv
-## ragt ein massiver Ueberhang ueber Chor und Vierung, vom Westgrat gestuetzt; an seiner Vorderkante haengen
-## Fels-Zapfen (Grapple-Punkte ueber dem Dach). Tunnel ziehen sich durch den Berg, weit genug zum
-## Durchschwingen: Westgalerie (Bodenhoehe, Westflanke -> Kessel), Meerfenster (Kessel -> Nordwand ueber
-## dem Meer), Hochgalerie (durch Ueberhang und Stuetzen, Westgrat -> Ostgrat), Ostdurchgang (Kessel ->
-## Osthang ueber der Bucht).
+## Ostgrat, nach Sueden zum Portal offen – die Kathedrale steht in seinem Kessel. Oben ist er flach
+## abgeschnitten: ein begehbares Hochplateau (TOP_Y) ueber Massiv und Ueberhang, auf dem die Grathabichte
+## ihren Horst haben (NEST). Der Ueberhang ragt als massive Platte ueber Chor, Vierung und den
+## eingestuerzten Abschnitt, vom Ostgrat gestuetzt; an seiner Vorderkante haengen Fels-Zapfen
+## (Grapple-Punkte ueber dem Dach). Aufstieg zu Fuss: der Westgrat steigt mit flachem Kamm vom Lager
+## Westgrat bis aufs Plateau (dort laufen Rudel). Tunnel, weit genug zum Durchschwingen: Westgalerie
+## (Bodenhoehe, Steilkueste -> Kessel), Meerfenster (Kessel -> Nordwand ueber dem Meer), Ostdurchgang
+## (Kessel -> Osthang ueber der Bucht).
 ## Form = Dichtefeld density() (negativ = Fels, Einheit ~ m): Grat als Hoehenfeld, Ueberhang/Stuetze/Zapfen
-## als Koerper, 3D-Rauschen fuer Kluefte und Vorspruenge, Tunnel ausgeschnitten. tools/build_mountain.gd
-## backt daraus offline ein facettiertes Mesh (Surface Nets, MESH_PATH); zur Laufzeit nur Laden +
-## Trimesh-Kollision. solid() prueft Punkte (Spots, Tests) gegen dieselbe Form.
+## als Koerper, 3D-Rauschen fuer Kluefte (nur an steilen Waenden, Kamm und Plateau bleiben begehbar),
+## Tunnel ausgeschnitten, oben bei TOP_Y gekappt. tools/build_mountain.gd backt daraus offline ein
+## facettiertes Mesh (Surface Nets, MESH_PATH); zur Laufzeit nur Laden + Trimesh-Kollision. solid() und
+## floor_at() pruefen Punkte bzw. finden den begehbaren Boden (Spots, Spawns, Tests) mit derselben Form.
 
 const MESH_PATH := "res://assets/world/mountain_mesh.res"
-## Grat-Linie: (x, z, Kamm-Hoehe, halbe Breite auf Plateau-Hoehe) – Westgrat -> Gipfel -> Ostgrat.
+## Grat-Linie: (x, z, Kamm-Hoehe, halbe Breite auf Plateau-Hoehe) – Westgrat (Aufstieg) -> Massiv -> Ostgrat.
 const RIDGE: Array[Vector4] = [
-	Vector4(-128, -140, 170, 20), Vector4(-158, -215, 255, 36), Vector4(-165, -300, 320, 48),
-	Vector4(-138, -385, 385, 58), Vector4(-45, -490, 450, 80), Vector4(40, -482, 415, 70),
-	Vector4(118, -392, 340, 54), Vector4(140, -300, 265, 42), Vector4(142, -215, 205, 30),
-	Vector4(132, -160, 150, 22),
+	Vector4(-242, -55, 74, 10), Vector4(-236, -140, 115, 16), Vector4(-192, -232, 165, 34),
+	Vector4(-185, -320, 212, 44), Vector4(-160, -400, 266, 54), Vector4(-100, -462, 328, 70),
+	Vector4(-20, -495, 400, 80), Vector4(60, -478, 390, 70), Vector4(122, -392, 340, 54),
+	Vector4(140, -300, 275, 42), Vector4(142, -215, 210, 30), Vector4(132, -160, 150, 22),
 ]
 ## Hang: Exponent (< 1 = scharfer Kamm, breiter Fuss), Abfall unterhalb des Plateaus (m je m) -> der Fuss
-## faellt an Klippe und Meer steil ab statt weit auszulaufen.
+## faellt an Klippe und Meer steil ab statt weit auszulaufen; flacher Kamm (halbe Breite m) = Gratweg.
 const SLOPE_POW := 0.85
 const FOOT_DROP := 4.0
-## Grat-Rauschen: Gipfel und Scharten entlang des Kamms (m, Strukturgroesse m), Zacken am Kamm (m, m),
-## Hang-Wellen (m, m).
-const PEAKS := Vector2(46.0, 80.0)
-const CRAGS := Vector2(34.0, 40.0)
+const CREST_FLAT := 8.0
+const CREST_OVERRUN := 0.5
+## Grat-Rauschen: sanfte Wellen entlang des Kamms (m, Strukturgroesse m, klein = begehbar), Hang-Wellen (m, m).
+const PEAKS := Vector2(6.0, 90.0)
 const SWELL := Vector2(14.0, 110.0)
+## Hochplateau: Hoehe, Wellen (m, Strukturgroesse m). Alles darueber ist abgeschnitten.
+const TOP_Y := 300.0
+const TOP_WAVE := Vector2(3.0, 60.0)
 ## Koerper ueber dem Hoehenfeld: Ketten aus (x, y, z, Radius), senkrecht gestaucht um den zweiten Wert.
-## Ueberhang (Platte vom Massiv nach Sueden bis ueber das eingestuerzte Schiff), Stuetzen von West- und
-## Ostgrat, Zapfen an der Vorderkante (einer haengt in den offenen Abschnitt des Schiffs).
+## Ueberhang (Platte vom Massiv nach Sueden bis ueber das eingestuerzte Schiff), Stuetze vom Ostgrat.
 const BODIES := [
 	[[Vector4(-45, 310, -455, 80), Vector4(-28, 300, -372, 76), Vector4(-10, 290, -282, 66),
 			Vector4(4, 282, -205, 52)], 0.5],
-	[[Vector4(-160, 282, -320, 42), Vector4(-80, 296, -310, 48)], 0.7],
 	[[Vector4(125, 255, -330, 38), Vector4(60, 288, -300, 44)], 0.7],
+]
+## Zapfen an der Vorderkante des Ueberhangs (einer haengt in den offenen Abschnitt des Schiffs).
+const CLAWS := [
 	[[Vector4(-40, 285, -190, 15), Vector4(-46, 238, -172, 9), Vector4(-52, 212, -162, 3)], 1.0],
 	[[Vector4(-8, 282, -176, 18), Vector4(-4, 230, -160, 11), Vector4(0, 184, -150, 3)], 1.0],
 	[[Vector4(24, 284, -186, 16), Vector4(28, 236, -172, 9), Vector4(32, 210, -164, 3)], 1.0],
@@ -45,31 +52,41 @@ const BODIES := [
 ## Uebergang Koerper <-> Grat (m): verwachsen statt angeklebt.
 const BODY_BLEND := 24.0
 ## Felswand: senkrechte Rinnen und Pfeiler (Rauschen senkrecht gestreckt, Nullstellen = scharfe Rinnen;
-## Ausschlag m, Strukturgroesse quer m, senkrecht m) und Beulen (m, m). Nur nahe der Oberflaeche ausgewertet.
+## Ausschlag m, Strukturgroesse quer m, senkrecht m) und Beulen (m, m). Nur nahe der Oberflaeche ausgewertet,
+## am Grat-Hoehenfeld nur an steilen Stellen (Neigungs-Cosinus: volles Rauschen bis x, glatt ab y).
 const FLUTES := Vector3(28.0, 30.0, 110.0)
 const LUMPS := Vector2(8.0, 20.0)
 const ROCK_REACH := 26.0
+const STEEP := Vector2(0.55, 0.75)
 ## Tunnel: Ketten aus (x, y, z, Radius); Wand-Rauschen (m), weicher Rand (m).
 const TUNNELS := [
-	[Vector4(-215, 92, -196, 20), Vector4(-160, 95, -222, 21), Vector4(-112, 94, -258, 20), Vector4(-90, 92, -280, 19)],
+	[Vector4(-250, 92, -208, 20), Vector4(-205, 95, -232, 21), Vector4(-160, 94, -256, 20)],
 	[Vector4(0, 104, -372, 21), Vector4(-12, 114, -460, 23), Vector4(-22, 124, -585, 22)],
-	[Vector4(-205, 280, -322, 18), Vector4(-120, 288, -316, 20), Vector4(-30, 296, -330, 22),
-			Vector4(60, 288, -304, 20), Vector4(165, 252, -340, 18)],
 	[Vector4(40, 98, -368, 19), Vector4(110, 104, -398, 21), Vector4(200, 96, -420, 20)],
 ]
 const TUNNEL_NOISE := 5.0
 const TUNNEL_BLEND := 6.0
-## Gitter des Backens (Welt-Ecke, Groesse, Zellgroesse m): unten unter dem Meeresgrund, oben ueber dem Gipfel.
+## Boden finden: Probe unter/ueber der Oberflaeche (m), Schritt nach oben, falls Fels-Rauschen darueber liegt.
+const FLOOR_PROBE := 1.0
+const FLOOR_STEP := 2.0
+## Horst der Grathabichte auf dem Plateau (x, z), Radius, Zweige, Zweig-Dicke, Laenge (m).
+const NEST := Vector2(-70, -440)
+const NEST_RADIUS := 7.0
+const NEST_STICKS := 30
+const NEST_STICK := Vector2(0.5, 6.0)
+const NEST_COLOR := Color(0.42, 0.33, 0.24, 0.0)
+## Gitter des Backens (Welt-Ecke, Groesse, Zellgroesse m): unten unter dem Meeresgrund, oben ueber dem Plateau.
 const BAKE_ORIGIN := Vector3(-300, -40, -660)
-const BAKE_SIZE := Vector3(560, 640, 580)
+const BAKE_SIZE := Vector3(560, 380, 640)
 const BAKE_STEP := 5.0
 const COLOR_ROCK := Color(0.82, 0.8, 0.77)
 const BASE_COLOR := Color(0.44, 0.42, 0.4)
-## Gipfel (Welt) fuer Sichtlinien.
-const SUMMIT := Vector3(-45, 450, -490)
+## Punkt auf dem Gipfelplateau (Welt) fuer Sichtlinien.
+const SUMMIT := Vector3(-20, TOP_Y, -470)
 
 static var _noise: FastNoiseLite
-## Huellquader je Koerper bzw. Tunnel (einmal berechnet).
+## Koerper + Zapfen und Huellquader je Koerper bzw. Tunnel (einmal berechnet).
+static var _bodies: Array = []
 static var _body_boxes: Array[AABB] = []
 static var _tunnel_boxes: Array[AABB] = []
 
@@ -87,6 +104,23 @@ func _ready() -> void:
 	col.shape = mesh.create_trimesh_shape()
 	body.add_child(col)
 	add_child(body)
+	_build_nest()
+
+
+## Horst: Ring aus kreuz und quer liegenden Zweigen auf dem Plateau (ein Body + MultiMesh).
+func _build_nest() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var c := Vector3(NEST.x, _top(NEST.x, NEST.y), NEST.y)
+	var sticks: Array[Dictionary] = []
+	for i in NEST_STICKS:
+		var a := TAU * i / NEST_STICKS
+		var p := c + Vector3(cos(a), 0, sin(a)) * NEST_RADIUS * rng.randf_range(0.8, 1.1)
+		var dir := Vector3(-sin(a), 0, cos(a)).rotated(Vector3.UP, rng.randf_range(-0.6, 0.6))
+		var lift := Vector3.UP * (0.4 + (i % 3) * NEST_STICK.x)
+		sticks.append(BoxCluster.beam(p + lift - dir * NEST_STICK.y * 0.5, p + lift + dir * NEST_STICK.y * 0.5,
+				NEST_STICK.x, NEST_COLOR))
+	BoxCluster.add(self, "Nest", sticks, BASE_COLOR)
 
 
 ## Liegt p im Fels?
@@ -94,9 +128,23 @@ static func solid(p: Vector3) -> bool:
 	return density(p) < 0.0
 
 
-## Dichte an p (negativ = Fels, ~ Abstand zur Oberflaeche in m).
+## Dichte an p (negativ = Fels, ~ Abstand zur Oberflaeche in m); ausserhalb des Back-Gitters Luft.
 static func density(p: Vector3) -> float:
+	if not AABB(BAKE_ORIGIN, BAKE_SIZE).has_point(p):
+		return ROCK_REACH
 	return _density(p, _column(p.x, p.z))
+
+
+## Begehbarer Boden des Bergs an x/z (Plateau, sonst Grat bzw. Hang); fuer Spalten, in denen der Berg
+## das Gelaende bedeckt.
+static func floor_at(x: float, z: float) -> float:
+	var top := _top(x, z)
+	if solid(Vector3(x, top - FLOOR_PROBE, z)):
+		return top
+	var y := minf(_ridge_height(x, z), top)
+	while y < top and solid(Vector3(x, y + FLOOR_PROBE, z)):
+		y += FLOOR_STEP
+	return y
 
 
 ## Dichtefeld auf dem Back-Gitter (x am schnellsten, dann y, dann z); Hoehenfeld je Saeule einmal.
@@ -152,19 +200,35 @@ static func bake_mesh() -> ArrayMesh:
 
 
 static func _density(p: Vector3, col: Vector2) -> float:
-	if _body_boxes.is_empty():
+	if _bodies.is_empty():
 		_init_boxes()
 	var d := (p.y - col.x) * col.y
-	for i in BODIES.size():
-		if _body_boxes[i].has_point(p):
-			d = _smin(d, _chain(p, BODIES[i][0], BODIES[i][1]), BODY_BLEND)
-	if absf(d) < ROCK_REACH:
-		d += _rock(p)
+	var body := _body_distance(p)
+	if absf(d) < ROCK_REACH or absf(body) < ROCK_REACH:
+		var rock := _rock(p)
+		d += rock * (1.0 - smoothstep(STEEP.x, STEEP.y, col.y))  # Kamm und flache Hangstuecke bleiben glatt
+		body += rock
+	if body < ROCK_REACH * 2.0:
+		d = _smin(d, body, BODY_BLEND)
 	for i in TUNNELS.size():
 		if _tunnel_boxes[i].has_point(p):
 			var hole := _chain(p, TUNNELS[i], 1.0) + _noise3(p / 14.0 + Vector3.ONE * 300.0) * TUNNEL_NOISE
 			d = -_smin(-d, hole, TUNNEL_BLEND)
+	return maxf(d, p.y - _top(p.x, p.z))
+
+
+## Abstand zum naechsten Koerper (Ueberhang, Stuetze, Zapfen); weit weg = gross.
+static func _body_distance(p: Vector3) -> float:
+	var d := ROCK_REACH * 4.0
+	for i in _bodies.size():
+		if _body_boxes[i].has_point(p):
+			d = _smin(d, _chain(p, _bodies[i][0], _bodies[i][1]), BODY_BLEND)
 	return d
+
+
+## Hoehe des Plateaus (leicht gewellt).
+static func _top(x: float, z: float) -> float:
+	return TOP_Y + Peninsula._fbm(x, z, TOP_WAVE.y, 45) * TOP_WAVE.x
 
 
 ## Hoehenfeld der Grat-Linie an x/z: (Hoehe, Faktor Hoehen- -> Normalabstand).
@@ -175,7 +239,7 @@ static func _column(x: float, z: float) -> Vector2:
 	return Vector2(h, 1.0 / sqrt(1.0 + gx * gx + gz * gz))
 
 
-## Hoechster Hang aller Grat-Abschnitte + Zacken am Kamm + Wellen im Hang.
+## Hoechster Hang aller Grat-Abschnitte (flacher Kamm) + Wellen im Hang.
 static func _ridge_height(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	var best := -INF
@@ -184,17 +248,17 @@ static func _ridge_height(x: float, z: float) -> float:
 		var a := RIDGE[i]
 		var b := RIDGE[i + 1]
 		var ab := Vector2(b.x - a.x, b.y - a.y)
-		var s := clampf((p - Vector2(a.x, a.y)).dot(ab) / ab.length_squared(), 0.0, 1.0)
-		var r := a.lerp(b, s)
-		var u := p.distance_to(Vector2(r.x, r.y)) / r.w
-		var crest := r.z + Peninsula._fbm(r.x, r.y, PEAKS.y, 44) * PEAKS.x
+		var t := (p - Vector2(a.x, a.y)).dot(ab) / ab.length_squared()
+		var r := a.lerp(b, clampf(t, 0.0, 1.0))
+		var u := maxf(p.distance_to(Vector2(r.x, r.y)) - CREST_FLAT, 0.0) / (r.w - CREST_FLAT)
+		# Kamm-Hoehe ueber die Enden hinaus weiter geneigt: am Knick keine Stufe im flachen Kamm
+		var crest := lerpf(a.z, b.z, clampf(t, -CREST_OVERRUN, 1.0 + CREST_OVERRUN)) \
+				+ Peninsula._fbm(r.x, r.y, PEAKS.y, 44) * PEAKS.x
 		var h := crest - (crest - Peninsula.PLATEAU) * pow(minf(u, 1.0), SLOPE_POW) - maxf(u - 1.0, 0.0) * r.w * FOOT_DROP
 		if h > best:
 			best = h
 			best_u = u
-	var top := maxf(1.0 - best_u, 0.0)
-	var crag := absf(Peninsula._fbm(x, z, CRAGS.y, 41)) * 2.0
-	return best + crag * crag * CRAGS.x * top + Peninsula._fbm(x, z, SWELL.y, 42) * SWELL.x * minf(best_u, 1.0)
+	return best + Peninsula._fbm(x, z, SWELL.y, 42) * SWELL.x * minf(best_u, 1.0)
 
 
 ## Felsstruktur: senkrechte Rinnen (geknickte Nullstellen des gestreckten Rauschens) + Beulen.
@@ -218,7 +282,8 @@ static func _chain(p: Vector3, chain: Array, flatten: float) -> float:
 
 ## Huellquader: ausserhalb hat eine Kette keinen Einfluss mehr (Radius + weicher Uebergang + Rauschen).
 static func _init_boxes() -> void:
-	for b: Array in BODIES:
+	_bodies = BODIES + CLAWS
+	for b: Array in _bodies:
 		_body_boxes.append(_chain_box(b[0], BODY_BLEND + ROCK_REACH))
 	for t: Array in TUNNELS:
 		_tunnel_boxes.append(_chain_box(t, TUNNEL_BLEND + TUNNEL_NOISE))

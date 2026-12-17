@@ -406,7 +406,12 @@ func refresh_unlocks() -> void:
 # --- Rettung -------------------------------------------------------------------
 func _needs_rescue(body: Node3D) -> bool:
 	var p := body.global_position
-	return p.y < Peninsula.SEA_LEVEL - DROWN_DEPTH or p.y < ground_point(p).y - FALL_MARGIN
+	return p.y < Peninsula.SEA_LEVEL - DROWN_DEPTH or p.y < _terrain_y(p) - FALL_MARGIN
+
+
+## Gelaendehoehe ohne Berg: Rettung je Frame (guenstig; zerklueftete Felswaende loesen nichts aus).
+func _terrain_y(p: Vector3) -> float:
+	return _peninsula.height_at(p.x, p.z) if _peninsula != null else 0.0
 
 
 ## Tiere, die unter das Gelaende geraten (Schub, Ruckler), zurueck auf den Boden.
@@ -414,10 +419,10 @@ func _keep_creatures_grounded() -> void:
 	if _peninsula == null:
 		return
 	for c: Node3D in get_tree().get_nodes_in_group("creature") + get_tree().get_nodes_in_group("big_monster"):
-		var ground := ground_point(c.global_position)
-		if not _peninsula.contains(c.global_position) or c.global_position.y > ground.y - FALL_MARGIN:
+		var p := c.global_position
+		if not _peninsula.contains(p) or p.y > _terrain_y(p) - FALL_MARGIN:
 			continue
-		c.global_position = ground + Vector3.UP
+		c.global_position = ground_point(p) + Vector3.UP
 		if c is CharacterBody3D:
 			(c as CharacterBody3D).velocity = Vector3.ZERO
 
