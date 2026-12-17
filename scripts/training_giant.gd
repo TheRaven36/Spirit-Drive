@@ -16,10 +16,17 @@ const DMG_SHOW_TIME := 1.5
 const LABEL_HEIGHT := 15.0
 ## Lebensbalken (Groesse beim Standard-Riesen, skaliert mit size_scale).
 const BAR_SIZE := Vector2(5.0, 0.5)
-## Element-Glow: Leuchten in der Element-Farbe traegt die Farbe, die Albedo ist abgedunkelt –
-## sonst waescht das Filmic-Tonemapping helle Albedo + Glow zu Pastell aus.
-const GLOW_ENERGY := 1.0
-const ALBEDO_DARKEN := 0.6
+## Element-Glow: Leuchten in der Element-Farbe, Albedo abgedunkelt (helle Albedo + Glow waescht das
+## Tonemapping zu Pastell aus). Der Glow bleibt unter dem Licht, damit Form und Facetten sichtbar sind.
+const GLOW_ENERGY := 0.5
+const ALBEDO_DARKEN := 0.4
+## Koerperteile als facettierte Brocken statt Quader (nur Optik, Hitboxen bleiben Box/Kugel):
+## Fuellgrad relativ zur Hitbox (Ellipsoid in der Box wirkt sonst zu duenn), Segmente, Rauheit.
+const PART_FILL := 1.15
+const PART_SEGMENTS := 8
+const PART_ROUGHNESS := 0.25
+## Hoehe des Einheits-Brockens (OrganicMesh.boulder: Hoehe = 1,4 x Radius, Radius 0.5).
+const BOULDER_HEIGHT := 0.7
 
 @export var max_hp := 3000.0
 @export var respawn_time := 4.0
@@ -47,6 +54,8 @@ var _shapes := {}
 var _flash := 0.0
 var _dmg_show := 0.0
 var _down_t := 0.0
+
+static var _part_mesh: ArrayMesh
 
 ## [name, art, groesse, position]
 const PARTS := [
@@ -100,22 +109,20 @@ func _ready() -> void:
 	_update_label()
 
 
-## Koerperteil = Mesh + gleich grosse CollisionShape3D (Box: size, Kugel: size.x = Radius).
+## Koerperteil = Brocken-Mesh + gleich grosse CollisionShape3D (Box: size, Kugel: size.x = Radius).
 func _add_part(part_name: String, is_box: bool, size: Vector3, pos: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	var cs := CollisionShape3D.new()
+	var extent := size if is_box else Vector3.ONE * size.x * 2.0
+	if _part_mesh == null:
+		_part_mesh = OrganicMesh.boulder(0.5, PART_ROUGHNESS, 9, Color.WHITE, PART_SEGMENTS)
+	mi.mesh = _part_mesh
+	mi.scale = Vector3(extent.x, extent.y / BOULDER_HEIGHT, extent.z) * PART_FILL
 	if is_box:
-		var bm := BoxMesh.new()
-		bm.size = size
-		mi.mesh = bm
 		var bs := BoxShape3D.new()
 		bs.size = size
 		cs.shape = bs
 	else:
-		var sm := SphereMesh.new()
-		sm.radius = size.x
-		sm.height = size.x * 2.0
-		mi.mesh = sm
 		var ss := SphereShape3D.new()
 		ss.radius = size.x
 		cs.shape = ss

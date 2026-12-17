@@ -15,6 +15,10 @@ uniform float line_width = 0.05;
 uniform float desaturate : hint_range(0.0, 1.0) = 0.45;
 uniform float moss_amount : hint_range(0.0, 1.0) = 0.6;
 uniform float rim_amount : hint_range(0.0, 1.0) = 0.3;
+// Verwitterte Kanten: Anteil der Blockgroesse, ueber den ein Stein zur Fuge hin dunkler wird (wirkt
+// plastisch statt aufgemalt), und Staerke der Regenschlieren an Waenden (senkrecht gezogener Schmutz).
+uniform float bevel : hint_range(0.0, 0.5) = 0.14;
+uniform float streaks : hint_range(0.0, 1.0) = 0.35;
 uniform bool use_instance_tint = false;
 
 varying vec3 world_pos;
@@ -67,7 +71,10 @@ void fragment() {
 	// Moos/Schmutz sammelt sich auf Oberseiten.
 	float moss = smoothstep(0.55, 0.95, world_normal.y) * smoothstep(0.45, 0.72, fbm(uv * 0.3 + 7.0));
 	col = mix(col, moss_color * mix(0.8, 1.2, block), moss * moss_amount);
-	col = mix(col, line_color, joint * 0.85 * masonry);
+	col *= mix(1.0, mix(0.68, 1.0, smoothstep(line_width, cell_size * bevel, d)), masonry);
+	float streak = smoothstep(0.5, 0.8, fbm(vec2(uv.x * 0.9, world_pos.y * 0.04)));
+	col *= 1.0 - streak * streaks * (1.0 - n.y);
+	col = mix(col, line_color, joint * 0.7 * masonry);
 
 	ALBEDO = col;
 	ROUGHNESS = 0.9;

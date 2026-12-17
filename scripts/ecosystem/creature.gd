@@ -83,6 +83,20 @@ const BAR_GAP := 0.5
 ## Luft-Beschuss: Hoehe ueber dem Ziel und Kreis-Radius (liegt im RANGED_BAND).
 const AIR_HEIGHT := 10.0
 const AIR_ORBIT := 14.0
+## Koerper aus facettierten Brocken statt Kasten/Kugel (Einheitsgroesse, body_size skaliert):
+## je Teil [Ausdehnung (Breite, Hoehe, Laenge), Mitte]; vorne = +z. Neutral: Leib + Kopf; Rudel: Leib,
+## Kopf, Rueckenstacheln; Flieger: schlanker Leib + zwei flache Fluegel.
+const BODY_PARTS := {
+	"neutral": [[Vector3(0.8, 0.75, 1.2), Vector3.ZERO], [Vector3(0.45, 0.4, 0.55), Vector3(0, 0.2, 0.65)]],
+	"pack": [[Vector3(0.9, 0.8, 1.1), Vector3.ZERO], [Vector3(0.5, 0.45, 0.5), Vector3(0, 0.15, 0.6)],
+			[Vector3(0.14, 0.5, 0.14), Vector3(0, 0.45, 0.1)], [Vector3(0.12, 0.4, 0.12), Vector3(0, 0.42, -0.25)]],
+	"flyer": [[Vector3(0.4, 0.35, 1.1), Vector3.ZERO], [Vector3(0.9, 0.08, 0.6), Vector3(0.55, 0.05, 0)],
+			[Vector3(0.9, 0.08, 0.6), Vector3(-0.55, 0.05, 0)]],
+}
+const BODY_SEGMENTS := 7
+const BODY_ROUGHNESS := 0.25
+## Hoehe des Einheits-Brockens (OrganicMesh.boulder: Hoehe = 1,4 x Radius, Radius 0.5).
+const BOULDER_HEIGHT := 0.7
 
 @export var data: CreatureData
 
@@ -113,6 +127,8 @@ var _stun_t := 0.0
 var _mat: StandardMaterial3D
 var _visual: MeshInstance3D
 var _bar: HealthBar3D
+
+static var _bodies := {}
 
 
 ## Neues Tier aus Daten an pos (global, erst nach add_child gesetzt).
@@ -148,22 +164,9 @@ func _build_body() -> void:
 	_mat.albedo_color = data.color.darkened(0.3) if not is_neutral() else data.color
 	_mat.emission_enabled = not is_neutral()
 	_mat.emission = data.color
-	var mesh: PrimitiveMesh
-	if is_neutral():
-		var box := BoxMesh.new()
-		box.size = Vector3(s * 0.8, s * 0.7, s * 1.3)
-		mesh = box
-	elif is_flying():
-		var wings := BoxMesh.new()
-		wings.size = Vector3(s * 1.8, s * 0.25, s * 0.8)
-		mesh = wings
-	else:
-		var ball := SphereMesh.new()
-		ball.radius = s * 0.5
-		ball.height = s
-		mesh = ball
 	_visual = MeshInstance3D.new()
-	_visual.mesh = mesh
+	_visual.mesh = _body_mesh(_body_kind())
+	_visual.scale = Vector3.ONE * s
 	_visual.material_override = _mat
 	_visual.position.y = s * 0.5
 	add_child(_visual)
@@ -173,6 +176,26 @@ func _build_body() -> void:
 		lp.radius = s * 0.6
 		lp.center_on_shape = true
 		cs.add_child(lp)
+
+
+func _body_kind() -> String:
+	if is_neutral():
+		return "neutral"
+	return "flyer" if is_flying() else "pack"
+
+
+## Koerper aus facettierten Brocken (je Art einmal gebaut, von allen Tieren geteilt).
+static func _body_mesh(kind: String) -> ArrayMesh:
+	if not _bodies.has(kind):
+		var parts := []
+		var shapes: Array = BODY_PARTS[kind]
+		for i in shapes.size():
+			var extent: Vector3 = shapes[i][0]
+			var mesh := OrganicMesh.boulder(0.5, BODY_ROUGHNESS, 20 + i, Color.WHITE, BODY_SEGMENTS)
+			var xf := Transform3D(Basis.from_scale(Vector3(extent.x, extent.y / BOULDER_HEIGHT, extent.z)), shapes[i][1])
+			parts.append([mesh, xf])
+		_bodies[kind] = OrganicMesh.merged(parts)
+	return _bodies[kind]
 
 
 ## Lebensbalken ueber dem Koerper; neutrale Tiere zeigen ihn erst nach dem ersten Treffer.

@@ -4,6 +4,25 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-17 – Optik nachgeschärft: Facetten, Bäume, Tiere, Riesen, Mauerwerk
+- **Echte Facetten:** Organische Formen (Felsbogen, Hand, Findlinge, Felsbrocken, Bäume, Beute) waren trotz
+  „facettiert“ weich schattiert: `generate_normals` hat die Kanten wieder geglättet. Jetzt bekommt jede
+  Dreiecksfläche ihre eigene Normale. Der Felsarm wirkt dadurch als zerklüfteter Stein statt als glatte Wurst.
+- **Bäume:** Die Krone besteht aus mehreren Laub-Ballen statt einer flachen Scheibe. Zwei Äste führen vom
+  Stamm hinein. Kein „Lutscher“ mehr.
+- **Findlinge:** Sie stehen höher, sind schräg und kantiger, statt als flache Scheiben im Gras zu liegen.
+  Die Säulenstümpfe sind achteckig, leicht rau und dunkler.
+- **Tiere:** Facettierte Körper statt Kästen und Kugeln.
+  - Neutrale Tiere: Leib und Kopf.
+  - Rudel: Leib, Kopf und Rückenstacheln.
+  - Flieger: schlanker Leib mit zwei flachen Flügeln.
+  - Je Art wird ein Mesh einmal gebaut und von allen Tieren geteilt.
+- **Riesen, Alphas und Bosse:** Die Körperteile sind facettierte Brocken statt Quadern.
+  Hitboxen und Lock-Punkte bleiben unverändert. Der Element-Glow ist schwächer, damit Form und Licht sichtbar
+  sind statt einer flach leuchtenden Figur. Nachts glühen sie weiter in ihrer Farbe.
+- **Mauerwerk (`world_stone`-Shader):** Die Steine dunkeln zur Fuge hin ab und wirken so verwittert und plastisch.
+  Die Fugen sind weicher, und an Wänden ziehen sich senkrechte Regenschlieren.
+
 ### 2026-12-17 – Optik nachgeschärft: Licht, Himmel, Klippenrand, Fassade
 - **Himmel (neuer `sky`-Shader statt Standard-Himmel):**
   - Wolkendecke, deren Dichte vom Wetter abhängt (klar locker, Sturm geschlossen). Die Wolken ziehen langsam mit der Spielzeit.

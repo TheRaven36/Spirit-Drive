@@ -69,11 +69,34 @@ static func boulder(radius: float, roughness: float, seed_value: int, tint: Colo
 	return _faceted(st)
 
 
+## Mehrere Formen zu EINEM Mesh (ein Draw Call): parts = [[Mesh, Transform3D], ...]. Normalen werden neu
+## facettiert, damit auch gestauchte Teile (Fluegel, Glieder) richtig schattieren.
+static func merged(parts: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: Array in parts:
+		st.append_from(part[0], 0, part[1])
+	return _faceted(st)
+
+
 ## Flaechige Normalen (jede Dreiecksflaeche eine Facette): stilisierter, kantiger Fels statt Wurst.
+## Von Hand statt generate_normals: das mittelt Ecken gleicher Position und glaettet die Facetten weg.
 static func _faceted(st: SurfaceTool) -> ArrayMesh:
 	st.deindex()
-	st.generate_normals()
-	return st.commit()
+	var arrays := st.commit_to_arrays()
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals := PackedVector3Array()
+	normals.resize(v.size())
+	for i in range(0, v.size() - 2, 3):
+		# Uhrzeigersinn = Vorderseite (Godot): Normale wie Plane(a, b, c).
+		var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i]).normalized()
+		normals[i] = n
+		normals[i + 1] = n
+		normals[i + 2] = n
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## Weiche Kurve durch alle Punkte (Catmull-Rom-Griffe).

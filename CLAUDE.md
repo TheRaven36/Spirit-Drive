@@ -49,7 +49,7 @@ scripts/
                             Cathedral (fest auf dem Plateau: Schiff mit Pfeilern/Spitzboegen, Seitenschiffe,
                             Strebebogen, Daecher (verbrannte Joche offen), Fassade + Tuerme, Fensterrose, Truemmer),
                             RockArch (organischer Felsarm: verankerter Fuss, Stuetzwurzel, Hand mit gegliederten
-                            Krallen-Fingern ueber dem Dach), OrganicMesh (Roehren/Brocken, facettiert), BoxCluster (Quader-Cluster als ein
+                            Krallen-Fingern ueber dem Dach), OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Zuflucht-Ruinen), ZoneProps (Baeume/Felsen/Saeulenstuempfe je Zone
                             als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
                             Rueckzugsplaetze, Bann; LOOP_THEMES, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
@@ -77,7 +77,7 @@ scripts/
                             Lichtimpuls, Ausgang), SpiritStatue (leuchtet mit Geschirr, [F] aktivieren)
   ecosystem/                CreatureData + FaunaCatalog (Arten-Daten), Creature (neutrale Fauna + Rudel:
                             RANGED/WALL_CLING/DEFENSIVE, Bedraengen, Rudel-Alarm; Flieger: DIVE/AIR_RANGED,
-                            Sturzflug, Luft-Beschuss, Konter, Grapple-Reaktion), MomentumShot (Fernkampf-
+                            Sturzflug, Luft-Beschuss, Konter, Grapple-Reaktion; facettierte Brocken-Koerper), MomentumShot (Fernkampf-
                             Projektil, nimmt Momentum), BigMonster (extends TrainingGiant: Alpha/Boss mit
                             Ruestungszonen, Ruf + Aura, Jagd, Schlag, Rueckzug/Ruhe), Ecosystem (Welt-Zustand:
                             Population, Besiedlung je Zone, Boss-Freischaltung, Essenz, ruhende Monster)
