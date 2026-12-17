@@ -77,9 +77,11 @@ scripts/
                             Lichtimpuls, Ausgang), SpiritStatue (leuchtet mit Geschirr, [F] aktivieren)
   ecosystem/                CreatureData + FaunaCatalog (Arten-Daten), Creature (neutrale Fauna + Rudel:
                             RANGED/WALL_CLING/DEFENSIVE, Bedraengen, Rudel-Alarm; Flieger: DIVE/AIR_RANGED,
-                            Sturzflug, Luft-Beschuss, Konter, Grapple-Reaktion; facettierte Brocken-Koerper), MomentumShot (Fernkampf-
+                            Sturzflug, Luft-Beschuss, Konter, Grapple-Reaktion), CreatureRig (Tier-Koerper aus
+                            facettierten Brocken + prozedurale Animation: Beine/Kopf/Fluegel), MomentumShot (Fernkampf-
                             Projektil, nimmt Momentum), BigMonster (extends TrainingGiant: Alpha/Boss mit
-                            Ruestungszonen, Ruf + Aura, Jagd, Schlag, Rueckzug/Ruhe), Ecosystem (Welt-Zustand:
+                            Ruestungszonen, Ruf + Aura, Jagd, Schlag, Rueckzug/Ruhe), GiantRig (Riesen-Animation:
+                            Gang, Ausholen/Schlag, Schrei/In-sich-Gehen, Ruhe; Hitboxen bleiben), Ecosystem (Welt-Zustand:
                             Population, Besiedlung je Zone, Boss-Freischaltung, Essenz, ruhende Monster)
   test_arena.gd             Geschlossene Greybox-Hoehle (MultiMesh je Form, ein StaticBody3D),
                             Stalagmiten/Stalaktiten/Mega-Saeulen, 3 Elementar-Riesen

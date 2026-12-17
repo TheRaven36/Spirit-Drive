@@ -83,20 +83,6 @@ const BAR_GAP := 0.5
 ## Luft-Beschuss: Hoehe ueber dem Ziel und Kreis-Radius (liegt im RANGED_BAND).
 const AIR_HEIGHT := 10.0
 const AIR_ORBIT := 14.0
-## Koerper aus facettierten Brocken statt Kasten/Kugel (Einheitsgroesse, body_size skaliert):
-## je Teil [Ausdehnung (Breite, Hoehe, Laenge), Mitte]; vorne = +z. Neutral: Leib + Kopf; Rudel: Leib,
-## Kopf, Rueckenstacheln; Flieger: schlanker Leib + zwei flache Fluegel.
-const BODY_PARTS := {
-	"neutral": [[Vector3(0.8, 0.75, 1.2), Vector3.ZERO], [Vector3(0.45, 0.4, 0.55), Vector3(0, 0.2, 0.65)]],
-	"pack": [[Vector3(0.9, 0.8, 1.1), Vector3.ZERO], [Vector3(0.5, 0.45, 0.5), Vector3(0, 0.15, 0.6)],
-			[Vector3(0.14, 0.5, 0.14), Vector3(0, 0.45, 0.1)], [Vector3(0.12, 0.4, 0.12), Vector3(0, 0.42, -0.25)]],
-	"flyer": [[Vector3(0.4, 0.35, 1.1), Vector3.ZERO], [Vector3(0.9, 0.08, 0.6), Vector3(0.55, 0.05, 0)],
-			[Vector3(0.9, 0.08, 0.6), Vector3(-0.55, 0.05, 0)]],
-}
-const BODY_SEGMENTS := 7
-const BODY_ROUGHNESS := 0.25
-## Hoehe des Einheits-Brockens (OrganicMesh.boulder: Hoehe = 1,4 x Radius, Radius 0.5).
-const BOULDER_HEIGHT := 0.7
 
 @export var data: CreatureData
 
@@ -125,10 +111,8 @@ var _dive_left := 0.0
 var _dive_dir := Vector3.ZERO
 var _stun_t := 0.0
 var _mat: StandardMaterial3D
-var _visual: MeshInstance3D
+var _visual: CreatureRig
 var _bar: HealthBar3D
-
-static var _bodies := {}
 
 
 ## Neues Tier aus Daten an pos (global, erst nach add_child gesetzt).
@@ -164,11 +148,7 @@ func _build_body() -> void:
 	_mat.albedo_color = data.color.darkened(0.3) if not is_neutral() else data.color
 	_mat.emission_enabled = not is_neutral()
 	_mat.emission = data.color
-	_visual = MeshInstance3D.new()
-	_visual.mesh = _body_mesh(_body_kind())
-	_visual.scale = Vector3.ONE * s
-	_visual.material_override = _mat
-	_visual.position.y = s * 0.5
+	_visual = CreatureRig.create(_body_kind(), _mat, s)
 	add_child(_visual)
 	if not is_neutral():
 		var lp := LockPoint.new()
@@ -178,24 +158,11 @@ func _build_body() -> void:
 		cs.add_child(lp)
 
 
+## Koerperbau fuer den CreatureRig.
 func _body_kind() -> String:
 	if is_neutral():
 		return "neutral"
 	return "flyer" if is_flying() else "pack"
-
-
-## Koerper aus facettierten Brocken (je Art einmal gebaut, von allen Tieren geteilt).
-static func _body_mesh(kind: String) -> ArrayMesh:
-	if not _bodies.has(kind):
-		var parts := []
-		var shapes: Array = BODY_PARTS[kind]
-		for i in shapes.size():
-			var extent: Vector3 = shapes[i][0]
-			var mesh := OrganicMesh.boulder(0.5, BODY_ROUGHNESS, 20 + i, Color.WHITE, BODY_SEGMENTS)
-			var xf := Transform3D(Basis.from_scale(Vector3(extent.x, extent.y / BOULDER_HEIGHT, extent.z)), shapes[i][1])
-			parts.append([mesh, xf])
-		_bodies[kind] = OrganicMesh.merged(parts)
-	return _bodies[kind]
 
 
 ## Lebensbalken ueber dem Koerper; neutrale Tiere zeigen ihn erst nach dem ersten Treffer.
@@ -237,6 +204,7 @@ func take_hit(damage: float, dir: Vector3, source: Node) -> void:
 	_bar.set_ratio(hp / max_hp)
 	_bar.visible = true
 	_flash = FLASH_TIME
+	_visual.hit()
 	velocity += Vector3(dir.x, 0.0, dir.z).normalized() * KNOCKBACK
 	if hp <= 0.0:
 		_die(source)
@@ -317,6 +285,15 @@ func _process(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if flat.length() > 0.5:
 		_visual.rotation.y = atan2(flat.x, flat.z)
+	_visual.animate(delta, velocity, _rig_mode(), _telegraph_t >= 0.0)
+
+
+func _rig_mode() -> CreatureRig.Mode:
+	if is_flying():
+		if is_stunned():
+			return CreatureRig.Mode.DOWN
+		return CreatureRig.Mode.DIVE if is_diving() else CreatureRig.Mode.FLY
+	return CreatureRig.Mode.CLING if is_clinging() else CreatureRig.Mode.WALK
 
 
 # --- Neutral --------------------------------------------------------------------
@@ -406,6 +383,7 @@ func _fight_melee(delta: float) -> void:
 	_brake(delta)
 	if _melee_t <= 0.0:
 		_melee_t = MELEE_COOLDOWN
+		_visual.bite()
 		hurt_guardian(target, data.attack_damage)
 
 

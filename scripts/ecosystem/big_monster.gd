@@ -17,6 +17,8 @@ extends TrainingGiant
 ## Rueckzug        Unter RETREAT_RATIO HP: zum retreat_point (Ecosystem: Ausbuchtung im Revier oder Grenze
 ##                 Richtung naechster Schlafzone). Mit retreat_sector verlaesst es die Zone (retreated),
 ##                 sonst ruht es dort und regeneriert bis REST_HEAL_TO.
+## Animation      GiantRig: Gang, Ausholen + Niederschmettern, Schrei/In-sich-Gehen, Ruhe, Treffer-Zucken
+##                 (nur die Optik der Teile, Hitboxen bleiben stehen).
 
 signal fight_started
 signal call_started(style: CreatureData.CallStyle)
@@ -81,6 +83,9 @@ var _hunt_cd := HUNT_INTERVAL * 0.5
 var _prey: Creature
 var _has_retreated := false
 var _aura: OmniLight3D
+var _rig: GiantRig
+## Gehtempo dieses Physik-Takts (fuer den Gang im Rig).
+var _walk_speed := 0.0
 
 
 static func create(d: CreatureData) -> BigMonster:
@@ -111,6 +116,7 @@ func _ready() -> void:
 	_aura.light_energy = 0.0
 	_aura.position.y = height() * 0.6
 	add_child(_aura)
+	_rig = GiantRig.create(self)
 
 
 func is_boss() -> bool:
@@ -208,6 +214,7 @@ func take_hit(damage: float, _dir: Vector3, source: Node) -> void:
 	last_point = zone
 	_flash = FLASH_TIME
 	_dmg_show = DMG_SHOW_TIME
+	_rig.hit()
 	if hp <= 0.0:
 		_defeat()
 		return
@@ -247,6 +254,7 @@ func _physics_process(delta: float) -> void:
 	_call_cd = maxf(_call_cd - delta, 0.0)
 	_slam_cd = maxf(_slam_cd - delta, 0.0)
 	_hunt_cd = maxf(_hunt_cd - delta, 0.0)
+	_walk_speed = 0.0
 	match state:
 		State.IDLE: _think_idle(delta)
 		State.HUNT: _think_hunt(delta)
@@ -453,8 +461,10 @@ func _walk_to(p: Vector3, speed: float, delta: float) -> void:
 	var to := Vector3(p.x - global_position.x, 0.0, p.z - global_position.z)
 	if to.length() < 0.01:
 		return
-	global_position += to.normalized() * minf(speed * delta, to.length())
+	var step := minf(speed * delta, to.length())
+	global_position += to.normalized() * step
 	rotation.y = atan2(to.x, to.z)
+	_walk_speed = step / delta
 
 
 func _flat_dist(p: Vector3) -> float:
@@ -477,6 +487,24 @@ func _process(delta: float) -> void:
 		k = 1.0 - _channel_t / maxf(data.call_channel_time, 0.01)
 	_mat.emission_energy_multiplier = lerpf(GLOW_ENERGY, AURA_PEAK, k)
 	_aura.light_energy = AURA_LIGHT * k
+	_animate_rig(delta)
+
+
+## Pose aus dem Zustand: Ausholen zum Schlag, Ruf (Schrei/In-sich-Gehen), Ruhe; sonst Gang/Atmen.
+func _animate_rig(delta: float) -> void:
+	var pose := GiantRig.Pose.IDLE
+	var progress := 0.0
+	match state:
+		State.SLAM:
+			pose = GiantRig.Pose.SLAM
+			progress = 1.0 - _slam_t / SLAM_WINDUP
+		State.CALLING:
+			var roar := data.call_style == CreatureData.CallStyle.ROAR
+			pose = GiantRig.Pose.ROAR if roar else GiantRig.Pose.MEDITATE
+			progress = 1.0 - _channel_t / maxf(data.call_channel_time, 0.01)
+		State.REST:
+			pose = GiantRig.Pose.REST
+	_rig.animate(delta, _walk_speed, pose, progress)
 
 
 func _update_label() -> void:

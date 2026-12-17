@@ -26,6 +26,7 @@ func _initialize() -> void:
 func _run() -> void:
 	cat = FaunaCatalog.load_default()
 	_test_catalog()
+	_test_rig()
 	await _test_neutral_drops()
 	await _test_neutral_flee()
 	await _test_harass()
@@ -67,6 +68,26 @@ func _test_catalog() -> void:
 	var items_known := cat.creatures.all(func(c: CreatureData) -> bool:
 			return Array(c.loot).all(func(i: String) -> bool: return GuardianProgress.ITEMS.has(i)))
 	_check(items_known, "aller Loot ist ein bekannter Gegenstand (Rucksack/Truhe)")
+
+
+# --- Animation ------------------------------------------------------------------------
+func _test_rig() -> void:
+	print("Animation: Gang, Stand, Telegraph, Biss")
+	var rig := CreatureRig.create("pack", StandardMaterial3D.new(), 1.0)
+	for i in 10:
+		rig.animate(0.05, Vector3(3, 0, 0), CreatureRig.Mode.WALK, false)
+	var legs := rig._legs
+	_check(legs.size() == 4 and absf(legs[0].rotation.x) > 0.1, "Beine schwingen im Gang")
+	_check(is_equal_approx(legs[0].rotation.x, legs[3].rotation.x) and is_equal_approx(legs[0].rotation.x, -legs[1].rotation.x),
+			"diagonale Beinpaare gegengleich")
+	for i in 10:
+		rig.animate(0.05, Vector3.ZERO, CreatureRig.Mode.WALK, true)
+	_check(legs[0].rotation.x == 0.0 and rig._head.rotation.x < -CreatureRig.REAR * 0.8, "Telegraph im Stand: Kopf hoch gereckt")
+	rig.bite()
+	for i in 3:
+		rig.animate(0.05, Vector3.ZERO, CreatureRig.Mode.WALK, false)
+	_check(rig._head.rotation.x > 0.0, "Biss: Kopf stoesst vor")
+	rig.free()
 
 
 # --- Neutral --------------------------------------------------------------------------
@@ -112,6 +133,8 @@ func _test_harass() -> void:
 	var pack := _spawn(cat.get_creature(&"felskraller"), Vector3.ZERO)
 	await _frames(20)
 	_check(pack.state == Creature.State.HARASS, "geht auf das neutrale Tier zu")
+	var legs: Array[MeshInstance3D] = (pack.get_node("Body") as CreatureRig)._legs
+	_check(await _wait_until(func() -> bool: return absf(legs[0].rotation.x) > 0.1, 30), "Beine laufen im Gang mit")
 	var fled := await _wait_until(func() -> bool: return grazer.state == Creature.State.FLEE, 180)
 	await _frames(60)
 	_check(grazer.is_alive() and grazer.hp == grazer.max_hp, "kein Schaden – das Reissen bleibt den Alphas")

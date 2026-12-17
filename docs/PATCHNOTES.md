@@ -4,6 +4,32 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-17 – Tiere und Riesen animiert
+- **Tiere (neu `CreatureRig`):** Kopf, Beine und Flügel sind eigene Glieder an Gelenken und werden prozedural
+  bewegt wie beim Guardian. Die Hitbox bleibt unverändert.
+  - Laufen: Die Beine schwingen diagonal im Takt des Tempos, der Leib wippt und schaukelt.
+  - Stehen: Das Tier atmet und senkt den Kopf zum Grasen.
+  - Angriff: Vor dem Schuss reckt das Tier den Kopf hoch (Telegraph), beim Biss stößt der Kopf vor.
+  - Wandklammern: Der Leib steht steil an der Wand.
+  - Treffer: Der Körper staucht kurz zusammen.
+- **Flieger:**
+  - Flug: Flügelschlag, die Nase folgt der Flugbahn.
+  - Telegraph: Die Flügel sind hoch gespannt.
+  - Sturzflug: Die Flügel sind angelegt, die Nase zeigt nach unten.
+  - Abgestürzt und betäubt: Der Flieger liegt auf der Seite, die Flügel hängen.
+- **Riesen, Alphas und Bosse (neu `GiantRig`):** Nur die Optik der Körperteile dreht um Hüfte, Schultern und
+  Hals. Hitboxen und Lock-Punkte bleiben stehen.
+  - Gehen: Die Beine schreiten, die Arme pendeln gegengleich, der Oberkörper wippt. Im Stand atmet er.
+  - Schlag: Beim Ausholen gehen beide Arme über den Kopf, danach schmettert er sie mit Vorbeugen nieder.
+  - Ruf: Beim Schrei breitet er die Arme weit aus und wirft den Kopf in den Nacken. Beim In-sich-Gehen hält
+    er die Arme vor sich und senkt den Kopf.
+  - Ruhe: Er steht vorgebeugt, der Kopf hängt.
+  - Treffer: Der Oberkörper weicht kurz zurück.
+- **Tests:** fauna_test, flying_enemy_test und big_monster_test prüfen die Animation.
+  - Tiere: Beine diagonal gegengleich, Kopf beim Telegraph und Biss.
+  - Flieger: Flügel bei Schlag, Telegraph, Sturz und Absturz.
+  - Riesen: Arme beim Ausholen über dem Kopf, die Hitbox bewegt sich nicht.
+
 ### 2026-12-17 – Optik nachgeschärft: Facetten, Bäume, Tiere, Riesen, Mauerwerk
 - **Echte Facetten:** Organische Formen (Felsbogen, Hand, Findlinge, Felsbrocken, Bäume, Beute) waren trotz
   „facettiert“ weich schattiert: `generate_normals` hat die Kanten wieder geglättet. Jetzt bekommt jede

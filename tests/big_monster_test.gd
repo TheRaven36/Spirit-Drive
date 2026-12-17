@@ -201,6 +201,11 @@ func _test_slam() -> void:
 	g.health.reset()
 	var telegraph := await _wait_until(func() -> bool: return m.state == BigMonster.State.SLAM, 120)
 	_check(telegraph and m._label.text.contains("HOLT AUS"), "holt sichtbar aus (Telegraph)")
+	var arm := m.get_node("ArmL") as Node3D
+	var shape := m.get_node("Shape_ArmL") as Node3D
+	var shape_pos := shape.position
+	var raised := await _wait_until(func() -> bool: return arm.position.y > shape.position.y + 2.0, 60)
+	_check(raised and shape.position == shape_pos, "Arme gehen ueber den Kopf, Hitbox bleibt stehen")
 	var hit := await _wait_until(func() -> bool: return g.health.hp < g.health.max_hp, 120)
 	_check(hit, "Schlag trifft den Guardian in Reichweite")
 	g.health.hp = 1.0

@@ -27,6 +27,7 @@ func _run() -> void:
 	cat = FaunaCatalog.load_default()
 	_test_catalog()
 	_test_world_spread()
+	_test_rig()
 	await _test_hover()
 	await _test_air_ranged()
 	await _test_dive_hit()
@@ -71,6 +72,28 @@ func _test_world_spread() -> void:
 
 
 # --- Verhalten ----------------------------------------------------------------------------
+func _test_rig() -> void:
+	print("Animation: Fluegelschlag, Telegraph, Sturz, Absturz")
+	var rig := CreatureRig.create("flyer", StandardMaterial3D.new(), 1.0)
+	var wings := rig._wings
+	var lifts: Array[float] = []
+	for i in 20:
+		rig.animate(0.03, Vector3(4, 0, 0), CreatureRig.Mode.FLY, false)
+		lifts.append(wings[0].rotation.z)
+	_check(lifts.max() - lifts.min() > 0.6 and is_equal_approx(wings[0].rotation.z, -wings[1].rotation.z),
+			"Fluegel schlagen spiegelgleich (%.2f rad Hub)" % (lifts.max() - lifts.min()))
+	for i in 20:
+		rig.animate(0.03, Vector3(4, 0, 0), CreatureRig.Mode.FLY, true)
+	_check(wings[0].rotation.z > CreatureRig.WING_RAISE * 0.9, "Telegraph: Fluegel hoch gespannt")
+	for i in 20:
+		rig.animate(0.03, Vector3(2, -20, 0), CreatureRig.Mode.DIVE, false)
+	_check(wings[0].rotation.y > CreatureRig.WING_FOLD.y * 0.9 and rig.rotation.x > 0.8, "Sturzflug: Fluegel angelegt, Nase runter")
+	for i in 30:
+		rig.animate(0.03, Vector3.ZERO, CreatureRig.Mode.DOWN, false)
+	_check(rig.rotation.z > CreatureRig.DOWN_ROLL * 0.9 and wings[0].rotation.z < 0.0, "betaeubt: auf der Seite, Fluegel haengen")
+	rig.free()
+
+
 func _test_hover() -> void:
 	print("Schweben in Flughoehe")
 	await _new_stage()
