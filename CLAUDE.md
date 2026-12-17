@@ -46,10 +46,13 @@ scripts/
   world/                    Peninsula (statische Landzunge: gebackene Hoehenkarte (R Hoehe, G Flussufer) +
                             HeightMapShape3D, Plateau, Hals, Festland, Steilkueste mit Rinnen/Zacken + Felsbrocken,
                             Osthang, maeandernder Fluss in flacher Mulde, Meer, Decke; height_at/ground_point),
-                            Cathedral (fest auf dem Plateau: Schiff mit Pfeilern/Spitzboegen, Seitenschiffe,
-                            Strebebogen, Daecher (verbrannte Joche offen), Fassade + Tuerme, Fensterrose, Truemmer),
-                            RockArch (organischer Felsarm: verankerter Fuss, Stuetzwurzel, Hand mit gegliederten
-                            Krallen-Fingern ueber dem Dach), OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh), BoxCluster (Quader-Cluster als ein
+                            Cathedral (gotische Ruine im Kessel des Bergs: Buendelpfeiler, Spitzboegen aus Kreisboegen,
+                            Triforium, Obergaden mit Masswerk, Kreuzrippen, Strebewerk mit Fialen, Querhaus, Chorhaupt,
+                            Fassade mit Portal/Koenigsgalerie/Rose, Tuerme mit Helm; eingestuerzter Abschnitt = nur
+                            Pfeiler, verbrannte Joche, gebrochene Tuerme; Masswerk nur Optik),
+                            Mountain (Berg als Hufeisen um die Kathedrale: Dichtefeld aus Grat + Koerpern, Ueberhang mit
+                            Zapfen ueber dem Dach, Tunnel; offline per Surface Nets gebacken, Trimesh-Kollision, solid()),
+                            OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh, Surface Nets), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Zuflucht-Ruinen), ZoneProps (Baeume/Felsen/Saeulenstuempfe je Zone
                             als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
                             Rueckzugsplaetze, Bann; LOOP_THEMES, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
@@ -93,6 +96,7 @@ data/world/                 cathedral_world.tres (11 Zonen der Landzunge + Ueber
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger inkl. Riesenlibelle, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/build_peninsula.gd)
+assets/world/mountain_mesh.res     Gebackenes Berg-Mesh (tools/build_mountain.gd)
 assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen), terrain (Gelaende: Gras/Fels/Sand
                             per Hoehenkarte, Fels triplanar, Bump-Relief, nasse Flussufer), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
@@ -102,11 +106,13 @@ assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrt
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)
 tools/build_peninsula.gd    Backt die Hoehenkarte der Landzunge (nach jeder Aenderung an Peninsula-Formen/FLATS)
+tools/build_mountain.gd     Backt das Berg-Mesh (nach jeder Aenderung an Mountain-Konstanten)
 tests/movement_smoke_test.gd  Headless-Smoke-Test (Exit-Code 0 = ok)
 tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
-tests/world_test.gd           Landzunge: Kathedrale + Felsbogen genau einmal fest, verankert, keine Kasten-Raeume,
+tests/world_test.gd           Landzunge: Kathedrale + Berg genau einmal fest, verankert, Ueberhang/Zapfen/Tunnel,
+                            kein Fels in Spawns/Fusswegen, keine Kasten-Raeume,
                             Zonen-Graph, begehbare Uebergaenge, Sichtlinien, Zonenwechsel <= 200 ms, Hysterese,
                             Bann, Rettung, Tiere auf dem Boden
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)

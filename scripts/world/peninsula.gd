@@ -2,12 +2,12 @@ class_name Peninsula
 extends Node3D
 ## Die Welt als EINE zusammenhaengende Landzunge (keine Kasten-Areale): Festland im Sueden (Zuflucht,
 ## Wald, Grenzgebirge), ein Hals als Hoehenruecken hinauf aufs erhoehte Plateau mit der Kathedrale,
-## Steilklippen im Westen (Fuss des Felsbogens), im Osten ein langer, natuerlich geneigter Hang hinab zum
+## Steilklippen im Westen (Fuss des Westgrats), im Osten ein langer, natuerlich geneigter Hang hinab zum
 ## Fluss, der vom Festland ueber einen Wasserfall ins Tal faellt und im Nordosten im Muendungssumpf ins
 ## Meer laeuft; Strand an der Nordspitze. Ringsum offenes Meer bis zum Horizont.
 ##
-## Alles hat EINE feste Weltposition (CATHEDRAL_SITE, RockArch): Richtung, Abstand und Perspektive zu
-## Kathedrale und Felsbogen sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
+## Alles hat EINE feste Weltposition (CATHEDRAL_SITE, Mountain): Richtung, Abstand und Perspektive zu
+## Kathedrale und Berg sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
 ##
 ## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd nach HEIGHT_PATH
 ##   gebacken (RES x RES; R = Hoehe, G = Flussufer fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
@@ -29,7 +29,7 @@ const SEA_FLOOR := -30.0
 const PLATEAU := 72.0
 const MAINLAND := 42.0
 ## Obergrenze fuer Flug und Schwung (unsichtbare Decke).
-const CEILING := 420.0
+const CEILING := 520.0
 ## Plateau-Kanten (x West/Ost) je z (Norden = -z): dazwischen das Plateau, westlich Steilklippe,
 ## oestlich der lange Hang zum Fluss; Abstand der Plateau-Spitze im Norden zum Strand.
 const EDGE_Z: PackedFloat32Array = [-430, -380, -300, 60, 180, 380, 420]
@@ -88,7 +88,7 @@ const FLATS := [
 	[Vector2(420, -230), Vector2(420, -230), 22.0, 1.2],
 ]
 ## Kathedrale: feste Weltposition (Mitte des Schiffs am Boden), Portal nach Sueden (+z).
-const CATHEDRAL_SITE := Vector3(0, PLATEAU, -150)
+const CATHEDRAL_SITE := Vector3(0, PLATEAU, -170)
 
 ## Terrain-Farben (gedaempft): Gras/Moos auf Flaechen, Fels an Haengen, Sand/Schlamm am Wasser.
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
@@ -117,9 +117,9 @@ func _ready() -> void:
 	cathedral.name = "Cathedral"
 	cathedral.position = CATHEDRAL_SITE
 	add_child(cathedral)
-	var arch := RockArch.new()
-	arch.name = "RockArch"
-	add_child(arch)
+	var mountain := Mountain.new()
+	mountain.name = "Mountain"
+	add_child(mountain)
 
 
 # --- Hoehen -----------------------------------------------------------------------------

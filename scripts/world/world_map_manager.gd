@@ -3,7 +3,7 @@ extends Node
 ## Laufzeit-Seite der Weltkarte (ein Knoten in world.tscn, kein Singleton -> coop-tauglich:
 ## alle Guardians teilen sich den Welt-Zustand dieses Knotens).
 ##
-## Eine durchgehende Welt statt Kasten-Areale: Gelaende, Meer, Fluss, Kathedrale und Felsbogen
+## Eine durchgehende Welt statt Kasten-Areale: Gelaende, Meer, Fluss, Kathedrale und Berg
 ##   (Peninsula) stehen immer und ueberall gleich da – leichte Fernsicht ohne Physik-/KI-Kosten ausser
 ##   ihrer statischen Kollision. Zonen sind nur Territorien darauf: zone_at() = naechster Zonen-Anker.
 ## Zonen-Streaming: die Zone jedes Guardians + ihre Nachbarn (Graph) sind AKTIV – ein Knoten "Zone_<id>"
@@ -257,8 +257,8 @@ func _spot_ok(p: Vector3, taken: Array[Vector3]) -> bool:
 	if p.y < Peninsula.SEA_LEVEL + 0.5 or taken.any(func(t: Vector3) -> bool: return t.distance_to(p) < SPOT_GAP):
 		return false
 	var slope := absf(ground_point(p + Vector3.RIGHT).y - p.y) + absf(ground_point(p + Vector3.BACK).y - p.y)
-	if slope > SPOT_SLOPE:
-		return false
+	if slope > SPOT_SLOPE or (_peninsula != null and Mountain.solid(p + Vector3.UP * 2.0)):
+		return false  # zu steil oder im Berg (die Kugel-Abfrage erkennt das Innere der Trimesh nicht)
 	var probe := PhysicsShapeQueryParameters3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = 1.5

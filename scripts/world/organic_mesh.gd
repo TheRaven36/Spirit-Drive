@@ -1,7 +1,7 @@
 class_name OrganicMesh
 extends RefCounted
-## Organische Formen statt Quader-Ketten: Roehre entlang einer Linie (Felsbogen, Wurzeln, Staemme, Aeste)
-## und Findling (verbeulte Kugel). Die Oberflaeche ist mit 3D-Rauschen verformt und facettiert (Fels, Rinde); Vertex-
+## Organische Formen statt Quader-Ketten: Roehre entlang einer Linie (Wurzeln, Staemme, Aeste), Findling
+## (verbeulte Kugel) und Surface Nets (Oberflaeche eines Dichtefelds, z. B. der Berg). Die Oberflaeche ist mit 3D-Rauschen verformt und facettiert (Fels, Rinde); Vertex-
 ## Farbe Alpha 0 = Naturstein/Holz im world_stone-Shader (keine Fugen), RGB = Toenung.
 ## Kollision: Mesh.create_trimesh_shape() (statisch) bzw. eine Kugel/Kapsel beim Aufrufer.
 
@@ -77,6 +77,93 @@ static func merged(parts: Array) -> ArrayMesh:
 	for part: Array in parts:
 		st.append_from(part[0], 0, part[1])
 	return _faceted(st)
+
+
+## Oberflaeche eines Dichtefelds (negativ = innen) als facettiertes Mesh: Surface Nets – je Zelle mit
+## Vorzeichenwechsel ein Punkt (Mittel der Kanten-Schnitte), je geschnittener Gitterkante ein Viereck aus
+## den vier anliegenden Zellen. values: x am schnellsten, dann y, dann z; dims = Punkte je Achse.
+## Am Gitterrand bleibt die Flaeche offen (dort liegt sie unter Gelaende/Meeresgrund).
+## Flache Indizes statt Vektoren: das Gitter hat ~1 Mio. Punkte, nur ein paar Prozent liegen an der Flaeche.
+static func surface_nets(values: PackedFloat32Array, dims: Vector3i, origin: Vector3, step: float, tint: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color(tint, 0.0))
+	var cells := _net_vertices(st, values, dims, origin, step)
+	_net_quads(st, values, dims, cells)
+	return _faceted(st)
+
+
+## Zell-Punkte; Rueckgabe: Vertex-Index je Zelle (Index der Zell-Ecke mit kleinsten Koordinaten, -1 = keiner).
+static func _net_vertices(st: SurfaceTool, values: PackedFloat32Array, dims: Vector3i, origin: Vector3, step: float) -> PackedInt32Array:
+	var sy := dims.x
+	var sz := dims.x * dims.y
+	var corners := PackedInt32Array([0, 1, sy, sy + 1, sz, sz + 1, sz + sy, sz + sy + 1])
+	var cells := PackedInt32Array()
+	cells.resize(values.size())
+	cells.fill(-1)
+	var count := 0
+	for k in dims.z - 1:
+		for j in dims.y - 1:
+			var row := j * sy + k * sz
+			for i in dims.x - 1:
+				var base := row + i
+				var inside := 0
+				for o in corners:
+					if values[base + o] < 0.0:
+						inside += 1
+				if inside == 0 or inside == 8:
+					continue
+				st.add_vertex(origin + (Vector3(i, j, k) + _net_offset(values, base, corners)) * step)
+				cells[base] = count
+				count += 1
+	return cells
+
+
+## Mittel der Schnittpunkte auf den 12 Zellkanten (lokal 0..1); Ecke n = (n & 1, n >> 1 & 1, n >> 2 & 1).
+static func _net_offset(values: PackedFloat32Array, base: int, corners: PackedInt32Array) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for a in 8:
+		var va := values[base + corners[a]]
+		for bit: int in [1, 2, 4]:
+			if a & bit:
+				continue
+			var vb := values[base + corners[a | bit]]
+			if (va < 0.0) == (vb < 0.0):
+				continue
+			var t := va / (va - vb)
+			var pa := Vector3(a & 1, (a >> 1) & 1, (a >> 2) & 1)
+			sum += pa + Vector3(bit & 1, (bit >> 1) & 1, (bit >> 2) & 1) * t
+			n += 1
+	return sum / n
+
+
+## Je Gitterkante mit Vorzeichenwechsel ein Viereck (Vorderseite nach aussen = zur positiven Dichte).
+static func _net_quads(st: SurfaceTool, values: PackedFloat32Array, dims: Vector3i, cells: PackedInt32Array) -> void:
+	var stride := PackedInt32Array([1, dims.x, dims.x * dims.y])
+	var n := values.size()
+	for p in n:
+		var neg := values[p] < 0.0
+		for a in 3:
+			var q := p + stride[a]
+			if q < n and (values[q] < 0.0) != neg:
+				_net_quad(st, cells, dims, stride, p, a, neg)
+
+
+## Viereck aus den vier Zellen um die Kante p -> p + Achse a; Ebene aus u und w (zyklisch x -> y -> z,
+## damit die Normale stimmt). Kanten am Gitterrand (Zellen fehlen) bleiben offen.
+static func _net_quad(st: SurfaceTool, cells: PackedInt32Array, dims: Vector3i, stride: PackedInt32Array,
+		p: int, a: int, neg: bool) -> void:
+	var at := Vector3i(p % dims.x, (p / dims.x) % dims.y, p / stride[2])
+	var u := (a + 1) % 3
+	var w := (a + 2) % 3
+	if at[a] >= dims[a] - 1 or at[u] == 0 or at[w] == 0 or at[u] >= dims[u] - 1 or at[w] >= dims[w] - 1:
+		return
+	var ids := PackedInt32Array([cells[p - stride[u] - stride[w]], cells[p - stride[u]], cells[p], cells[p - stride[w]]])
+	if not neg:
+		ids.reverse()
+	for t: int in [0, 1, 2, 0, 2, 3]:
+		st.add_index(ids[t])
 
 
 ## Flaechige Normalen (jede Dreiecksflaeche eine Facette): stilisierter, kantiger Fels statt Wurst.

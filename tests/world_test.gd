@@ -1,7 +1,8 @@
 extends SceneTree
-## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Felsbogen genau
-## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Bogen im Boden verankert,
-## Hand ueber dem Dach, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken, Zonen-Graph +
+## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Berg genau
+## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Berg im Boden verankert,
+## Ueberhang ueber dem Dach, Zapfen in Hakenreichweite, Tunnel zum Durchschwingen, kein Fels in Lagern
+## und Fusswegen, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken, Zonen-Graph +
 ## Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im Budget),
 ## Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
 ## Aufruf: godot --headless --path . --script res://tests/world_test.gd
@@ -13,6 +14,11 @@ const BUILD_MS := 25.0
 ## Zu Fuss: max. Steigung (Hoehe je m) zwischen zwei Proben, Probenabstand (m).
 const MAX_SLOPE := 1.0
 const PROBE_STEP := 4.0
+## Berg: Abstand Ueberhang -> First (Schwungraum, m), Tunnel-Freiraum (Anteil des Radius), Anteil der
+## Tunnel-Proben mit Fels darueber (Tunnel statt Graben).
+const OVERHANG_GAP := 40.0
+const TUNNEL_FREE := 0.5
+const TUNNEL_ROOFED := 0.3
 ## Rundgang (Zonen in Lauf-Reihenfolge).
 const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"arc", &"north", &"nave",
 		&"descent", &"river", &"hq", &"forest"]
@@ -38,7 +44,7 @@ func _run() -> void:
 	await _frames(10)
 
 	_test_landmarks()
-	_test_arch_anchored()
+	_test_mountain()
 	_test_no_box_rooms()
 	_test_graph()
 	_test_on_foot_links()
@@ -58,8 +64,8 @@ func _run() -> void:
 func _test_landmarks() -> void:
 	print("Feste Landmarken")
 	var cathedrals := world.find_children("*", "Cathedral", true, false)
-	var arches := world.find_children("*", "RockArch", true, false)
-	_check(cathedrals.size() == 1 and arches.size() == 1, "genau eine Kathedrale und ein Felsbogen in der Welt")
+	var mountains := world.find_children("*", "Mountain", true, false)
+	_check(cathedrals.size() == 1 and mountains.size() == 1, "genau eine Kathedrale und ein Berg in der Welt")
 	var c := cathedrals[0] as Cathedral
 	_check(c.global_position == Peninsula.CATHEDRAL_SITE and c.get_parent() == pen,
 			"Kathedrale fest bei %s, Teil der statischen Welt (nicht einer Zone)" % str(Peninsula.CATHEDRAL_SITE))
@@ -71,19 +77,55 @@ func _test_landmarks() -> void:
 			"monumental: Schiff %.0f m, Pfeiler %.0f m, Turm %.0f m (Guardian ~1,8 m)" % [nave_len, Cathedral.PILLAR.y, Cathedral.TOWER.y])
 
 
-func _test_arch_anchored() -> void:
-	print("Felsbogen verankert")
-	var foot := RockArch.SPINE[0]
-	_check(foot.y < pen.height_at(foot.x, foot.z) - 5.0, "Fuss steckt im Boden/Wasser (y %.0f)" % foot.y)
-	for r: Array in RockArch.ROOTS:
-		var end: Vector3 = r[2]
-		_check(end.y < pen.height_at(end.x, end.z) - 5.0, "Stuetzwurzel endet im Gelaende (y %.0f)" % end.y)
-	var wrist := RockArch.SPINE[-1]
+## Berg: verankert, Ueberhang ueber dem Dach (fest, mit Schwungraum), Zapfen in Hakenreichweite,
+## Tunnel frei und ueberdacht, kein Fels an Spawns/Lagern.
+func _test_mountain() -> void:
+	print("Berg")
+	var m := world.find_children("*", "Mountain", true, false)[0] as Mountain
+	var rock := m.get_node("Rock") as MeshInstance3D
+	_check(rock.get_aabb().position.y < Peninsula.SEA_LEVEL, "Fuss steckt im Boden/Meer (y %.0f)" % rock.get_aabb().position.y)
 	var site := Peninsula.CATHEDRAL_SITE
-	var over := absf(wrist.x - site.x) < Cathedral.AISLE_X * 2.0 and absf(wrist.z - site.z) < Cathedral.HALF_LEN
-	_check(over and wrist.y > site.y + Cathedral.RIDGE, "Hand ragt ueber die Kathedrale (ueber dem First)")
-	var hit := _ray(wrist + Vector3.UP * 60.0, wrist)
-	_check(not hit.is_empty() and _owner_of(hit.collider) is RockArch, "Hand ist fest (Kollision fuer Haken)")
+	var roof := site + Vector3(0, Cathedral.RIDGE + 1.0, Cathedral.transept_z())
+	var hit := _ray(roof, Vector3(roof.x, Peninsula.CEILING, roof.z))
+	_check(not hit.is_empty() and _owner_of(hit.collider) is Mountain and hit.position.y > roof.y + OVERHANG_GAP,
+			"Ueberhang ruht ueber der Vierung (fest, %.0f m ueber dem First)" % (hit.get("position", roof).y - roof.y))
+	var reach := g.grapple_range
+	for b: Array in Mountain.BODIES.slice(3):
+		var tip: Vector4 = b[0][-1]
+		_check(tip.y - (site.y + Cathedral.RIDGE) < reach and absf(tip.x - site.x) < Cathedral.TRANSEPT_X,
+				"Zapfen am Dach in Hakenreichweite (Spitze %+.0f m zum First)" % (tip.y - site.y - Cathedral.RIDGE))
+	for t: Array in Mountain.TUNNELS:
+		_check_tunnel(t)
+	for s in wm.map.sectors:
+		var spawn := wm.spawn_point(s.id)
+		_check(not Mountain.solid(spawn) and not Mountain.solid(spawn + Vector3.UP * 4.0), "%s: Spawn nicht im Fels" % s.id)
+
+
+## Tunnel: Mittellinie mit Freiraum (Kugel ohne Fels), ein Teil der Proben mit Fels darueber.
+func _check_tunnel(t: Array) -> void:
+	var free := true
+	var roofed := 0
+	var n := 0
+	for i in t.size() - 1:
+		for s in 8:
+			var c: Vector4 = (t[i] as Vector4).lerp(t[i + 1], s / 8.0)
+			var p := Vector3(c.x, c.y, c.z)
+			n += 1
+			free = free and not Mountain.solid(p) and _sphere_free(p, c.w * TUNNEL_FREE)
+			var up := _ray(p, p + Vector3.UP * 120.0)
+			if not up.is_empty() and _owner_of(up.collider) is Mountain:
+				roofed += 1
+	_check(free and roofed >= n * TUNNEL_ROOFED, "Tunnel ab %s frei (Durchmesser >= %.0f m), %d/%d Proben ueberdacht" % [
+			str(Vector3(t[0].x, t[0].y, t[0].z)), t[0].w * TUNNEL_FREE * 2.0, roofed, n])
+
+
+func _sphere_free(p: Vector3, radius: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = radius
+	q.shape = shape
+	q.transform = Transform3D(Basis(), p)
+	return g.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## Keine Kasten-Raeume: das alte System ist weg, Zonen haben keinen eigenen Boden, ueber den
@@ -96,8 +138,8 @@ func _test_no_box_rooms() -> void:
 	for id in wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id):
 		var a := wm.anchor_point(id) + Vector3(0, 30, 0)
 		var sky := _ray(a, a + Vector3.UP * 300.0)
-		if id == &"nave":
-			continue  # im Kirchenschiff: Gewoelbe und Dach (offene Joche siehe Sichtlinien)
+		if id == &"nave" or id == &"north":
+			continue  # im Kirchenschiff (Gewoelbe, Dach) bzw. im Kessel unter dem Ueberhang
 		_check(sky.is_empty(), "%s: offener Himmel ueber dem Anker" % id)
 
 
@@ -125,34 +167,36 @@ func _test_on_foot_links() -> void:
 		var b := wm.anchor_point(l.to_sector)
 		var worst := 0.0
 		var low := INF
+		var rock := 0
 		var steps := int(a.distance_to(b) / PROBE_STEP)
 		var prev := a
 		for i in range(1, steps + 1):
 			var p := wm.ground_point(a.lerp(b, float(i) / steps))
 			worst = maxf(worst, absf(p.y - prev.y) / Vector2(p.x - prev.x, p.z - prev.z).length())
+			rock += int(Mountain.solid(p + Vector3.UP * 2.0))
 			low = minf(low, p.y)
 			prev = p
 		var name := "%s - %s (%s)" % [l.from_sector, l.to_sector, SectorLink.Kind.keys()[l.kind]]
 		if l.on_foot():
-			_check(worst <= MAX_SLOPE and low > Peninsula.SEA_LEVEL - WorldMapManager.DROWN_DEPTH + 1.0,
-					"%s zu Fuss begehbar (Steigung %.2f, tiefster Punkt %.1f m)" % [name, worst, low])
+			_check(worst <= MAX_SLOPE and low > Peninsula.SEA_LEVEL - WorldMapManager.DROWN_DEPTH + 1.0 and rock == 0,
+					"%s zu Fuss begehbar (Steigung %.2f, tiefster Punkt %.1f m, kein Fels im Weg)" % [name, worst, low])
 		else:
 			_check(worst > MAX_SLOPE or l.kind == SectorLink.Kind.ROCK_RIB, "%s braucht Haken/Sprung (Steigung %.2f)" % [name, worst])
 
 
-## Von jedem Zonen-Spawn aus ist der Felsbogen zu sehen – oder die Kathedrale davor (gleiche Landmarken,
+## Von jedem Zonen-Spawn aus ist der Berg zu sehen – oder die Kathedrale davor (gleiche Landmarken,
 ## gleiche Richtung ueberall; nur Gelaende/Baeume duerfen nicht dazwischen).
 func _test_sight_lines() -> void:
 	print("Sichtlinien")
-	var elbow := RockArch.SPINE[4]
+	var summit := Mountain.SUMMIT
 	for s in wm.map.sectors:
 		if s.id == &"nave" or s.id == &"north":
-			continue  # unter dem Bogen bzw. im Gewoelbe
+			continue  # im Gewoelbe bzw. unter dem Ueberhang
 		var eye := wm.spawn_point(s.id) + Vector3.UP * 1.5
-		var hit := _ray(eye, elbow, _bodies())
+		var hit := _ray(eye, summit, _bodies())
 		var seen := hit.is_empty() or _owner_of(hit.collider) != null
-		_check(seen, "%s: Felsbogen bzw. Kathedrale davor sichtbar (Richtung %s)" % [s.id,
-				str(Vector2(elbow.x - eye.x, elbow.z - eye.z).normalized().snapped(Vector2.ONE * 0.01))])
+		_check(seen, "%s: Berg bzw. Kathedrale davor sichtbar (Richtung %s)" % [s.id,
+				str(Vector2(summit.x - eye.x, summit.z - eye.z).normalized().snapped(Vector2.ONE * 0.01))])
 	await _frames(1)
 
 
@@ -296,7 +340,7 @@ func _ray(from: Vector3, to: Vector3, exclude: Array[RID] = []) -> Dictionary:
 
 
 func _owner_of(n: Node) -> Node:
-	while n != null and not (n is Cathedral or n is RockArch):
+	while n != null and not (n is Cathedral or n is Mountain):
 		n = n.get_parent()
 	return n
 

@@ -4,6 +4,58 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-17 – Berg um die Kathedrale, Kathedrale als gotische Ruine
+- **Berg statt Felsbogen (neu `Mountain`):** Der dünne Felsarm ist weg. Ein Bergmassiv zieht sich wie ein
+  Hufeisen um die Kathedrale:
+  - Westgrat, Nordmassiv mit Gipfelnadeln (fällt im Norden ins Meer) und ein niedrigerer Ostgrat.
+  - Nach Süden zum Portal bleibt der Kessel offen.
+  - Die Wände sind senkrecht zerklüftet (Rinnen, Pfeiler, Beulen) und eignen sich zum Wandlaufen.
+- **Überhang statt Hand:** Eine massive Felsplatte ragt vom Massiv über Chor, Vierung und den eingestürzten
+  Abschnitt. Sie wird von West- und Ostgrat gestützt und liegt etwa 60 m über dem First.
+  - An der Vorderkante hängen vier Felszapfen in Hakenreichweite.
+  - Ein Zapfen reicht bis in das offene Schiff hinab.
+- **Tunnel zum Durchschwingen (Ø etwa 36–48 m):**
+  - Westgalerie: auf Bodenhöhe von der Westflanke in den Kessel.
+  - Meerfenster: vom Kessel durch die Nordwand hinaus über das Meer.
+  - Hochgalerie: durch Überhang und Stützen von Grat zu Grat.
+  - Ostdurchgang: vom Kessel hoch über die Bucht.
+- **Technik:** Der Berg ist ein Dichtefeld (Grat als Höhenfeld, Überhang/Stützen/Zapfen als Körper,
+  3D-Rauschen, ausgeschnittene Tunnel).
+  - `tools/build_mountain.gd` backt daraus offline ein facettiertes Mesh (Surface Nets, etwa 150 000
+    Dreiecke).
+  - Zur Laufzeit wird das Mesh nur geladen und eine Trimesh-Kollision erzeugt.
+  - `Mountain.solid()` prüft Punkte gegen dieselbe Form: Bäume, Felsen, Beute und Erntestellen landen nie im Fels.
+- **Kathedrale neu (etwa 1,5× größer):** Das Schiff ist 270 m lang, die Pfeiler 72 m, der First liegt bei
+  122 m und der Westturm mit Helm bei 250 m.
+  - Bündelpfeiler mit Diensten und Kapitellen, echte Spitzbögen (zwei Kreisbögen).
+  - Dreistufiger Aufriss: Arkaden, Triforium mit Laufgang, Obergaden mit Maßwerk-Lanzetten.
+  - Kreuzrippengewölbe.
+  - Strebepfeiler mit Fialen und je zwei Strebebögen, steile Dächer mit Traufgesims.
+  - Querhaus mit Stirnwand (Portal, Rose, Giebel).
+  - Chorhaupt mit Pfeilerkranz, Umgang und strahlenförmigem Strebewerk.
+  - Fassade mit Archivolten-Portal und Wimperg, Königsgalerie, Fensterrose und Giebel.
+  - Türme mit Eckstreben, Schall-Lanzetten, Fialen und achteckigem Helm mit Krabben.
+- **Ruine:**
+  - Im Schiff ist ein Abschnitt eingestürzt: Gewölbe, Obergaden und Dach fehlen. Es stehen nur noch die
+    Pfeiler, teils gebrochen, mit Bogen- und Rippenstümpfen.
+  - Die Seitenwände sind Mauerreste. Geröll, Pfeilertrommeln und Rippenstücke liegen im Schiff.
+  - Abgebrannte Joche zeigen verkohlte Sparren.
+  - Der Ostturm, der vom Überhang zerschlagene Vierungsturm und der Ost-Querhausarm sind gebrochen.
+  - Vom Chorgewölbe stehen nur noch die Rippen.
+- **Kollision und Optik:** Pfeiler, Bögen, Rippen, Wände, Strebewerk und Dächer haben Kollision.
+  Maßwerk, Dienste, Galerie und Krabben sind nur Optik (zweites MultiMesh).
+- **Welt:**
+  - Die Kathedrale steht 20 m weiter im Kessel.
+  - Windhorst liegt im Kessel hinter dem Chor unter dem Überhang.
+  - Die Wrackbucht liegt auf dem Strand unter der Ostwand.
+  - Die Zone „Felsbogen“ heißt jetzt „Westgrat“.
+  - Die unsichtbare Decke liegt bei 520 m.
+- **Tests (world_test):**
+  - Berg verankert, Überhang fest über der Vierung, Zapfen in Hakenreichweite.
+  - Tunnel frei und überdacht.
+  - Kein Fels an Spawns und auf Fußwegen.
+  - Sichtlinien zum Gipfel.
+
 ### 2026-12-17 – Tiere und Riesen animiert
 - **Tiere (neu `CreatureRig`):** Kopf, Beine und Flügel sind eigene Glieder an Gelenken und werden prozedural
   bewegt wie beim Guardian. Die Hitbox bleibt unverändert.
