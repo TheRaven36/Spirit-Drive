@@ -10,7 +10,7 @@ extends Node3D
 ## Kathedrale und Steilwand sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
 ##
 ## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd nach HEIGHT_PATH
-##   gebacken (RES x RES; R = Hoehe, G = Flussufer fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
+##   gebacken (RES x RES; R = Hoehe, G = Flussufer/Graben fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
 ##   die Hoehen an (kein CPU-Mesh-Bau), Kollision = HeightMapShape3D aus demselben Bild -> Start ohne
 ##   Rechenlast, Sicht und Physik deckungsgleich, Monster haben ueberall Boden.
 ## Wasser (nur Optik, water-Shader): Meer als riesige Flaeche auf SEA_LEVEL, Fluss als Band entlang
@@ -85,7 +85,7 @@ const MAINLAND_EDGE := 400.0
 const FLATS := [
 	[Vector2(0, 395), Vector2(0, 520), 60.0, MAINLAND + 2.0],
 	[Vector2(0, 520), Vector2(0, 790), 125.0, MAINLAND + 2.0],
-	[Vector2(0, -150), Vector2(0, -150), 70.0, PLATEAU],
+	[Vector2(0, -150), Vector2(0, -150), 90.0, PLATEAU],
 	[Vector2(-300, 490), Vector2(-300, 490), 26.0, -1.0],
 	[Vector2(-560, 510), Vector2(-560, 510), 24.0, -1.0],
 	[Vector2(420, -230), Vector2(420, -230), 22.0, 1.2],
@@ -94,6 +94,13 @@ const FLATS := [
 ## zur Landzunge (gedreht), Chor tief in der Felsnische.
 const CATHEDRAL_SITE := Vector3(0, MAINLAND + 2.0, 600)
 const CATHEDRAL_FACING := PI
+## Zuflucht (Expeditionslager): Mitte, Graben als abgerundetes Quadrat (halbe Seite, Eckradius, halbe Breite),
+## Tiefe; an den Toren (Richtung ab Mitte: Hals, Osthang, Nordspitze) bleibt ein Erddamm (halbe Breite).
+const HQ_CENTER := Vector2(0, -150)
+const DITCH := Vector3(84.0, 20.0, 8.0)
+const DITCH_DEPTH := 4.0
+const HQ_GATES: Array[Vector2] = [Vector2(0, 1), Vector2(0.919, 0.394), Vector2(0, -1)]
+const GATE_DAM := 7.0
 
 ## Terrain-Farben (gedaempft): Gras/Moos auf Flaechen, Fels an Haengen, Sand/Schlamm am Wasser.
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
@@ -159,7 +166,7 @@ func ground_point(p: Vector3) -> Vector3:
 
 ## Analytische Hoehe (nur zum Backen): Landzunge, Flusstal, Festland, Flussrinne, Bauplaetze.
 static func height_field(x: float, z: float) -> float:
-	return _flatten(x, z, _carve_river(x, z, _raw(x, z)))
+	return _ditch(x, z, _flatten(x, z, _carve_river(x, z, _raw(x, z))))
 
 
 static func _raw(x: float, z: float) -> float:
@@ -171,7 +178,7 @@ static func bake_image() -> Image:
 	for j in RES:
 		for i in RES:
 			var p := (Vector2(i, j) / (RES - 1) - Vector2.ONE * 0.5) * SIZE
-			img.set_pixel(i, j, Color(height_field(p.x, p.y), river_bank(p.x, p.y), 0))
+			img.set_pixel(i, j, Color(height_field(p.x, p.y), maxf(river_bank(p.x, p.y), ditch_mask(p.x, p.y)), 0))
 	return img
 
 
@@ -268,6 +275,38 @@ static func _flatten(x: float, z: float, h: float) -> float:
 		var target: float = f[3] if f[3] >= 0.0 else _raw(a.x, a.y)
 		h = lerpf(target, h, smoothstep(r, r * 1.4, d))
 	return h
+
+
+## Graben ums Expeditionslager (Mulde, Boeschung max. 45 Grad), an den Toren ein Erddamm.
+static func _ditch(x: float, z: float, h: float) -> float:
+	return h - DITCH_DEPTH * ditch_mask(x, z)
+
+
+## Graben-Anteil 0..1 (Grabenmitte = 1, Damm/ausserhalb = 0): formt das Gelaende, faerbt die Erde dunkel.
+static func ditch_mask(x: float, z: float) -> float:
+	var p := Vector2(x, z) - HQ_CENTER
+	var t := absf(rounded_square(p, DITCH.x, DITCH.y)) / DITCH.z
+	if t >= 1.0:
+		return 0.0
+	var dam := 1.0
+	for g in HQ_GATES:
+		if p.dot(g) > 0.0:
+			dam = minf(dam, smoothstep(GATE_DAM, GATE_DAM + 4.0, absf(p.cross(g))))
+	return (1.0 - t * t) * dam
+
+
+## Abstand zum Rand eines abgerundeten Quadrats um den Ursprung (< 0 = innen).
+static func rounded_square(p: Vector2, half: float, corner: float) -> float:
+	var q := p.abs() - Vector2.ONE * (half - corner)
+	return q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - corner
+
+
+## Liegt p (relativ zur Lager-Mitte) in der Torgasse (halbe Breite half)?
+static func in_gate(p: Vector2, half: float) -> bool:
+	for g in HQ_GATES:
+		if p.dot(g) > 0.0 and absf(p.cross(g)) < half:
+			return true
+	return false
 
 
 ## Fluss an z: (x der Mittellinie mit Maeander, Hoehe der Mittellinie).

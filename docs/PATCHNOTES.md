@@ -4,6 +4,33 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-19 – Zuflucht als Expeditionslager: zerstört, ausbaubar, Seilmasten
+- **Neue Geschichte der Basis:** Die Zuflucht ist das Lager einer Forschungs-Expedition der Vorfahren des
+  Guardians. Sie kamen wegen des alten Spirit-Schreins auf die Landzunge und bauten schnell und provisorisch:
+  Holz auf Steinsockeln, Zelte, Kisten.
+  - Die Kreaturen haben das Lager überrannt. Wände sind verkohlt, Zelte eingerissen, der Wachturm liegt
+    umgestürzt im Gras, auf dem Platz sind Brandflecken.
+  - Stationen: Expeditionshaus (Truhe + Ausrüstung), Fundstelle (der alte Schrein mit Messgerüst und
+    Grabungskisten), Feldschmiede, Lagerzelt (Händler), Versuchsbeet (Garten).
+- **Verteidigung als Ausbau (neue Infrastruktur `defense`, drei Hauptaufträge):**
+  - Stufe 0: nur verkohlte Pfahlstümpfe und umgerissene Pfähle.
+  - „Pfahl um Pfahl“ (5 Holz): Palisade aus angespitzten Pfählen rings ums Lager, mit drei Toren
+    (Hals im Süden, Osthang, Nordspitze).
+  - „Graben und Reiter“ (4 Holz, 2 Stein): Spanische Reiter im Graben, Wachplattformen an den Toren.
+  - „Mauer aus Stein“ (8 Stein, 2 Holz, 100 Gold): Steinmauer mit Zinnen und begehbarer Krone statt
+    Palisade, Tortürme aus Stein.
+- **Graben:** Um das Lager läuft ein Graben (16 m breit, 4 m tief, dunkle Erde) im Gelände. An den Toren
+  bleibt ein Erddamm.
+- **Seilmasten:** Die Technik der Expedition. Hohe Eisenmasten (30 m) mit gekreuzten Querstreben stehen
+  in den Ecken.
+  - An jedem Tor bildet ein Portal aus vier Masten (innen und jenseits des Grabens, oben verbunden) eine
+    Haken-Bahn. Damit schwingt man über Palisade und Graben ins Lager hinein und wieder hinaus.
+- **Performance:** Reine Optik-Teile (Wege, Brandflecken, Streben, Sockel) haben keine Kollision. Die
+  Palisade kollidiert als wenige Panels (`BoxCluster.add` nimmt dafür eigene Kollisions-Boxen). Die
+  Verteidigung baut einen Frame nach dem Lager.
+- **Tests:** `base_progress_test` prüft das zerstörte Lager, den Graben mit Damm, die Seilmast-Portale als
+  Haken-Anker, den Palisaden-Auftrag (Palisade blockiert, Torgasse frei) und den Neubau der Stufen.
+
 ### 2026-12-19 – Seitenwände bespielt: Simse, Kristalladern, Zone Ostwand
 - **Simse als Haken-Route:** In beiden Seitenwänden sitzen je fünf waagerechte Felsbänder (etwa 60 m lang).
   Sie steigen vom Wandfuß (80 m) bis knapp unter die Hochland-Kante (260 m) an und heben sich deutlich von

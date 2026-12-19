@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless-Test fuer den Basis-Aufbau (Deep Dive 1): Prolog-Ankunft im HQ, Ruinen-Stationen,
 ## Haupt-/Nebenauftraege schalten Stationen frei und bauen sie aus, Truhen-Zugriff (Lieferung,
-## Schmied), Schmied-Stufen (Upgrades + Rezepte), Schnellreise erst mit Versorgungsweg und nur
+## Schmied), Expeditionslager (Graben, Seilmast-Portale, Palisade als Ausbau), Schmied-Stufen (Upgrades + Rezepte), Schnellreise erst mit Versorgungsweg und nur
 ## aus der SafeZone, Loot-Pickups, Ausbau ueberlebt das Neuladen des Camps.
 ## Aufruf: godot --headless --path . --script res://tests/base_progress_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_start_state()
 	await _test_arrival()
 	_test_ruins()
+	await _test_defense()
 	await _test_room_quest()
 	_test_forge_progression()
 	_test_merchant_and_board()
@@ -112,6 +113,38 @@ func _test_sanctuary_layout() -> void:
 	var zone := base.get_node("SafeZone/Shape") as CollisionShape3D
 	var size: Vector3 = (zone.shape as BoxShape3D).size
 	_check(size.x >= 140.0 and size.z >= 140.0, "ganzes HQ ist Schutzraum (SafeZone %.0f x %.0f m)" % [size.x, size.z])
+
+
+## Expeditionslager: zerstoert (nur Truemmer), Graben mit Damm am Tor, Seilmast-Portale ueber den Toren,
+## Auftrag "Pfahl um Pfahl" baut die Palisade (Kollision), weitere Stufen bauen neu.
+func _test_defense() -> void:
+	print("Expeditionslager: Verteidigung")
+	var defense := base.get_node("Defense")
+	_check(defense.get_node_or_null("Defense") == null and defense.get_node("DefenseMesh") is MultiMeshInstance3D,
+			"zerstoert: nur Truemmer der Palisade (keine Kollision)")
+	var c := base.global_position
+	var dam := wm.ground_point(c + Vector3(0, 0, Peninsula.DITCH.x))
+	var ditch := wm.ground_point(c + Vector3(30, 0, Peninsula.DITCH.x))
+	_check(ditch.y < dam.y - Peninsula.DITCH_DEPTH * 0.7, "Graben vor der Palisade, Erddamm am Tor (%.1f m tief)" % (dam.y - ditch.y))
+	var ruins := base.get_node("Ruins")
+	var beam_y: float = c.y + ruins.MAST_H * ruins.BEAM_Y
+	for gate: Vector2 in Peninsula.HQ_GATES:
+		var mid: Vector3 = c + Vector3(gate.x, 0, gate.y) * ruins.GATE_MASTS.x
+		var hit := _cast(Vector3(mid.x, beam_y + 5.0, mid.z), Vector3(mid.x, beam_y - 5.0, mid.z))
+		_check(not hit.is_empty(), "Tor %s: Seilmast-Portal mit Querbalken als Haken-Anker" % gate)
+	_check(ql.state("palisade") == S.AVAILABLE and ql.accept("palisade"), "Auftrag Palisade verfuegbar")
+	p.stash.append_array(["holz", "holz", "holz", "holz", "holz"])
+	_check(ql.turn_in("palisade", p) and ql.level("defense") == 1, "Palisade gebaut (Stufe 1)")
+	await _frames(1)
+	var body := defense.get_node_or_null("Defense") as StaticBody3D
+	var gate_mid := c + Vector3(0, 2, 70)
+	_check(body != null and body.get_child_count() > 20 and _cast(gate_mid + Vector3(30, 0, -10), gate_mid + Vector3(30, 0, 10)).size() > 0
+			and _cast(gate_mid + Vector3(0, 0, -10), gate_mid + Vector3(0, 0, 10)).is_empty(),
+			"Palisade blockiert, Torgasse frei")
+	for lvl in [2, 3]:
+		ql.raise_level("defense", lvl)
+		_check(defense.get_node_or_null("Defense") != null, "Stufe %d neu gebaut" % lvl)
+	await _frames(1)
 
 
 func _test_room_quest() -> void:

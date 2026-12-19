@@ -1,7 +1,7 @@
 class_name BoxCluster
 extends RefCounted
 ## Viele Boxen als EIN StaticBody3D (je eine Shape) + EIN MultiMesh (Performance-Regel) – fuer gebaute
-## Architektur: Kathedrale, Sanctuary-Ruinen, Prolog-Ruine. Box-Beschreibung = {xf, size, color};
+## Architektur: Kathedrale, Expeditionslager, Prolog-Ruine. Box-Beschreibung = {xf, size, color};
 ## Instanzfarbe = Tint im world_stone-Shader (Alpha < 0.5 = Naturstein/Holz ohne Fugen).
 
 const STONE_SHADER := preload("res://assets/shaders/world_stone.gdshader")
@@ -30,9 +30,11 @@ static func placed(xf: Transform3D, local: Array[Dictionary]) -> Array[Dictionar
 	return out
 
 
-## Boxen als StaticBody3D + MultiMesh unter parent.
-static func add(parent: Node3D, cluster_name: String, boxes: Array[Dictionary], base_color: Color) -> StaticBody3D:
-	var body := _add_body(parent, cluster_name, boxes)
+## Boxen als StaticBody3D + MultiMesh unter parent; shapes (falls gesetzt) ersetzt die Boxen als Kollision
+## (viele kleine Teile, wenige Kollisions-Boxen).
+static func add(parent: Node3D, cluster_name: String, boxes: Array[Dictionary], base_color: Color,
+		shapes: Array[Dictionary] = []) -> StaticBody3D:
+	var body := _add_body(parent, cluster_name, shapes if not shapes.is_empty() else boxes)
 	parent.add_child(mesh(cluster_name + "Mesh", boxes, base_color))
 	return body
 

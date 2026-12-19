@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/homebase/garden_station.gd" id="9_garden"]
 [ext_resource type="Script" path="res://scripts/homebase/sanctuary_ruins.gd" id="10_ruins"]
 [ext_resource type="PackedScene" path="res://scenes/props/brazier_fire.tscn" id="11_fire"]
+[ext_resource type="Script" path="res://scripts/homebase/camp_defense.gd" id="12_defense"]
 
 [sub_resource type="BoxShape3D" id="ZoneShape"]
 size = Vector3(150, 40, 150)
@@ -133,6 +134,9 @@ script = ExtResource("1_base")
 [node name="Ruins" type="Node3D" parent="."]
 script = ExtResource("10_ruins")
 
+[node name="Defense" type="Node3D" parent="."]
+script = ExtResource("12_defense")
+
 [node name="HallLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -52, 6, -38)
 light_color = Color(1, 0.78, 0.55, 1)
@@ -146,7 +150,7 @@ light_energy = 2.0
 omni_range = 16.0
 
 [node name="SmithyLight" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 5, 42)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 5, 50)
 light_color = Color(1, 0.55, 0.25, 1)
 light_energy = 1.6
 omni_range = 15.0
@@ -217,7 +221,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0.25)
 mesh = SubResource("RackGearMesh")
 
 [node name="Forge" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 0, 42)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, 50)
 script = ExtResource("6_forge")
 title = "Schmied"
 requires = "forge"

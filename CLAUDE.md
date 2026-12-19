@@ -15,8 +15,9 @@ scenes/test_arena.tscn      Hoehlen-Arena (nur in training_cave.tscn)
 scenes/training_cave.tscn   Testszene: world.tscn ohne Landzunge/Streamer, mit Hoehlen-Arena (Bewegung/Kampf-Tests)
 scenes/homebase_outpost.tscn  Camp-Prefab der Aussenlager: SafeZone, Zimmer (Truhe + Ausruestungsstand), Schrein (Altar),
                             Schmied, Haendler, Garten (Gaertner), Auftragstafel
-scenes/homebase_sanctuary.tscn  HQ-Sanctuary (Camp der Zuflucht): ganzer Platz = SafeZone, je Station ein eigenes
-                            Ruinen-Gebaeude (Guardian-Halle, Schrein, Schmiede, Markthalle, Garten) um einen Platz
+scenes/homebase_sanctuary.tscn  HQ (Camp der Zuflucht) = zerstoertes Expeditionslager der Vorfahren: ganzer Platz =
+                            SafeZone, je Station ein Areal (Expeditionshaus, Fundstelle/Schrein, Feldschmiede,
+                            Lagerzelt, Versuchsbeet), Seilmasten (Tor-Portale), Verteidigung je Ausbaustufe
 scenes/props/               Einzelne Props/Gegner-Szenen (training_dummy.tscn, brazier_fire.tscn = Feuer + Licht)
 scenes/spirits/spirit_entity.tscn  Feld-Spirit (Geist: durchsichtiger Leib + Schweif, Aura-Shader, Funken, Licht; Hitbox)
 scenes/ui/minimal_hud.tscn  Minimal-HUD (Haken-Klammern am Fadenkreuz, Tempo + HP unten Mitte, Spirit-Slots,
@@ -44,7 +45,7 @@ scripts/
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades); Daten:
                             Material-Kategorien, Kraut-Wirkungen, Alchemie-Rezepte, Waffen-Pfade (Tempo/Wucht)
   world/                    Peninsula (statische Landzunge: gebackene Hoehenkarte (R Hoehe, G Flussufer) +
-                            HeightMapShape3D, Plateau (Zuflucht), Hals, Festland mit Kathedral-Bauplatz am Wandfuss,
+                            HeightMapShape3D, Plateau (Zuflucht mit Graben), Hals, Festland mit Kathedral-Bauplatz am Wandfuss,
                             Steilkueste mit Rinnen/Zacken + Felsbrocken, Osthang, maeandernder Fluss in flacher Mulde,
                             Meer, Decke; height_at/ground_point),
                             Cathedral (gotische Ruine in der Felsnische der Steilwand, Portal nach Norden: Buendelpfeiler,
@@ -67,8 +68,9 @@ scripts/
                             Lager, Schnellreise, Loot), LootPickup (Material draussen; drop: Beute faellt zu Boden),
                             HarvestNode (Erntestelle: Kraut/Erz/Kristall, [F] + Messer -> Ernte-Hocke),
                             DayNightCycle (Uhr, Phasen, Wetter, Himmel/Nebel/Mond-Ambient, Monster-Faktoren)
-  homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Gebaeude des HQ als ein Body +
-                            MultiMesh), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
+  homebase/                 HomebaseOutpost, sanctuary_ruins.gd (Expeditionslager des HQ als ein Body +
+                            MultiMesh: Holzhaeuser, Zelte, Kisten, Seilmasten), camp_defense.gd (Truemmer ->
+                            Palisade -> Graben-Reiter -> Steinmauer je QuestLog "defense"), InteractionStation (F/ESC, Ruine bis `requires` ausgebaut)
                             + StationWindow, SpiritAltar, EquipmentStash, ForgeStation, MerchantStation,
                             QuestBoard, GardenStation; Welt-Zustand: QuestLog (Auftraege + Ausbau), Garden
   spirits/                  SpiritData (Resource, 3 Zirkel, Faehigkeiten-Pool), SpiritAbility (Resource),
@@ -123,7 +125,7 @@ tests/world_test.gd           Landzunge: Kathedrale + Steilwand genau einmal fes
                             Zonen-Graph, begehbare Uebergaenge, Sichtlinien, Zonenwechsel <= 200 ms, Hysterese,
                             Bann, Rettung, Tiere auf dem Boden
 tests/minimap_test.gd         Minimap: Kartenlayout, Fokus/Ausschnitt, Spieler-Punkt, Vollkarte (M)
-tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise
+tests/base_progress_test.gd   Basis-Aufbau: Prolog, Ruinen, Verteidigung/Seilmasten, Auftraege, Truhen-Zugriff, Schmied-Stufen, Schnellreise
 tests/garden_test.gd          Garten: 2-Auftraege-Takt, Aussenwelt-Zeit, Dung, Stadien, Gaertner
 tests/day_night_test.gd       Tag-/Nacht-Zyklus, Wetter, Monster-Faktoren, HUD-Uhr
 tests/spirit_circles_test.gd  9 Spirits/3 Zirkel, Pools, 3 Slots, Rotation, Heil-Schwelle

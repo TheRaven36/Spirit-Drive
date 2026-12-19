@@ -3,7 +3,8 @@ extends Node
 ## Haupt- und Nebenauftraege der Basis + Ausbaustufen ihrer Infrastruktur. Welt-Zustand (ein Knoten
 ## in world.tscn, Gruppe "quest_log", kein Singleton -> alle Guardians teilen ihn, und er ueberlebt
 ## das Ent-/Laden des HQ-Sektors). Auftraege schalten Stationen frei bzw. bauen sie aus; ohne Ausbau
-## bleiben Stationen Ruinen (InteractionStation.requires).
+## bleiben Stationen Ruinen (InteractionStation.requires). "defense" = Verteidigung des Expeditionslagers
+## (camp_defense.gd: Palisade -> Graben -> Steinmauer).
 ##
 ## Ablauf: LOCKED (Vorgaenger offen) -> AVAILABLE -> annehmen -> ACTIVE -> abgeben -> DONE.
 ## "reach"-Auftraege (Prolog) sind von Anfang an aktiv und schliessen sich beim Erreichen selbst.
@@ -19,15 +20,26 @@ enum Kind { MAIN, SIDE }
 ##        unlocks [Infrastruktur, Stufe], reward Gold}. Reihenfolge = Anzeige-Reihenfolge.
 const QUESTS := {
 	"arrival": {"kind": Kind.MAIN, "name": "Erwachen", "giver": "",
-		"text": "Folge dem Hals der Landzunge zu dem, was von der Basis uebrig ist.",
+		"text": "Folge dem Hals der Landzunge zum Lager der Expedition – zu dem, was davon uebrig ist.",
 		"requires": [], "reach": "hq", "unlocks": [], "reward": 0},
-	"own_room": {"kind": Kind.MAIN, "name": "Ein Dach ueber dem Kopf", "giver": "Altes Lagerbuch",
+	"own_room": {"kind": Kind.MAIN, "name": "Ein Dach ueber dem Kopf", "giver": "Expeditionsbuch",
 		"text": "Zimmer mit Truhe und Ausruestungsstand wieder herrichten.",
 		"requires": ["arrival"], "deliver": {"holz": 3}, "unlocks": ["room", 1], "reward": 50},
-	"shrine": {"kind": Kind.MAIN, "name": "Der stille Schrein", "giver": "Altes Lagerbuch",
+	"shrine": {"kind": Kind.MAIN, "name": "Der stille Schrein", "giver": "Expeditionsbuch",
 		"text": "Den Spirit-Altar im Schrein neu aufrichten.",
 		"requires": ["arrival"], "deliver": {"stein": 3}, "unlocks": ["shrine", 1], "reward": 50},
-	"forge": {"kind": Kind.MAIN, "name": "Funken am Amboss", "giver": "Altes Lagerbuch",
+	"palisade": {"kind": Kind.MAIN, "name": "Pfahl um Pfahl", "giver": "Expeditionsbuch",
+		"text": "Die Kreaturen kamen ueber die verbrannte Palisade. Neue Pfaehle rings ums Lager setzen.",
+		"requires": ["arrival"], "deliver": {"holz": 5}, "unlocks": ["defense", 1], "reward": 60},
+	"ditch": {"kind": Kind.MAIN, "name": "Graben und Reiter", "giver": "Expeditionsbuch",
+		"text": "Den alten Graben mit Spanischen Reitern spicken, Wachplattformen an die Tore.",
+		"requires": ["palisade", "own_room"], "deliver": {"holz": 4, "stein": 2}, "unlocks": ["defense", 2],
+		"reward": 80},
+	"stone_wall": {"kind": Kind.MAIN, "name": "Mauer aus Stein", "giver": "Schmied",
+		"text": "Holz brennt. Eine Steinmauer mit Wehrgang und Tortuermen ersetzt die Palisade.",
+		"requires": ["ditch", "forge"], "deliver": {"stein": 8, "holz": 2, "gold": 100}, "unlocks": ["defense", 3],
+		"reward": 120},
+	"forge": {"kind": Kind.MAIN, "name": "Funken am Amboss", "giver": "Expeditionsbuch",
 		"text": "Esse und Amboss fuer den Schmied aufbauen.",
 		"requires": ["own_room"], "deliver": {"stein": 4, "holz": 2}, "unlocks": ["forge", 1], "reward": 80},
 	"forge_2": {"kind": Kind.MAIN, "name": "Haerteres Eisen", "giver": "Schmied",
