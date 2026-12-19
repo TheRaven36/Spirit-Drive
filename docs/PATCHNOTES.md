@@ -4,6 +4,42 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-19 – Hochland: neue Landfläche hinter der Steilwand mit allen Biomen
+- **Das Hochland ist jetzt eine eigene, weite Landschaft:** Hinter der Steilwand liegt eine hügelige
+  Hochebene von rund 1,6 × 2 km (gut 2 km² begehbar). Sie steigt nach Süden leicht an und ist ringsum von
+  einem zerklüfteten Grenzgebirge mit Massiven und Sätteln eingefasst.
+  - Hinauf geht es wie bisher über das Felsband (zu Fuß) und die Simse der Seitenwände (Haken).
+  - Der flache Felsrand oben an der Wand (Windhorst mit Horst) bleibt. Dahinter geht der Fels
+    unregelmäßig in Wiese über; flache Felsflächen sind bemoost.
+- **Biome ziehen vom Festland nach oben:**
+  - **Mammutwald (Westen):** 72 Riesenbäume (120–160 m) in lockeren Hainen mit Lichtungen. Jeder Baum
+    hat einen Nachbarn in Haken-Reichweite (höchstens 65 m). Einzelgänger werden aussortiert, damit es
+    überall eine Haken-Bahn gibt. Darunter wächst normaler Wald.
+  - **Glutdünen (Osten):** große Wüste mit Dünen (bis etwa 13 m Hub) und Sandsteinnadeln. Am Rand liegt
+    ein Streifen Steppengras, am Wasser bleibt es grün.
+  - **Schneegipfel (Südost-Ecke):** ein spitzes Horn mit Graten bis 880 m, weit über dem Grenzgebirge.
+    Schnee liegt nur oben, ab etwa 520 m; auch die Grate in der Ecke sind dort verschneit. Bis knapp
+    über die Schneegrenze ist der Berg erreichbar.
+  - **Hochsee mit Bächen:** Der Schmelzbach läuft vom Fuß des Gipfels in den Hochsee. Der Quellfluss
+    läuft vom See an die Kante, stürzt dort als Quellfall die Steilwand hinab und speist den Fluss des
+    Festlands. Die Talflanken bleiben zu Fuß begehbar.
+- **Neue Zonen:** Quellwiesen, Mammutwald, Hochsee, Glutdünen (verlegt), Frostzinne (kalt) und Alte Warte
+  (Ruinen). Es sind jetzt 18 Zonen. Die Ostwand führt per Haken hinauf zu den Glutdünen und ist zu Fuß
+  vom Vorhof erreichbar.
+- **Festland:** Dünen, Mammutwald und Schneegipfel sind dort entfernt. Die Wasserfälle mit ihren Becken
+  bleiben.
+- **Decke:** Die unsichtbare Decke liegt jetzt bei 560 m statt 420 m, damit über den Baumkronen und am
+  Gipfel Platz zum Schwingen bleibt.
+- **Technik:**
+  - Die Höhenkarte ist ein Rechteck von −800 bis 2800 m in z (513 × 1153 Texel, 3,125 m Abstand).
+  - Zwischen Festland und Hochland steigt sie verdeckt im Fels der Steilwand an.
+  - Das Steilwand-Mesh hat keinen Gipfel und kein südliches Grenzgebirge mehr. Sein Felsrand sinkt
+    hinter z ≈ 900 m unter das Hochland.
+  - Neue Klasse `Highland` für die Formen des Hochlands und sein Wasser.
+  - Der Schnee ist vom Stein-Shader in den Terrain-Shader gewandert.
+  - Der Welt-Test prüft die Hochland-Fläche, die Biome, den See mit Bächen, die Mündung in die Klamm,
+    begehbare Übergänge und die Sicht auf den Gipfel; der Rundgang führt durch Quellwiesen und Mammutwald.
+
 ### 2026-12-19 – Festland-Landschaft: Mammutwald, Glutdünen, Schneegipfel, Wasserfälle
 - **Mammutwald (Westen des Festlands):** 18 Riesenbäume, 120–160 m hoch und damit so hoch wie die
   Kathedrale.

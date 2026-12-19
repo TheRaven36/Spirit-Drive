@@ -1,24 +1,23 @@
 class_name MammothGrove
 extends Node3D
-## Mammutwald im Westen des Festlands: vereinzelte Riesenbaeume so hoch wie die Kathedrale (120-160 m).
+## Mammutwald im Westen des Hochlands: vereinzelte Riesenbaeume so hoch wie die Kathedrale (120-160 m).
 ## Dicke Staemme ohne Aeste bis weit oben, dann 4-5 dicke Aeste mit je 2-3 Laubballen: eine Haken-Bahn von
 ## Baum zu Baum (Abstand < Grapple-Reichweite), unten ein offener Wald aus Saeulen.
 ## Feste Weltposition wie Kathedrale und Steilwand (immer sichtbar, kein Zonen-Streaming).
 ## Wenige Baum-Formen (VARIANTS), je Form EIN MultiMesh Holz + EIN MultiMesh Laub; alle Kollisionen
-## (Stamm-Zylinder, Ast-Kapseln, Laub-Kugeln) in EINEM StaticBody3D. Frei bleiben: Lichtungen um die
-## Lager (CLEAR), ein Abstand zur Steilwand (Felsband-Weg) und die Kueste.
+## (Stamm-Zylinder, Ast-Kapseln, Laub-Kugeln) in EINEM StaticBody3D. Frei bleiben: Lichtungen an den
+## Zonen-Ankern (CLEAR), Wasser, Wueste, Grenzgebirge und Gipfel (Highland.open_ground).
 
 ## Wuchsgebiet (x, z, Breite, Tiefe), Abstand der Baeume, Versuche beim Verteilen.
-const AREA := Rect2(-650, 440, 540, 180)
-const SPACING := 48.0
-const TRIES := 900
-## Lichtungen (x, z, Radius): Wald-Lager, Felsband-Lager.
-const CLEAR: Array[Vector3] = [Vector3(-300, 484, 45), Vector3(-560, 504, 40)]
-## Steilwand: in Asthoehe (Anteile der Hoehe) im Umkreis WALL_GAP kein Fels (Felsband-Weg bleibt frei);
-## das Dichtefeld reicht nur ROCK_REACH weit, daher Proben rundum. Kein Baum im Wasser (Gelaendehoehe m).
-const WALL_GAP := 40.0
-const WALL_PROBE_Y: Array[float] = [0.55, 0.75, 1.0]
-const MIN_GROUND := 30.0
+const AREA := Rect2(-620, 980, 520, 1100)
+const SPACING := 50.0
+const TRIES := 5000
+## Hoechstens so weit (m, Fusspunkte) zum naechsten Baum: unter der Grapple-Reichweite (70 m).
+const REACH := 66.0
+## Umriss und Lichtungen: Rauschen (Strukturgroesse m) minus Randabfall (zum Rand des Gebiets), Schwelle.
+const PATCHES := Vector2(260.0, -0.2)
+## Lichtungen (x, z, Radius): Anker der Zone Mammutwald.
+const CLEAR: Array[Vector3] = [Vector3(-400, 1420, 45)]
 ## Form in Einheitsgroesse (BASE_H), je Baum skaliert auf TREE_H.
 const BASE_H := 140.0
 const TREE_H := Vector2(120.0, 160.0)
@@ -72,11 +71,23 @@ static func spots() -> Array[Vector3]:
 		var p := Vector3(x, Peninsula.height_field(x, z), z)
 		if _free(p):
 			_spots.append(p)
+	_drop_loners()
 	return _spots
 
 
+## Einzelgaenger ohne Nachbarn in Hakenreichweite fallen weg (bis keiner mehr uebrig ist): jeder Baum
+## gehoert zu einer Haken-Bahn.
+static func _drop_loners() -> void:
+	var changed := true
+	while changed:
+		var keep := _spots.filter(func(a: Vector3) -> bool:
+				return _spots.any(func(b: Vector3) -> bool: return b != a and a.distance_to(b) <= REACH))
+		changed = keep.size() != _spots.size()
+		_spots.assign(keep)
+
+
 static func _free(p: Vector3) -> bool:
-	if p.y < MIN_GROUND or _near_wall(p):
+	if not Highland.open_ground(p.x, p.z) or _patch(p.x, p.z) < PATCHES.y:
 		return false
 	var q := Vector2(p.x, p.z)
 	for s in _spots:
@@ -88,13 +99,10 @@ static func _free(p: Vector3) -> bool:
 	return true
 
 
-static func _near_wall(p: Vector3) -> bool:
-	for f in WALL_PROBE_Y:
-		for k in 8:
-			var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 8.0)
-			if Mountain.density(p + Vector3.UP * TREE_H.y * f + dir * WALL_GAP) < Mountain.ROCK_REACH * 0.5:
-				return true
-	return false
+## Waldmass an x/z: Rauschen, zum Rand des Gebiets abfallend -> verrauschter Umriss, Lichtungen innen.
+static func _patch(x: float, z: float) -> float:
+	var q := ((Vector2(x, z) - AREA.get_center()) / (AREA.size * 0.5)).abs()
+	return Peninsula._fbm(x, z, PATCHES.x, 74) - smoothstep(0.55, 1.0, maxf(q.x, q.y)) * 0.6
 
 
 # --- Form -------------------------------------------------------------------------

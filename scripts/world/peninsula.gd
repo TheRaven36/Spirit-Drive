@@ -1,8 +1,8 @@
 class_name Peninsula
 extends Node3D
 ## Die Welt als EINE zusammenhaengende Landzunge (keine Kasten-Areale): Festland im Sueden (Kathedrale
-## unter der Steilwand des Hochlands, Wald, Felsband-Lager, Ostwand), ein Hals als Hoehenruecken hinauf aufs
-## erhoehte Plateau der Landzunge mit der Zuflucht, Steilklippen im Westen, im Osten ein langer,
+## unter der Steilwand, Wald, Felsband-Lager, Ostwand), oben hinter der Wand das weite Hochland (Highland),
+## ein Hals als Hoehenruecken hinauf aufs erhoehte Plateau der Landzunge mit der Zuflucht, Steilklippen im Westen, im Osten ein langer,
 ## natuerlich geneigter Hang hinab zum Fluss, der vom Festland ueber einen Wasserfall ins Tal faellt und im
 ## Nordosten im Muendungssumpf ins Meer laeuft; Strand an der Nordspitze. Ringsum offenes Meer.
 ##
@@ -10,21 +10,28 @@ extends Node3D
 ## Kathedrale und Steilwand sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
 ##
 ## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd nach HEIGHT_PATH
-##   gebacken (RES x RES; R = Hoehe, G = nass (Flussufer/Graben/Becken), B = Wueste – fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
+##   gebacken (RES Texel ueber MAP; R = Hoehe, G = nass (Ufer/Graben/Becken), B = Wueste – fuers Faerben).
+##   Zwischen Festland und Hochland steigt das Feld verdeckt im Fels der Steilwand an (RAMP). Zur Laufzeit:
+##   ein Mesh (ein Vertex je Texel) hebt der terrain-Shader auf
 ##   die Hoehen an (kein CPU-Mesh-Bau), Kollision = HeightMapShape3D aus demselben Bild -> Start ohne
 ##   Rechenlast, Sicht und Physik deckungsgleich, Monster haben ueberall Boden.
 ## Wasser (nur Optik, water-Shader): Meer als riesige Flaeche auf SEA_LEVEL, Fluss als Band entlang
 ##   RIVER_* mit weich ausgeblendeten Seiten – die Uferlinie formt das Gelaende (Mulde statt Rinne),
 ##   der Fluss maeandert und wechselt die Breite (steiles Stueck = Wasserfall, schaeumt).
-## Festland-Landschaft: Wueste mit Duenen im Osten (desert_mask, gruen am Fluss und an der Oase), Mammutwald
-##   im Westen (MammothGrove), zwei Wasserfaelle aus den Klammen der Steilwand (Mountain.FALLS) in Becken (POOLS).
+## Hochland (Highland): Quellwiesen, Mammutwald (MammothGrove), Glutduenen, Hochsee, Schneegipfel; der
+##   Quellfluss stuerzt durch eine Klamm der Steilwand (Mountain.FALLS) ins Becken an der Flussquelle (POOLS).
 ## Felsbrocken: an Klippen und Steilufern liegen Brocken (ein MultiMesh, ein Body) – sie brechen die glatte
 ##   Kante des Hoehenfelds (Silhouette) und geben Grapple-Punkte.
 ## Grenzen: oben eine unsichtbare Ebene (WorldBoundaryShape3D auf BoxCluster.BOUNDARY_LAYER); Meer und
 ##   die Steilwand mit Grenzgebirge (Mountain) begrenzen seitlich (Rettung bei tiefem Wasser/zu weit draussen: WorldMapManager).
 
-const SIZE := 1600.0
-const RES := 513
+## Gelaende-Rechteck (x, z, Breite, Tiefe): Landzunge, Festland, Hochland bis ans Grenzgebirge im Sueden;
+## Texel je Achse (Abstand STEP m).
+const MAP := Rect2(-800, -800, 1600, 3600)
+const RES := Vector2i(513, 1153)
+const STEP := 3.125
+## Verdeckter Anstieg im Fels der Steilwand (z von/bis): hinter der Nische, vor dem Felsrand.
+const RAMP := Vector2(812.0, 842.0)
 const HEIGHT_PATH := "res://assets/world/peninsula_height.res"
 const SEA_LEVEL := 0.0
 const SEA_FLOOR := -30.0
@@ -32,8 +39,8 @@ const PLATEAU := 72.0
 ## So hoch ueber dem Gelaende wird geprueft, ob der Berg es bedeckt (m).
 const COVER_PROBE := 2.0
 const MAINLAND := 42.0
-## Obergrenze fuer Flug und Schwung (unsichtbare Decke).
-const CEILING := 420.0
+## Obergrenze fuer Flug und Schwung (unsichtbare Decke): ueber den Mammutbaeumen, unter dem Grenzgebirge.
+const CEILING := 560.0
 ## Plateau-Kanten (x West/Ost) je z (Norden = -z): dazwischen das Plateau, westlich Steilklippe,
 ## oestlich der lange Hang zum Fluss; Abstand der Plateau-Spitze im Norden zum Strand.
 const EDGE_Z: PackedFloat32Array = [-430, -380, -300, 60, 180, 380, 420]
@@ -103,11 +110,6 @@ const DITCH := Vector3(84.0, 20.0, 8.0)
 const DITCH_DEPTH := 4.0
 const HQ_GATES: Array[Vector2] = [Vector2(0, 1), Vector2(0.919, 0.394), Vector2(0, -1)]
 const GATE_DAM := 7.0
-## Wueste im Osten des Festlands: Mitte x/z, Radius (Rand verrauscht); Duenen (Hoehe, Wellenlaenge m);
-## entlang des Flusses bleibt ein gruener Streifen (Sand ab / voll ab Abstand zur Flussmitte, m).
-const DESERT := Vector3(530, 560, 175)
-const DUNES := Vector2(8.0, 55.0)
-const OASIS_STRIP := Vector2(45.0, 100.0)
 ## Becken am Fuss der Wasserfaelle (Mountain.FALLS): x, z, Radius, Wasserspiegel; Tiefe und Uferhoehe (m).
 const POOLS: Array[Vector4] = [Vector4(360, 704, 24, 40.4), Vector4(726, 465, 22, 41.5)]
 const POOL_DEPTH := 3.0
@@ -151,28 +153,31 @@ func _ready() -> void:
 	var mountain := Mountain.new()
 	mountain.name = "Mountain"
 	add_child(mountain)
+	var highland := Highland.new()
+	highland.name = "Highland"
+	add_child(highland)
 	var grove := MammothGrove.new()
 	grove.name = "MammothGrove"
 	add_child(grove)
 
 
 # --- Hoehen -----------------------------------------------------------------------------
-## Liegt p ueber dem Gelaende (x/z innerhalb SIZE)?
+## Liegt p ueber dem Gelaende (x/z innerhalb MAP)?
 func contains(p: Vector3) -> bool:
-	return absf(p.x) < SIZE * 0.5 and absf(p.z) < SIZE * 0.5
+	return MAP.has_point(Vector2(p.x, p.z))
 
 
 ## Gebackene Hoehe (bilinear, wie die Kollision) an Welt-x/z; ausserhalb Meeresgrund.
 func height_at(x: float, z: float) -> float:
 	if not contains(Vector3(x, 0, z)):
 		return SEA_FLOOR
-	var g := (Vector2(x, z) / SIZE + Vector2.ONE * 0.5) * (RES - 1)
-	g = g.clamp(Vector2.ZERO, Vector2.ONE * (RES - 1.001))
+	var g := (Vector2(x, z) - MAP.position) / STEP
+	g = g.clamp(Vector2.ZERO, Vector2(RES) - Vector2.ONE * 1.001)
 	var i := Vector2i(g)
 	var f := g - Vector2(i)
-	var k := i.y * RES + i.x
+	var k := i.y * RES.x + i.x
 	var top := lerpf(_heights[k], _heights[k + 1], f.x)
-	var bottom := lerpf(_heights[k + RES], _heights[k + RES + 1], f.x)
+	var bottom := lerpf(_heights[k + RES.x], _heights[k + RES.x + 1], f.x)
 	return lerpf(top, bottom, f.y)
 
 
@@ -185,9 +190,15 @@ func ground_point(p: Vector3) -> Vector3:
 	return Vector3(p.x, y, p.z)
 
 
-## Analytische Hoehe (nur zum Backen): Landzunge, Flusstal, Festland, Flussrinne, Bauplaetze.
+## Analytische Hoehe (nur zum Backen): Landzunge, Flusstal, Festland, Flussrinne, Bauplaetze; hinter der
+## Rampe im Fels das Hochland.
 static func height_field(x: float, z: float) -> float:
-	return _pools(x, z, _ditch(x, z, _flatten(x, z, _carve_river(x, z, _raw(x, z)))))
+	if z >= RAMP.y:
+		return Highland.height(x, z)
+	var low := _pools(x, z, _ditch(x, z, _flatten(x, z, _carve_river(x, z, _raw(x, z)))))
+	if z <= RAMP.x:
+		return low
+	return lerpf(low, Highland.height(x, z), smoothstep(RAMP.x, RAMP.y, z))
 
 
 static func _raw(x: float, z: float) -> float:
@@ -195,12 +206,15 @@ static func _raw(x: float, z: float) -> float:
 
 
 static func bake_image() -> Image:
-	var img := Image.create_empty(RES, RES, false, Image.FORMAT_RGBF)
-	for j in RES:
-		for i in RES:
-			var p := (Vector2(i, j) / (RES - 1) - Vector2.ONE * 0.5) * SIZE
+	var img := Image.create_empty(RES.x, RES.y, false, Image.FORMAT_RGBF)
+	for j in RES.y:
+		for i in RES.x:
+			var p := MAP.position + Vector2(i, j) * STEP
+			if p.y >= RAMP.y:
+				img.set_pixel(i, j, Color(height_field(p.x, p.y), Highland.wet(p.x, p.y), Highland.desert_mask(p.x, p.y)))
+				continue
 			var wet := maxf(maxf(river_bank(p.x, p.y), ditch_mask(p.x, p.y)), pool_shore(p.x, p.y))
-			img.set_pixel(i, j, Color(height_field(p.x, p.y), wet, desert_mask(p.x, p.y)))
+			img.set_pixel(i, j, Color(height_field(p.x, p.y), wet, 0.0))
 	return img
 
 
@@ -271,28 +285,8 @@ static func _valley(x: float, z: float) -> float:
 ## Festland: huegelig (Wald im Westen hoeher), Kante zum Meer/Tal; den Rand bildet die Steilwand (Mountain).
 static func _mainland(x: float, z: float) -> float:
 	var hills := MAINLAND + _fbm(x, z, 140, 11) * 18.0 + maxf(-x - 150.0, 0.0) * 0.09 * (_fbm(x, z, 90, 12) + 0.5)
-	hills += _dunes(x, z) * desert_mask(x, z)
 	var edge := smoothstep(MAINLAND_EDGE - 5.0, MAINLAND_EDGE + 40.0, z + _fbm(x, z, 150, 13) * 60.0)
 	return SEA_FLOOR + (hills - SEA_FLOOR) * edge
-
-
-## Wueste 0..1 (Mitte = 1): Duenen im Gelaende, Sand im terrain-Shader (B-Kanal). Am Fluss und um das
-## Becken des Ostfalls bleibt es gruen (Oase).
-static func desert_mask(x: float, z: float) -> float:
-	var d := Vector2(x - DESERT.x, z - DESERT.y).length() + _fbm(x, z, 120, 32) * 80.0
-	var m := 1.0 - smoothstep(DESERT.z * 0.65, DESERT.z, d)
-	if m <= 0.0:
-		return 0.0
-	m *= smoothstep(OASIS_STRIP.x, OASIS_STRIP.y, absf(x - _river_at(minf(z, RIVER_END)).x))
-	for pool in POOLS:
-		m *= smoothstep(pool.z * 1.5, pool.z * 4.0, Vector2(x - pool.x, z - pool.y).length())
-	return m
-
-
-## Duenen: lange, schraeg liegende Kaemme (Wellenlaenge DUNES.y), verbogen und unterbrochen vom Rauschen.
-static func _dunes(x: float, z: float) -> float:
-	var u := (x * 0.8 + z * 0.6) / DUNES.y + _fbm(x, z, 140, 30) * 2.0
-	return pow(sin(u * PI), 2.0) * DUNES.x + _fbm(x, z, 45, 31) * 3.0
 
 
 ## Becken unter den Wasserfaellen: runde Mulde unter dem Wasserspiegel, Ufer steigt sanft an.
@@ -401,28 +395,32 @@ static func _fbm(x: float, z: float, scale: float, seed_value: int) -> float:
 
 
 # --- Aufbau -----------------------------------------------------------------------------
-## Ein Mesh mit RES x RES Vertices (Shader hebt sie an) + HeightMapShape3D (Abstand SIZE / (RES - 1)).
+## Ein Mesh mit einem Vertex je Texel (Shader hebt sie an) + HeightMapShape3D (Abstand STEP).
 func _build_terrain(img: Image, heights: Image) -> void:
 	var tex := ImageTexture.create_from_image(img)
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN_SHADER
 	mat.set_shader_parameter("height_map", tex)
-	mat.set_shader_parameter("world_size", SIZE)
+	mat.set_shader_parameter("world_size", MAP.size)
+	mat.set_shader_parameter("snow_peak", Vector4(Highland.SPIRE.x, Highland.SPIRE.z, Highland.SPIRE_FOOT, Highland.SNOW_LINE))
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * SIZE
-	plane.subdivide_width = RES - 2
-	plane.subdivide_depth = RES - 2
+	plane.size = MAP.size
+	plane.subdivide_width = RES.x - 2
+	plane.subdivide_depth = RES.y - 2
 	plane.material = mat
+	var center := Vector3(MAP.get_center().x, 0, MAP.get_center().y)
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = plane
-	mi.custom_aabb = AABB(Vector3(-SIZE * 0.5, SEA_FLOOR, -SIZE * 0.5), Vector3(SIZE, 700.0, SIZE))
+	mi.position = center
+	mi.custom_aabb = AABB(Vector3(-MAP.size.x * 0.5, SEA_FLOOR, -MAP.size.y * 0.5), Vector3(MAP.size.x, 900.0, MAP.size.y))
 	add_child(mi)
 	var shape := HeightMapShape3D.new()
 	shape.update_map_data_from_image(heights, 0.0, 1.0)
 	var col := CollisionShape3D.new()
 	col.shape = shape
-	col.scale = Vector3(SIZE / (RES - 1), 1.0, SIZE / (RES - 1))
+	col.scale = Vector3(STEP, 1.0, STEP)
+	col.position = center
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	body.add_child(col)
@@ -558,14 +556,14 @@ func _cliff_rock_transforms() -> Array[Transform3D]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var out: Array[Transform3D] = []
-	var n := int(SIZE / CLIFF_ROCK_STEP)
-	for j in n:
-		for i in n:
-			var x := (i + rng.randf()) * CLIFF_ROCK_STEP - SIZE * 0.5
-			var z := (j + rng.randf()) * CLIFF_ROCK_STEP - SIZE * 0.5
+	var n := Vector2i(MAP.size / CLIFF_ROCK_STEP)
+	for j in n.y:
+		for i in n.x:
+			var x := (i + rng.randf()) * CLIFF_ROCK_STEP + MAP.position.x
+			var z := (j + rng.randf()) * CLIFF_ROCK_STEP + MAP.position.y
 			var h := height_at(x, z)
 			if h < CLIFF_ROCK_HEIGHT.x or h > CLIFF_ROCK_HEIGHT.y or _slope_at(x, z) < CLIFF_ROCK_SLOPE \
-					or rng.randf() > CLIFF_ROCK_SHARE:
+					or rng.randf() > CLIFF_ROCK_SHARE or z > RAMP.x:
 				continue
 			var s := rng.randf_range(CLIFF_ROCK_SIZE.x, CLIFF_ROCK_SIZE.y)
 			var up := _normal_at(x, z)

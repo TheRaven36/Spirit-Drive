@@ -2,18 +2,23 @@
 // R = Hoehe, G = nass, B = Wueste) und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf
 // Flaechen, Erdflecken, Fels an Haengen (Rauschen auf die Wandflaeche projiziert -> keine gezogenen
 // Streifen; unregelmaessige, verzogene Schichten), nasser Kies/Schlamm am Fluss, Sand am Meer, Schlamm im
-// Sumpf; unter Wasser dunkler. Keine Texturen: Rauschen im Weltraum, Relief per Bump (nah), Rim-Light.
+// Sumpf; unter Wasser dunkler; Schnee nur am Schneegipfel (snow_peak). Keine Texturen: Rauschen im Weltraum, Relief per Bump (nah), Rim-Light.
 shader_type spatial;
 
 uniform sampler2D height_map : filter_nearest, repeat_disable;
-uniform float world_size = 1600.0;
+// Groesse des Gelaende-Rechtecks (m, x/z).
+uniform vec2 world_size = vec2(1600.0);
 uniform vec3 grass_color : source_color = vec3(0.25, 0.28, 0.2);
 uniform vec3 earth_color : source_color = vec3(0.3, 0.27, 0.22);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.31, 0.29);
 uniform vec3 sand_color : source_color = vec3(0.5, 0.47, 0.4);
 uniform vec3 mud_color : source_color = vec3(0.2, 0.21, 0.17);
 // Wueste (B-Kanal der Hoehenkarte): warmer Sand mit feinen Windrippeln.
-uniform vec3 dune_color : source_color = vec3(0.66, 0.54, 0.37);
+uniform vec3 dune_color : source_color = vec3(0.6, 0.49, 0.34);
+uniform vec3 steppe_color : source_color = vec3(0.4, 0.37, 0.25);
+// Schnee: Gipfel-Mitte xz, Radius (m), Schneegrenze (Welt-Hoehe); Radius 0 = aus.
+uniform vec4 snow_peak = vec4(0.0);
+uniform vec3 snow_color : source_color = vec3(0.88, 0.9, 0.95);
 uniform float rim_amount : hint_range(0.0, 1.0) = 0.2;
 // Relief (m) von Fels und Boden, ausgeblendet zwischen detail_range.x und .y (m) gegen Flimmern.
 uniform float rock_bump = 0.9;
@@ -50,7 +55,7 @@ void vertex() {
 	ivec2 s = textureSize(height_map, 0);
 	ivec2 c = ivec2(round((VERTEX.xz / world_size + 0.5) * vec2(s - 1)));
 	VERTEX.y = h_at(c);
-	float spacing = world_size / float(s.x - 1);
+	float spacing = world_size.x / float(s.x - 1);
 	float dx = h_at(c + ivec2(1, 0)) - h_at(c - ivec2(1, 0));
 	float dz = h_at(c + ivec2(0, 1)) - h_at(c - ivec2(0, 1));
 	NORMAL = normalize(vec3(-dx, 2.0 * spacing, -dz));
@@ -96,13 +101,20 @@ void fragment() {
 	// Wueste: Sand statt Gras, Rippel quer zum Wind, an steilen Duenenflanken heller.
 	float ripple = sin(dot(world_pos.xz, vec2(0.8, 0.6)) * 1.6 + fine * 6.0) * 0.5 + 0.5;
 	vec3 dune = dune_color * mix(0.9, 1.06, broad) * mix(0.94, 1.04, ripple * near);
-	col = mix(col, dune, desert * (1.0 - rock * 0.6));
+	// Uebergang: erst trockenes Steppengras, dann offener Sand (kein aufgeklebter Fleck).
+	col = mix(col, steppe_color * mix(0.85, 1.1, fine), smoothstep(0.0, 0.45, desert) * (1.0 - rock));
+	col = mix(col, dune, smoothstep(0.3, 0.85, desert + (fine - 0.5) * 0.3) * (1.0 - rock * 0.6));
 	// Flussufer: nasser Kies/Schlamm, im Bett dunkler.
 	vec3 bank = mix(sand_color * 0.8, mud_color, smoothstep(0.4, 0.65, broad));
 	col = mix(col, bank * mix(1.0, 0.65, smoothstep(0.7, 1.0, wet)), wet * (1.0 - rock * 0.5));
 	// Ufer: Sand am Meer, Schlamm im Sumpf (flach, knapp ueber dem Meer).
 	float shore = 1.0 - smoothstep(1.2, 3.2, world_pos.y + (fine - 0.5) * 1.5);
 	col = mix(col, mix(sand_color, mud_color, smoothstep(0.42, 0.6, broad)), shore * (1.0 - rock));
+	// Schnee am Gipfel oberhalb der verrauschten Grenze; nur die steilsten Grate bleiben Fels.
+	float near_peak = 1.0 - smoothstep(snow_peak.z * 0.8, snow_peak.z, distance(world_pos.xz, snow_peak.xy));
+	float snow_y = smoothstep(snow_peak.w - 15.0, snow_peak.w + 15.0, world_pos.y + (broad - 0.5) * 60.0);
+	float snow = near_peak * snow_y * smoothstep(0.12, 0.35, n.y + snow_y * 0.1);
+	col = mix(col, snow_color * mix(0.92, 1.03, fine), snow);
 	col *= mix(0.5, 1.0, smoothstep(-8.0, 0.0, world_pos.y));
 	ALBEDO = col;
 	NORMAL = bump(NORMAL, VERTEX, (rn * rock * rock_bump + grain * ground_bump) * near);

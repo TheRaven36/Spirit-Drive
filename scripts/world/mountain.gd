@@ -1,16 +1,17 @@
 class_name Mountain
 extends Node3D
-## Die Steilwand des Hochlands um das Festland (U: Westen, Sueden, Osten; Kartenrand): eine senkrecht
-## zerklueftete Felswand (Rinnen, Pfeiler, Beulen; leicht zurueckgelehnt), oben das flache Hochland
-## (TOP_Y), dahinter steigt das Grenzgebirge an; an der Nordkueste fallen die Arme ins Meer. In der Wand liegt eine riesige Nische, in der die Kathedrale mit Chor und Vierung steht;
+## Die Steilwand des Hochlands um das Festland (U: Westen, Sueden, Osten): eine senkrecht
+## zerklueftete Felswand (Rinnen, Pfeiler, Beulen; leicht zurueckgelehnt), oben ein flacher Felsrand
+## (TOP_Y), an den Seitenarmen das Grenzgebirge; an der Nordkueste fallen die Arme ins Meer. Hinter dem
+## Felsrand (RIM_Z) sinkt der Fels unter das Hochland der Peninsula-Hoehenkarte (Highland): die Grenze
+## Fels -> Wiese verlaeuft verrauscht, die Hoehenkarte steigt verdeckt im Fels vom Festland herauf. In der Wand liegt eine riesige Nische, in der die Kathedrale mit Chor und Vierung steht;
 ## ueber dem Nischenmund ragt eine Felsstirn vor, an der Zapfen ueber dem eingestuerzten Schiff haengen
 ## (Grapple-Punkte). Die Stirn haengt an der ganzen Wand (kein frei ragender Ueberhang).
 ## Aufstieg zu Fuss: das Felsband lehnt als Rampe an der Wand, steigt vom Felsband-Lager im Westen
 ## gleichmaessig an und geht oben in Stirn und Hochland ueber (dort laufen Rudel); an den Seitenwaenden
 ## fuehren Simse (SHELVES) als Haken-Route hinauf. Auf dem Hochland nisten die Grathabichte (NEST). Zwei
 ## Seitenfenster fuehren aus der Nische durch die Wand ins Freie (weit genug zum Durchschwingen). Zwei
-## Klammen (GORGES) fuehren Wasserfaelle vom Hochland herab; in der Suedost-Ecke ragt ein spitzer
-## Schneegipfel (SPIRE) ueber das Grenzgebirge (Schnee nur oben: world_stone-Shader, snow_peak).
+## Klammen (GORGES) fuehren Wasserfaelle vom Hochland herab (Quellfall: Ende des Quellflusses).
 ## Form = Dichtefeld density() (negativ = Fels, Einheit ~ m): Wand = Hochland-Ebene geschnitten mit der
 ## Wandlinie (FACE: Abstand + Neigung), Felsband als Rampe davor, Nische ausgeschnitten, Stirn und Zapfen
 ## als Koerper, 3D-Rauschen an Waenden, Tunnel ausgeschnitten. tools/build_mountain.gd backt daraus offline
@@ -32,17 +33,21 @@ const FACE_WAVE := Vector2(16.0, 140.0)
 ## Wand: Fusshoehe (m), Neigung zurueck (m je m Hoehe) -> die Wand wirkt standfest.
 const FOOT_Y := 44.0
 const LEAN := 0.12
-## Hochland: Hoehe, Wellen (m, Strukturgroesse m); Grenzgebirge im Sueden (Beginn z, Anstieg m je m,
-## mittlere Gipfelhoehe) und an beiden Seiten (Beginn |x|) mit unregelmaessigem Fuss (m) und Gipfeln
-## (Ausschlag m, Strukturgroesse m).
+## Felsrand: Hoehe, Wellen (m, Strukturgroesse m); Grenzgebirge an beiden Seitenarmen (Anstieg m je m,
+## mittlere Gipfelhoehe; Beginn |x|) mit unregelmaessigem Fuss (m) und Gipfeln (Ausschlag m, Strukturgroesse m).
 ## Steile Hochland-Flaechen (Grenzgebirge) bekommen Felsrauschen (Neigung: ohne bis x, voll ab y).
 const TOP_Y := 300.0
 const TOP_WAVE := Vector2(3.0, 60.0)
-const BORDER := Vector3(745.0, 2.5, 420.0)
+const BORDER := Vector2(2.5, 480.0)
 const BORDER_SIDE := 765.0
 const BORDER_WAVE := 40.0
 const BORDER_PEAKS := Vector2(70.0, 80.0)
 const TOP_STEEP := Vector2(0.6, 1.6)
+## Hinter dem Felsrand (z, verrauscht um RIM_WAVE m) sinkt der Fels um RIM_SINK unter das Hochland;
+## das Grenzgebirge der Seitenarme laeuft dort aus (die Hoehenkarte uebernimmt).
+const RIM_Z := Vector2(890.0, 950.0)
+const RIM_WAVE := 60.0
+const RIM_SINK := 30.0
 ## Felsband: Rampe vor der Wand – Fuss (x, Hoehe), Steigung (m je m), Breite vor der Wandlinie, Ende (x);
 ## oben flach in Hoehe des Hochlands, dort mit der Stirn verwachsen.
 const LEDGE_FOOT := Vector2(-640, 66)
@@ -98,26 +103,18 @@ const TUNNELS := [
 	[Vector4(-90, 150, 690, 20), Vector4(-170, 152, 660, 21), Vector4(-250, 150, 588, 20)],
 	[Vector4(90, 140, 700, 20), Vector4(165, 142, 690, 21), Vector4(222, 140, 598, 20)],
 ]
-## Klammen fuer die Wasserfaelle (ausgeschnitten wie Tunnel, oben offen): Rinne im Hochland bis zur
-## Kante, dann senkrecht die Wand hinab – Quellfall ueber der Flussquelle, Ostfall in die Oase.
+## Klammen fuer die Wasserfaelle (ausgeschnitten wie Tunnel, oben offen): Rinne durch den Felsrand bis
+## zur Kante, dann senkrecht die Wand hinab – Quellfall (Quellfluss des Hochlands) ueber der Flussquelle,
+## Ostfall (Quelle im Grenzgebirge) ins Becken am Ostwand-Fuss.
 const GORGES := [
-	[Vector4(360, 290, 840, 12), Vector4(360, 290, 752, 14), Vector4(360, 50, 714, 16)],
+	[Vector4(300, 292, 975, 12), Vector4(348, 290, 890, 12), Vector4(360, 290, 752, 14), Vector4(360, 50, 714, 16)],
 	[Vector4(830, 292, 465, 12), Vector4(778, 290, 465, 14), Vector4(745, 46, 465, 15)],
 ]
 ## Wasserlauf je Klamm (Welt): Rinne -> Kante -> Fuss (Peninsula baut daraus das Wasserband).
 const FALLS: Array[PackedVector3Array] = [
-	[Vector3(360, 280, 830), Vector3(360, 280, 756), Vector3(360, 40.5, 712)],
+	[Vector3(360, 281, 860), Vector3(360, 280, 756), Vector3(360, 40.5, 712)],
 	[Vector3(800, 282, 465), Vector3(780, 281, 465), Vector3(744, 41.6, 465)],
 ]
-## Schneegipfel in der Suedost-Ecke: Spitze (x, Hoehe, z), Kegel (Radius je m unter der Spitze), Grate
-## (Anzahl, Ausschlag); nur hinter der Wandflaeche (keine Ueberhaenge ins Festland). Schnee ab SNOW_LINE.
-const SPIRE := Vector3(690, 640, 760)
-const SPIRE_SLOPE := 0.4
-const SPIRE_RIDGES := Vector2(5.0, 0.25)
-## Anteil des Wand-Rauschens am Gipfel (wenig: die Spitze bleibt spitz).
-const SPIRE_ROCK := 0.35
-const SNOW_LINE := 480.0
-const SNOW_RADIUS := 150.0
 const TUNNEL_NOISE := 5.0
 const TUNNEL_BLEND := 6.0
 ## Boden finden: Probe unter/ueber der Oberflaeche (m); Schritt und hoechstens so viele Schritte vom
@@ -132,12 +129,14 @@ const NEST_STICKS := 30
 const NEST_STICK := Vector2(0.5, 6.0)
 const NEST_COLOR := Color(0.42, 0.33, 0.24, 0.0)
 ## Gitter des Backens (Welt-Ecke, Groesse, Zellgroesse m): unten unter dem Gelaende, oben ueber dem
-## Schneegipfel; seitlich und im Sueden ueber den Kartenrand hinaus.
+## Grenzgebirge; seitlich ueber den Kartenrand hinaus, im Sueden bis hinter den abgesunkenen Felsrand.
 const BAKE_ORIGIN := Vector3(-860, -40, 360)
-const BAKE_SIZE := Vector3(1720, 700, 540)
+const BAKE_SIZE := Vector3(1720, 660, 620)
 const BAKE_STEP := 5.0
 const COLOR_ROCK := Color(0.82, 0.8, 0.77)
 const BASE_COLOR := Color(0.44, 0.42, 0.4)
+## Moos auf flachen Felsflaechen (Anteil): der Felsrand wirkt bewachsen wie das Hochland dahinter.
+const MOSS := 1.0
 ## Punkt an der Stirn ueber dem Nischenmund (Welt) fuer Sichtlinien.
 const SUMMIT := Vector3(0, 280, 560)
 
@@ -155,7 +154,7 @@ func _ready() -> void:
 	mi.name = "Rock"
 	mi.mesh = mesh
 	mi.material_override = BoxCluster.stone_material(BASE_COLOR)
-	mi.material_override.set_shader_parameter("snow_peak", Vector4(SPIRE.x, SPIRE.z, SNOW_RADIUS, SNOW_LINE))
+	mi.material_override.set_shader_parameter("moss_amount", MOSS)  # Felsrand geht in die Wiesen ueber
 	add_child(mi)
 	var body := StaticBody3D.new()
 	body.name = "RockBody"
@@ -269,8 +268,7 @@ static func _density(p: Vector3, col: Vector4) -> float:
 	var face := LEAN * (p.y - FOOT_Y) - col.x  # > 0 vor der zurueckgelehnten Wand
 	var outer := -LEDGE_OUT - col.x  # > 0 vor dem Felsband
 	var hole := _niche(p)
-	var spire := maxf(_spire(p), face)
-	var near := minf(minf(minf(absf(face), absf(outer)), absf(hole)), absf(spire))
+	var near := minf(minf(absf(face), absf(outer)), absf(hole))
 	if col.w > 0.0:
 		near = minf(near, absf(cap))
 	var rock := _rock(p) if near < ROCK_REACH or _near_body(p) else 0.0
@@ -283,15 +281,7 @@ static func _density(p: Vector3, col: Vector4) -> float:
 		if _tunnel_boxes[i].has_point(p):
 			var tunnel := _chain(p, _cuts[i], 1.0) + _noise3(p / 14.0 + Vector3.ONE * 300.0) * TUNNEL_NOISE
 			d = -_smin(-d, tunnel, TUNNEL_BLEND)
-	return minf(maxf(d, cap + rock * col.w), spire + rock * SPIRE_ROCK)
-
-
-## Schneegipfel: Kegel mit Graten (Abstand, negativ = innen), ragt ueber Hochland und Grenzgebirge.
-static func _spire(p: Vector3) -> float:
-	var q := Vector2(p.x - SPIRE.x, p.z - SPIRE.z)
-	var ridges := 1.0 + SPIRE_RIDGES.y * sin(q.angle() * SPIRE_RIDGES.x + Peninsula._fbm(p.x, p.z, 50.0, 49) * 3.0)
-	var r := maxf(SPIRE.y - p.y, 0.0) * SPIRE_SLOPE * ridges
-	return (q.length() - r) / sqrt(1.0 + SPIRE_SLOPE * SPIRE_SLOPE) + maxf(p.y - SPIRE.y, 0.0)
+	return maxf(d, cap + rock * col.w)
 
 
 ## Simse: Baender entlang z, oben eben (begehbar), Rand und kegelige Unterseite mit etwas Wand-Rauschen.
@@ -326,12 +316,14 @@ static func _niche(p: Vector3) -> float:
 	return q.max(Vector3.ZERO).length() + minf(maxf(q.x, maxf(q.y, q.z)), 0.0) - NICHE_ROUND
 
 
-## Hochland (leicht gewellt), im Sueden und an den Seiten das ansteigende Grenzgebirge mit Gipfeln.
+## Felsrand (leicht gewellt), an den Seiten das ansteigende Grenzgebirge mit Gipfeln; hinter RIM_Z
+## abgesunken unter das Hochland der Hoehenkarte.
 static func _top(x: float, z: float) -> float:
-	var over := maxf(z - BORDER.x, absf(x) - BORDER_SIDE) - Peninsula._fbm(x, z, 90.0, 47) * BORDER_WAVE
-	var peak := BORDER.z + Peninsula._fbm(x, z, BORDER_PEAKS.y, 48) * BORDER_PEAKS.x * 2.0
-	var rise := minf(maxf(over, 0.0) * BORDER.y, peak - TOP_Y)
-	return TOP_Y + rise + Peninsula._fbm(x, z, TOP_WAVE.y, 45) * TOP_WAVE.x
+	var sunk := smoothstep(RIM_Z.x, RIM_Z.y, z + Peninsula._fbm(x, z, 120.0, 50) * RIM_WAVE)
+	var over := absf(x) - BORDER_SIDE - Peninsula._fbm(x, z, 90.0, 47) * BORDER_WAVE
+	var peak := BORDER.y + Peninsula._fbm(x, z, BORDER_PEAKS.y, 48) * BORDER_PEAKS.x * 2.0
+	var rise := minf(maxf(over, 0.0) * BORDER.x, peak - TOP_Y) * (1.0 - sunk)
+	return TOP_Y + rise + Peninsula._fbm(x, z, TOP_WAVE.y, 45) * TOP_WAVE.x - RIM_SINK * sunk
 
 
 ## Je Saeule: (Abstand zur Wandlinie, Hoehe des Hochlands, Hoehe des Felsbands bzw. -INF, Anteil des

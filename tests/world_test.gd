@@ -3,8 +3,9 @@ extends SceneTree
 ## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Kathedrale am Wandfuss mit
 ## Portal zur Landzunge, Wand im Boden verankert, Fels ueber dem Dach (Nische), Zapfen in Hakenreichweite,
 ## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst,
-## Steilwand als Kartenrand (Westen, Sueden, Osten), Simse mit Kristalladern, Festland-Landschaft (Mammutwald
-## als Haken-Bahn, Duenen, Schneegipfel, Wasserfaelle mit Becken), kein Fels in Lagern und Fusswegen, keine
+## Steilwand als Kartenrand (Westen, Sueden, Osten), Simse mit Kristalladern, das weite Hochland dahinter
+## (Mammutwald als Haken-Bahn, Duenen, Schneegipfel ueber dem Grenzgebirge, Hochsee mit Baechen, Quellfall
+## mit Becken), kein Fels in Lagern und Fusswegen, keine
 ## Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
 ## Zonen-Graph + Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im
 ## Budget), Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
@@ -33,8 +34,11 @@ const PLATEAU_GRID := Vector2(10.0, 2)
 const EDGE_FROM := Vector3(300, 150, 500)
 const EDGE_STEP := 10.0
 ## Rundgang (Zonen in Lauf-Reihenfolge).
-const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"north", &"arc", &"forest",
-		&"forecourt", &"causeway", &"river", &"descent", &"hq"]
+const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"north", &"meadows", &"grove",
+		&"meadows", &"north", &"arc", &"forest", &"forecourt", &"causeway", &"river", &"descent", &"hq"]
+## Hochland: Mindestflaeche (km^2, ueber der Felskante, ohne Grenzgebirge) und Probenabstand (m).
+const HIGHLAND_KM2 := 2.0
+const AREA_STEP := 25.0
 
 var _fails := 0
 var world: Node
@@ -169,10 +173,9 @@ func _test_ascent() -> void:
 ## Kartenrand: nach Westen, Sueden und Osten trifft man innerhalb der Karte auf die Steilwand (Fels statt
 ## glatter Gelaende-Rampen).
 func _test_map_edge() -> void:
-	var half := Peninsula.SIZE * 0.5
 	for dir: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.RIGHT]:
 		var p := EDGE_FROM
-		while not Mountain.solid(p) and absf(p.x) < half and p.z < half:
+		while not Mountain.solid(p) and pen.contains(p):
 			p += dir * EDGE_STEP
 		_check(Mountain.solid(p), "Kartenrand Richtung %s: Steilwand bei (%.0f, %.0f)" % [str(dir), p.x, p.z])
 
@@ -258,10 +261,21 @@ func _sphere_free(p: Vector3, radius: float) -> bool:
 	return g.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
-## Festland: Mammutwald (hoch wie die Kathedrale, Nachbarn in Hakenreichweite), Wueste mit Duenen,
-## Schneegipfel ueber dem Grenzgebirge, Wasserfaelle in freien Klammen mit Becken darunter.
+## Hochland: weite Flaeche ueber der Felskante, Mammutwald als Haken-Bahn, Duenen, Schneegipfel ueber dem
+## Grenzgebirge, Baeche + See, Quellfall frei in seiner Klamm mit Becken darunter.
 func _test_landscape() -> void:
-	print("Festland-Landschaft")
+	print("Hochland")
+	var cells := 0
+	var z := Peninsula.RAMP.y
+	while z < Peninsula.MAP.end.y:
+		var x := Peninsula.MAP.position.x
+		while x < Peninsula.MAP.end.x:
+			var h := pen.height_at(x, z)
+			cells += int(h > Mountain.TOP_Y - 20.0 and h < Mountain.TOP_Y + 80.0)
+			x += AREA_STEP
+		z += AREA_STEP
+	var km2 := cells * AREA_STEP * AREA_STEP / 1e6
+	_check(km2 >= HIGHLAND_KM2, "Hochland: %.1f km^2 begehbare Hochebene hinter der Steilwand" % km2)
 	var trees := MammothGrove.spots()
 	var far := 0.0
 	var tall := 0
@@ -273,8 +287,10 @@ func _test_landscape() -> void:
 		far = maxf(far, nearest)
 		var top := _ray(t + Vector3.UP * 300.0, t)
 		tall += int(not top.is_empty() and top.position.y - t.y > MammothGrove.TREE_H.x * 0.85)
-	_check(trees.size() >= 10 and tall == trees.size(), "Mammutwald: %d Riesenbaeume, alle ueber %.0f m hoch" % [trees.size(), MammothGrove.TREE_H.x * 0.85])
-	_check(far <= g.grapple_range, "Mammutwald: naechster Nachbar hoechstens %.0f m entfernt (Haken-Bahn)" % far)
+	_check(trees.size() >= 30 and tall == trees.size() and trees.all(func(t: Vector3) -> bool: return t.z > Peninsula.RAMP.y),
+			"Mammutwald auf dem Hochland: %d Riesenbaeume, alle ueber %.0f m hoch" % [trees.size(), MammothGrove.TREE_H.x * 0.85])
+	_check(far <= g.grapple_range and trees.all(func(t: Vector3) -> bool: return t.y + MammothGrove.TREE_H.y < Peninsula.CEILING),
+			"Mammutwald: naechster Nachbar hoechstens %.0f m entfernt, Kronen unter der Decke (Haken-Bahn)" % far)
 	var dunes := wm.anchor_point(&"dunes")
 	var lo := INF
 	var hi := -INF
@@ -282,10 +298,20 @@ func _test_landscape() -> void:
 		var h := pen.height_at(dunes.x + i * 4.0 - 60.0, dunes.z)
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
-	_check(Peninsula.desert_mask(dunes.x, dunes.z) > 0.9 and hi - lo > 5.0, "Glutduenen: Wueste mit Duenen (%.1f m Hub)" % (hi - lo))
-	var peak := Mountain.SPIRE
-	_check(Mountain.solid(peak - Vector3.UP * 40.0) and not Mountain.solid(peak + Vector3.UP * 5.0)
-			and peak.y > Mountain.BORDER.z + Mountain.BORDER_PEAKS.x + 80.0, "Schneegipfel ragt %.0f m hoch ueber das Grenzgebirge" % peak.y)
+	_check(Highland.desert_mask(dunes.x, dunes.z) > 0.9 and hi - lo > 5.0 and dunes.y > Mountain.TOP_Y - 10.0,
+			"Glutduenen auf dem Hochland: Wueste mit Duenen (%.1f m Hub)" % (hi - lo))
+	var peak := Highland.SPIRE
+	var top_border := Highland.BORDER_PEAK.x + Highland.BORDER_PEAK.y + Highland.BORDER_CRESTS.x
+	_check(pen.height_at(peak.x, peak.z) > top_border + 60.0 and wm.zone_at(peak) == &"peak",
+			"Schneegipfel ragt %.0f m hoch ueber das Grenzgebirge (bis %.0f m)" % [pen.height_at(peak.x, peak.z), top_border])
+	_check(Highland.SNOW_LINE > Highland.BASE + 150.0 and Highland.SNOW_LINE < Peninsula.CEILING,
+			"Schnee nur oben am Gipfel (ab %.0f m, erreichbar unter der Decke)" % Highland.SNOW_LINE)
+	var lake := Highland.LAKE
+	_check(pen.height_at(lake.x, lake.y) < lake.w - 2.0 and pen.get_node("Highland/Lake").position.y == lake.w
+			and pen.has_node("Highland/Stream0") and pen.has_node("Highland/Stream1"),
+			"Hochsee mit Schmelzbach und Quellfluss")
+	var mouth: Vector3 = Highland.STREAMS[1][-1]
+	_check(mouth.is_equal_approx(Mountain.FALLS[0][0]), "Quellfluss muendet in die Klamm des Quellfalls")
 	for i in Mountain.FALLS.size():
 		var path: PackedVector3Array = Mountain.FALLS[i]
 		var free := true
@@ -315,7 +341,7 @@ func _test_no_box_rooms() -> void:
 func _test_graph() -> void:
 	print("Zonen-Graph")
 	var ids := wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id)
-	_check(ids.size() >= 8 and ids.size() <= 14, "%d benannte Zonen (nicht mehr als sinnvoll)" % ids.size())
+	_check(ids.size() >= 8 and ids.size() <= 20, "%d benannte Zonen (nicht mehr als sinnvoll)" % ids.size())
 	for id: StringName in ids:
 		_check(wm.zone_at(wm.anchor_point(id)) == id, "%s: Anker liegt in der eigenen Zone" % id)
 		_check(not wm.map.find_path(&"hq", id).is_empty(), "%s vom HQ erreichbar" % id)
@@ -353,14 +379,20 @@ func _test_on_foot_links() -> void:
 
 
 ## Von jedem Zonen-Spawn aus ist der Berg zu sehen – oder die Kathedrale davor (gleiche Landmarken,
-## gleiche Richtung ueberall; nur Gelaende/Baeume duerfen nicht dazwischen).
+## gleiche Richtung ueberall; nur Gelaende/Baeume duerfen nicht dazwischen). Auf dem Hochland ist es der
+## Schneegipfel.
 func _test_sight_lines() -> void:
 	print("Sichtlinien")
 	var summit := Mountain.SUMMIT
+	var peak := Vector3(Highland.SPIRE.x, pen.height_at(Highland.SPIRE.x, Highland.SPIRE.z), Highland.SPIRE.z)
 	for s in wm.map.sectors:
 		if s.id == &"nave" or s.id == &"coast":
 			continue  # im Gewoelbe bzw. am Strand unter der Steilkueste (das Plateau verdeckt die Wand)
 		var eye := wm.spawn_point(s.id) + Vector3.UP * 1.5
+		if s.anchor.y > Peninsula.RAMP.y:
+			var spire := _ray(eye, peak + Vector3.UP * 2.0, _bodies())
+			_check(spire.is_empty() or spire.position.distance_to(peak) < 150.0, "%s: Schneegipfel sichtbar" % s.id)
+			continue
 		var hit := _ray(eye, summit, _bodies())
 		var seen := hit.is_empty() or _owner_of(hit.collider) != null
 		_check(seen, "%s: Berg bzw. Kathedrale davor sichtbar (Richtung %s)" % [s.id,

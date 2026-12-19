@@ -6,8 +6,9 @@ extends Resource
 
 ## Region auf der Kathedralen-Karte: HEADQUARTERS = Zuflucht auf der Landzunge, STEM = Hals (Weg zur
 ## Kathedrale), CENTER = Kathedralen-Bezirk; Aussenbereiche mit Thema in LOOP_THEMES: LOOP_NATURE =
-## Festland-Wald (Mammutwald), LOOP_MOUNTAIN = Felsband + Windhorst + Ostwand (Steilwand, Hochland),
-## LOOP_SWAMP = Osthang, Fluss, Muendung, Kueste, LOOP_DESERT = Glutduenen im Osten des Festlands.
+## Wald und Wiesen (Wurzelwald, Quellwiesen und Mammutwald im Hochland), LOOP_MOUNTAIN = Felsband +
+## Windhorst + Ostwand (Steilwand) + Frostzinne + Alte Warte (Hochland), LOOP_SWAMP = Osthang, Fluss,
+## Muendung, Kueste, Hochsee, LOOP_DESERT = Glutduenen im Osten des Hochlands.
 ## HARDCORE_* gehoeren zur spaeteren Kontrast-Map (Feuer vs. Eis).
 enum Region {
 	HEADQUARTERS, STEM, CENTER,
@@ -16,7 +17,7 @@ enum Region {
 }
 ## Thematisches Profil je Aussenbereich: Name + Biome, die seine Zonen (tags) gemeinsam abdecken.
 const LOOP_THEMES := {
-	Region.LOOP_NATURE: {"name": "Festland-Wald", "biomes": ["forest"]},
+	Region.LOOP_NATURE: {"name": "Wald und Wiesen", "biomes": ["forest"]},
 	Region.LOOP_SWAMP: {"name": "Kueste und Fluss", "biomes": ["sea", "swamp", "river"]},
 	Region.LOOP_MOUNTAIN: {"name": "Hochland", "biomes": ["mountain", "rock"]},
 	Region.LOOP_DESERT: {"name": "Glutduenen", "biomes": ["dunes"]},
