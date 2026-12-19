@@ -4,6 +4,36 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-19 – Festland-Landschaft: Mammutwald, Glutdünen, Schneegipfel, Wasserfälle
+- **Mammutwald (Westen des Festlands):** 18 Riesenbäume, 120–160 m hoch und damit so hoch wie die
+  Kathedrale.
+  - Dicke Stämme (rund 12 m, unten mit Wurzelanlauf), bis weit oben astfrei.
+  - Darüber 4–5 dicke Äste mit je 2–3 Laubballen.
+  - Stämme, Äste und Laub haben Kollision. Der nächste Nachbarbaum steht höchstens 64 m entfernt, also in
+    Grapple-Reichweite: eine Haken-Bahn von Baum zu Baum.
+  - Feste Weltposition wie Kathedrale und Steilwand (immer sichtbar, kein Nachladen). Lichtungen um
+    Wald- und Felsband-Lager, Abstand zur Steilwand für den Felsband-Weg.
+- **Glutdünen (neue Zone, Region Wüste):** Im Osten des Festlands liegen Sanddünen (bis etwa 10 m Hub)
+  mit Sandsteinnadeln (18–42 m) als Haken-Anker.
+  - Entlang des Flusses bleibt ein grüner Streifen, am Becken des Ostfalls eine Oase.
+  - Heiß (Hitze-Stufen des Klimas). Funkenspeier am Boden, Aschenfalken in der Luft. Glutwurz und
+    Kristall zum Ernten.
+  - Vom Vorhof und von der Ostwand aus zu Fuß erreichbar.
+- **Schneegipfel:** In der Südost-Ecke ragt ein spitzer Berg mit Graten bis 640 m auf, weit über das
+  Grenzgebirge. Schnee liegt nur auf seiner Spitze, oberhalb von etwa 480 m.
+- **Wasserfälle:** Zwei Klammen führen Wasser vom Hochland die Steilwand hinab. Jeder Fall endet in einem
+  Becken.
+  - Der Quellfall stürzt über der Flussquelle herab.
+  - Der Ostfall stürzt an der Ostwand in die Oase.
+- **Fluss auf dem Festland:** Er schwebte bisher bis zu 18 m über dem Gelände (Rest des alten
+  Rampen-Geländes). Jetzt liegt er in seiner Mulde und beginnt im Becken des Quellfalls.
+- **Technik:**
+  - Die Höhenkarte hat einen dritten Kanal (Wüste) für den Sand im terrain-Shader.
+  - Der Stein-Shader kann Schnee um einen Gipfel legen (`snow_peak`).
+  - Das Back-Gitter der Steilwand reicht bis 660 m hoch.
+- **Tests:** `world_test` prüft den Mammutwald (Höhe, Abstände in Hakenreichweite), die Dünen, den
+  Schneegipfel und die freien Klammen mit Becken. Riesenbäume dürfen wie Zonen-Bäume die Sicht verdecken.
+
 ### 2026-12-19 – Zuflucht als Expeditionslager: zerstört, ausbaubar, Seilmasten
 - **Neue Geschichte der Basis:** Die Zuflucht ist das Lager einer Forschungs-Expedition der Vorfahren des
   Guardians. Sie kamen wegen des alten Spirit-Schreins auf die Landzunge und bauten schnell und provisorisch:

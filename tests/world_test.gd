@@ -3,7 +3,8 @@ extends SceneTree
 ## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Kathedrale am Wandfuss mit
 ## Portal zur Landzunge, Wand im Boden verankert, Fels ueber dem Dach (Nische), Zapfen in Hakenreichweite,
 ## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst,
-## Steilwand als Kartenrand (Westen, Sueden, Osten), Simse mit Kristalladern, kein Fels in Lagern und Fusswegen, keine
+## Steilwand als Kartenrand (Westen, Sueden, Osten), Simse mit Kristalladern, Festland-Landschaft (Mammutwald
+## als Haken-Bahn, Duenen, Schneegipfel, Wasserfaelle mit Becken), kein Fels in Lagern und Fusswegen, keine
 ## Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
 ## Zonen-Graph + Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im
 ## Budget), Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
@@ -60,6 +61,7 @@ func _run() -> void:
 	_test_ascent()
 	_test_map_edge()
 	_test_shelves()
+	_test_landscape()
 	_test_no_box_rooms()
 	_test_graph()
 	_test_on_foot_links()
@@ -254,6 +256,44 @@ func _sphere_free(p: Vector3, radius: float) -> bool:
 	q.shape = shape
 	q.transform = Transform3D(Basis(), p)
 	return g.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Festland: Mammutwald (hoch wie die Kathedrale, Nachbarn in Hakenreichweite), Wueste mit Duenen,
+## Schneegipfel ueber dem Grenzgebirge, Wasserfaelle in freien Klammen mit Becken darunter.
+func _test_landscape() -> void:
+	print("Festland-Landschaft")
+	var trees := MammothGrove.spots()
+	var far := 0.0
+	var tall := 0
+	for t in trees:
+		var nearest := INF
+		for o in trees:
+			if o != t:
+				nearest = minf(nearest, Vector2(o.x - t.x, o.z - t.z).length())
+		far = maxf(far, nearest)
+		var top := _ray(t + Vector3.UP * 300.0, t)
+		tall += int(not top.is_empty() and top.position.y - t.y > MammothGrove.TREE_H.x * 0.85)
+	_check(trees.size() >= 10 and tall == trees.size(), "Mammutwald: %d Riesenbaeume, alle ueber %.0f m hoch" % [trees.size(), MammothGrove.TREE_H.x * 0.85])
+	_check(far <= g.grapple_range, "Mammutwald: naechster Nachbar hoechstens %.0f m entfernt (Haken-Bahn)" % far)
+	var dunes := wm.anchor_point(&"dunes")
+	var lo := INF
+	var hi := -INF
+	for i in 30:
+		var h := pen.height_at(dunes.x + i * 4.0 - 60.0, dunes.z)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	_check(Peninsula.desert_mask(dunes.x, dunes.z) > 0.9 and hi - lo > 5.0, "Glutduenen: Wueste mit Duenen (%.1f m Hub)" % (hi - lo))
+	var peak := Mountain.SPIRE
+	_check(Mountain.solid(peak - Vector3.UP * 40.0) and not Mountain.solid(peak + Vector3.UP * 5.0)
+			and peak.y > Mountain.BORDER.z + Mountain.BORDER_PEAKS.x + 80.0, "Schneegipfel ragt %.0f m hoch ueber das Grenzgebirge" % peak.y)
+	for i in Mountain.FALLS.size():
+		var path: PackedVector3Array = Mountain.FALLS[i]
+		var free := true
+		for k in 10:
+			free = free and not Mountain.solid(path[1].lerp(path[2], (k + 0.5) / 10.0))
+		var pool: Vector4 = Peninsula.POOLS[i]
+		_check(free and pen.height_at(pool.x, pool.y) < pool.w and pen.has_node("Fall%d" % i),
+				"Wasserfall %d: frei in der Klamm, Becken darunter" % i)
 
 
 ## Keine Kasten-Raeume: das alte System ist weg, Zonen haben keinen eigenen Boden, ueber den
@@ -461,8 +501,9 @@ func _until_ready(max_frames: int) -> void:
 
 
 ## Zonen-Inhalt (Tiere, Lager, Props) und Guardian: stehen zufaellig im Strahl, sind aber keine Landmarke.
+## Zonen-Inhalt (Baeume, Lager) und Mammutwald verdecken die Sicht nicht – nur Gelaende und Fels zaehlen.
 func _bodies() -> Array[RID]:
-	var out: Array[RID] = [g.get_rid()]
+	var out: Array[RID] = [g.get_rid(), (pen.get_node("MammothGrove/GroveBody") as StaticBody3D).get_rid()]
 	for b in world.get_node("Areas").find_children("*", "CollisionObject3D", true, false):
 		out.append((b as CollisionObject3D).get_rid())
 	return out

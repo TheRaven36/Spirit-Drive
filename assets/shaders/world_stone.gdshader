@@ -20,6 +20,9 @@ uniform float rim_amount : hint_range(0.0, 1.0) = 0.3;
 uniform float bevel : hint_range(0.0, 0.5) = 0.14;
 uniform float streaks : hint_range(0.0, 1.0) = 0.35;
 uniform bool use_instance_tint = false;
+// Schnee (nur Berg): Gipfel-Mitte xz, Radius (m), Schneegrenze (Welt-Hoehe); Radius 0 = aus.
+uniform vec4 snow_peak = vec4(0.0);
+uniform vec3 snow_color : source_color = vec3(0.9, 0.92, 0.96);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -75,6 +78,11 @@ void fragment() {
 	float streak = smoothstep(0.5, 0.8, fbm(vec2(uv.x * 0.9, world_pos.y * 0.04)));
 	col *= 1.0 - streak * streaks * (1.0 - n.y);
 	col = mix(col, line_color, joint * 0.7 * masonry);
+	// Schnee liegt auf flacheren Stellen oberhalb der (verrauschten) Schneegrenze, steile Grate bleiben Fels.
+	float near_peak = 1.0 - step(snow_peak.z, distance(world_pos.xz, snow_peak.xy));
+	float snow_y = smoothstep(snow_peak.w - 12.0, snow_peak.w + 12.0, world_pos.y + (fbm(world_pos.xz * 0.05) - 0.5) * 40.0);
+	float snow = near_peak * snow_y * smoothstep(0.25, 0.55, world_normal.y + snow_y * 0.15);
+	col = mix(col, snow_color * mix(0.9, 1.04, fbm(uv * 0.2)), snow);
 
 	ALBEDO = col;
 	ROUGHNESS = 0.9;

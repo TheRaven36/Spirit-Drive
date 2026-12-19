@@ -1,5 +1,5 @@
 // Terrain der Landzunge: hebt das Gitter (ein Vertex je Texel) auf die gebackenen Hoehen (height_map:
-// R = Hoehe, G = Flussufer) und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf
+// R = Hoehe, G = nass, B = Wueste) und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf
 // Flaechen, Erdflecken, Fels an Haengen (Rauschen auf die Wandflaeche projiziert -> keine gezogenen
 // Streifen; unregelmaessige, verzogene Schichten), nasser Kies/Schlamm am Fluss, Sand am Meer, Schlamm im
 // Sumpf; unter Wasser dunkler. Keine Texturen: Rauschen im Weltraum, Relief per Bump (nah), Rim-Light.
@@ -12,6 +12,8 @@ uniform vec3 earth_color : source_color = vec3(0.3, 0.27, 0.22);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.31, 0.29);
 uniform vec3 sand_color : source_color = vec3(0.5, 0.47, 0.4);
 uniform vec3 mud_color : source_color = vec3(0.2, 0.21, 0.17);
+// Wueste (B-Kanal der Hoehenkarte): warmer Sand mit feinen Windrippeln.
+uniform vec3 dune_color : source_color = vec3(0.66, 0.54, 0.37);
 uniform float rim_amount : hint_range(0.0, 1.0) = 0.2;
 // Relief (m) von Fels und Boden, ausgeblendet zwischen detail_range.x und .y (m) gegen Flimmern.
 uniform float rock_bump = 0.9;
@@ -21,6 +23,7 @@ uniform vec2 detail_range = vec2(40.0, 160.0);
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float wet;
+varying float desert;
 
 float h_at(ivec2 c) {
 	ivec2 s = textureSize(height_map, 0);
@@ -53,7 +56,9 @@ void vertex() {
 	NORMAL = normalize(vec3(-dx, 2.0 * spacing, -dz));
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = NORMAL;
-	wet = texelFetch(height_map, clamp(c, ivec2(0), s - 1), 0).g;
+	vec4 texel = texelFetch(height_map, clamp(c, ivec2(0), s - 1), 0);
+	wet = texel.g;
+	desert = texel.b;
 }
 
 // Fels-Rauschen auf der Wandflaeche (triplanar): an Klippen nicht von oben gezogen.
@@ -88,6 +93,10 @@ void fragment() {
 	float layer = noise(vec2(world_pos.y * 0.45 + rn * 2.5, (world_pos.x + world_pos.z) * 0.015));
 	vec3 rock_col = rock_color * mix(0.68, 1.12, rn) * mix(0.86, 1.04, layer);
 	col = mix(col, rock_col, rock);
+	// Wueste: Sand statt Gras, Rippel quer zum Wind, an steilen Duenenflanken heller.
+	float ripple = sin(dot(world_pos.xz, vec2(0.8, 0.6)) * 1.6 + fine * 6.0) * 0.5 + 0.5;
+	vec3 dune = dune_color * mix(0.9, 1.06, broad) * mix(0.94, 1.04, ripple * near);
+	col = mix(col, dune, desert * (1.0 - rock * 0.6));
 	// Flussufer: nasser Kies/Schlamm, im Bett dunkler.
 	vec3 bank = mix(sand_color * 0.8, mud_color, smoothstep(0.4, 0.65, broad));
 	col = mix(col, bank * mix(1.0, 0.65, smoothstep(0.7, 1.0, wet)), wet * (1.0 - rock * 0.5));

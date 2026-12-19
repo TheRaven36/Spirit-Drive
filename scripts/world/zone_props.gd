@@ -2,12 +2,12 @@ class_name ZoneProps
 extends RefCounted
 ## Natuerliches Detail einer aktiven Zone statt Kasten-Platzhaltern: Baeume (gebogener Stamm + facettierte
 ## Krone), tote Baeume (Sumpf), Findlinge (Fels), Saeulenstuempfe mit umgestuerzter Trommel (Kathedralen-
-## Bezirk, Hals). Je Form EIN MultiMesh, alle Kollisionen in EINEM StaticBody3D (Performance-Regel). Die Form-Meshes werden
+## Bezirk, Hals), Sandsteinnadeln (Wueste, Haken-Anker). Je Form EIN MultiMesh, alle Kollisionen in EINEM StaticBody3D (Performance-Regel). Die Form-Meshes werden
 ## einmal gebaut und von allen Zonen geteilt (warm_up beim Start -> kein Bau-Ruckler beim Aktivieren).
 ## Baumkronen haben keine Kollision (Laub) – Haken greifen am Stamm.
 
 ## Anzahl je Tag; eine Zone bekommt die Summe ihrer Tags (Reihenfolge = Verbrauch der Streupunkte).
-const COUNTS := {"forest": 36, "swamp": 14, "rock": 10, "mountain": 6, "ruins": 8}
+const COUNTS := {"forest": 36, "swamp": 14, "rock": 10, "mountain": 6, "ruins": 8, "dunes": 9}
 ## Baum: Stammradius, Hoehe; Krone (Radien); Groessen-Streuung.
 const TREE := Vector2(1.4, 22)
 const CROWN := Vector3(7, 5.5, 7)
@@ -36,6 +36,11 @@ const BOULDER_TILT := 0.3
 const RUIN_RADIUS := 1.4
 const RUIN_HEIGHT := Vector2(3, 11)
 const RUIN_DRUM := 4.0
+## Sandsteinnadel: Radius-, Hoehen-Bereich, Schraeglage (rad).
+const NEEDLE_RADIUS := Vector2(3.0, 6.0)
+const NEEDLE_HEIGHT := Vector2(18.0, 42.0)
+const NEEDLE_TILT := 0.12
+const SANDSTONE := Color(0.95, 0.74, 0.5)
 const WOOD := Color(0.62, 0.48, 0.36)
 const DEAD_WOOD := Color(0.4, 0.36, 0.32)
 const ROCK := Color(0.82, 0.8, 0.76)
@@ -61,7 +66,7 @@ static func count(data: WorldSectorData) -> int:
 
 ## Form-Meshes vorab bauen (einmal pro Spielstart).
 static func warm_up() -> void:
-	for key in ["trunk", "dead", "crown", "boulder", "column"]:
+	for key in ["trunk", "dead", "crown", "boulder", "column", "needle"]:
 		_mesh(key)
 
 
@@ -103,6 +108,16 @@ func _place(tag: String, p: Vector3) -> void:
 			_sphere(c, r * BOULDER_HIT)
 		"ruins":
 			_ruin(p, yaw)
+		"dunes":
+			var r := _rng.randf_range(NEEDLE_RADIUS.x, NEEDLE_RADIUS.y)
+			var h := _rng.randf_range(NEEDLE_HEIGHT.x, NEEDLE_HEIGHT.y)
+			var tilt := yaw * Basis(Vector3.RIGHT, _rng.randf_range(-NEEDLE_TILT, NEEDLE_TILT))
+			var foot := p - Vector3.UP * 2.0
+			_add("needle", Transform3D(tilt.scaled(Vector3(r, h, r)), foot))
+			var shape := CylinderShape3D.new()
+			shape.radius = r * 0.75
+			shape.height = h
+			_collider(shape, foot + tilt * Vector3.UP * h * 0.5, tilt)
 
 
 ## Gebrochener Saeulenstumpf (leicht schief) + umgestuerzte Trommel daneben.
@@ -180,6 +195,9 @@ static func _mesh(key: String) -> ArrayMesh:
 				_meshes[key] = _crown()
 			"boulder":
 				_meshes[key] = OrganicMesh.boulder(1.0, 0.45, 4, ROCK, 8)
+			"needle":
+				_meshes[key] = OrganicMesh.tube(PackedVector3Array([Vector3.ZERO, Vector3(0.15, 0.45, 0),
+						Vector3(-0.1, 0.8, 0.1), Vector3.UP]), PackedFloat32Array([1.1, 0.85, 0.6, 0.3]), 7, 0.25, 8, SANDSTONE)
 			"column":
 				_meshes[key] = OrganicMesh.tube(PackedVector3Array([Vector3.ZERO, Vector3.UP * 0.5, Vector3.UP]),
 						PackedFloat32Array([1.05, 1.0, 0.95]), 8, 0.06, 5, RUIN)

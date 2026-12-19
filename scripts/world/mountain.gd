@@ -8,7 +8,9 @@ extends Node3D
 ## Aufstieg zu Fuss: das Felsband lehnt als Rampe an der Wand, steigt vom Felsband-Lager im Westen
 ## gleichmaessig an und geht oben in Stirn und Hochland ueber (dort laufen Rudel); an den Seitenwaenden
 ## fuehren Simse (SHELVES) als Haken-Route hinauf. Auf dem Hochland nisten die Grathabichte (NEST). Zwei
-## Seitenfenster fuehren aus der Nische durch die Wand ins Freie (weit genug zum Durchschwingen).
+## Seitenfenster fuehren aus der Nische durch die Wand ins Freie (weit genug zum Durchschwingen). Zwei
+## Klammen (GORGES) fuehren Wasserfaelle vom Hochland herab; in der Suedost-Ecke ragt ein spitzer
+## Schneegipfel (SPIRE) ueber das Grenzgebirge (Schnee nur oben: world_stone-Shader, snow_peak).
 ## Form = Dichtefeld density() (negativ = Fels, Einheit ~ m): Wand = Hochland-Ebene geschnitten mit der
 ## Wandlinie (FACE: Abstand + Neigung), Felsband als Rampe davor, Nische ausgeschnitten, Stirn und Zapfen
 ## als Koerper, 3D-Rauschen an Waenden, Tunnel ausgeschnitten. tools/build_mountain.gd backt daraus offline
@@ -96,6 +98,26 @@ const TUNNELS := [
 	[Vector4(-90, 150, 690, 20), Vector4(-170, 152, 660, 21), Vector4(-250, 150, 588, 20)],
 	[Vector4(90, 140, 700, 20), Vector4(165, 142, 690, 21), Vector4(222, 140, 598, 20)],
 ]
+## Klammen fuer die Wasserfaelle (ausgeschnitten wie Tunnel, oben offen): Rinne im Hochland bis zur
+## Kante, dann senkrecht die Wand hinab – Quellfall ueber der Flussquelle, Ostfall in die Oase.
+const GORGES := [
+	[Vector4(360, 290, 840, 12), Vector4(360, 290, 752, 14), Vector4(360, 50, 714, 16)],
+	[Vector4(830, 292, 465, 12), Vector4(778, 290, 465, 14), Vector4(745, 46, 465, 15)],
+]
+## Wasserlauf je Klamm (Welt): Rinne -> Kante -> Fuss (Peninsula baut daraus das Wasserband).
+const FALLS: Array[PackedVector3Array] = [
+	[Vector3(360, 280, 830), Vector3(360, 280, 756), Vector3(360, 40.5, 712)],
+	[Vector3(800, 282, 465), Vector3(780, 281, 465), Vector3(744, 41.6, 465)],
+]
+## Schneegipfel in der Suedost-Ecke: Spitze (x, Hoehe, z), Kegel (Radius je m unter der Spitze), Grate
+## (Anzahl, Ausschlag); nur hinter der Wandflaeche (keine Ueberhaenge ins Festland). Schnee ab SNOW_LINE.
+const SPIRE := Vector3(690, 640, 760)
+const SPIRE_SLOPE := 0.4
+const SPIRE_RIDGES := Vector2(5.0, 0.25)
+## Anteil des Wand-Rauschens am Gipfel (wenig: die Spitze bleibt spitz).
+const SPIRE_ROCK := 0.35
+const SNOW_LINE := 480.0
+const SNOW_RADIUS := 150.0
 const TUNNEL_NOISE := 5.0
 const TUNNEL_BLEND := 6.0
 ## Boden finden: Probe unter/ueber der Oberflaeche (m); Schritt und hoechstens so viele Schritte vom
@@ -110,9 +132,9 @@ const NEST_STICKS := 30
 const NEST_STICK := Vector2(0.5, 6.0)
 const NEST_COLOR := Color(0.42, 0.33, 0.24, 0.0)
 ## Gitter des Backens (Welt-Ecke, Groesse, Zellgroesse m): unten unter dem Gelaende, oben ueber dem
-## Grenzgebirge; seitlich und im Sueden ueber den Kartenrand hinaus.
+## Schneegipfel; seitlich und im Sueden ueber den Kartenrand hinaus.
 const BAKE_ORIGIN := Vector3(-860, -40, 360)
-const BAKE_SIZE := Vector3(1720, 560, 540)
+const BAKE_SIZE := Vector3(1720, 700, 540)
 const BAKE_STEP := 5.0
 const COLOR_ROCK := Color(0.82, 0.8, 0.77)
 const BASE_COLOR := Color(0.44, 0.42, 0.4)
@@ -120,9 +142,10 @@ const BASE_COLOR := Color(0.44, 0.42, 0.4)
 const SUMMIT := Vector3(0, 280, 560)
 
 static var _noise: FastNoiseLite
-## Stirn + Zapfen und Huellquader je Koerper bzw. Tunnel (einmal berechnet).
+## Stirn + Zapfen und Huellquader je Koerper bzw. Ausschnitt (Tunnel + Klammen; einmal berechnet).
 static var _bodies: Array = []
 static var _body_boxes: Array[AABB] = []
+static var _cuts: Array = []
 static var _tunnel_boxes: Array[AABB] = []
 
 
@@ -132,6 +155,7 @@ func _ready() -> void:
 	mi.name = "Rock"
 	mi.mesh = mesh
 	mi.material_override = BoxCluster.stone_material(BASE_COLOR)
+	mi.material_override.set_shader_parameter("snow_peak", Vector4(SPIRE.x, SPIRE.z, SNOW_RADIUS, SNOW_LINE))
 	add_child(mi)
 	var body := StaticBody3D.new()
 	body.name = "RockBody"
@@ -245,7 +269,8 @@ static func _density(p: Vector3, col: Vector4) -> float:
 	var face := LEAN * (p.y - FOOT_Y) - col.x  # > 0 vor der zurueckgelehnten Wand
 	var outer := -LEDGE_OUT - col.x  # > 0 vor dem Felsband
 	var hole := _niche(p)
-	var near := minf(minf(absf(face), absf(outer)), absf(hole))
+	var spire := maxf(_spire(p), face)
+	var near := minf(minf(minf(absf(face), absf(outer)), absf(hole)), absf(spire))
 	if col.w > 0.0:
 		near = minf(near, absf(cap))
 	var rock := _rock(p) if near < ROCK_REACH or _near_body(p) else 0.0
@@ -254,11 +279,19 @@ static func _density(p: Vector3, col: Vector4) -> float:
 	d = minf(d, _shelves(p, rock))
 	d = maxf(d, -(hole + rock * NICHE_ROCK))
 	d = _smin(d, _body_distance(p, rock), BODY_BLEND)
-	for i in TUNNELS.size():
+	for i in _cuts.size():
 		if _tunnel_boxes[i].has_point(p):
-			var tunnel := _chain(p, TUNNELS[i], 1.0) + _noise3(p / 14.0 + Vector3.ONE * 300.0) * TUNNEL_NOISE
+			var tunnel := _chain(p, _cuts[i], 1.0) + _noise3(p / 14.0 + Vector3.ONE * 300.0) * TUNNEL_NOISE
 			d = -_smin(-d, tunnel, TUNNEL_BLEND)
-	return maxf(d, cap + rock * col.w)
+	return minf(maxf(d, cap + rock * col.w), spire + rock * SPIRE_ROCK)
+
+
+## Schneegipfel: Kegel mit Graten (Abstand, negativ = innen), ragt ueber Hochland und Grenzgebirge.
+static func _spire(p: Vector3) -> float:
+	var q := Vector2(p.x - SPIRE.x, p.z - SPIRE.z)
+	var ridges := 1.0 + SPIRE_RIDGES.y * sin(q.angle() * SPIRE_RIDGES.x + Peninsula._fbm(p.x, p.z, 50.0, 49) * 3.0)
+	var r := maxf(SPIRE.y - p.y, 0.0) * SPIRE_SLOPE * ridges
+	return (q.length() - r) / sqrt(1.0 + SPIRE_SLOPE * SPIRE_SLOPE) + maxf(p.y - SPIRE.y, 0.0)
 
 
 ## Simse: Baender entlang z, oben eben (begehbar), Rand und kegelige Unterseite mit etwas Wand-Rauschen.
@@ -351,7 +384,8 @@ static func _init_boxes() -> void:
 	_bodies = BODIES + CLAWS
 	for b: Array in _bodies:
 		_body_boxes.append(_chain_box(b[0], BODY_BLEND + ROCK_REACH))
-	for t: Array in TUNNELS:
+	_cuts = TUNNELS + GORGES
+	for t: Array in _cuts:
 		_tunnel_boxes.append(_chain_box(t, TUNNEL_BLEND + TUNNEL_NOISE))
 
 

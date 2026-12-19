@@ -163,6 +163,15 @@ dead_end = true
 temperature_offset = -2.0
 tags = PackedStringArray("mountain", "rock", "resource_spot")
 
+[sub_resource type="Resource" id="Z_dunes"]
+script = ExtResource("2_sector")
+id = &"dunes"
+display_name = "Glutduenen"
+region = 6
+anchor = Vector2(460, 530)
+radius = 120.0
+tags = PackedStringArray("dunes", "resource_spot", "anomaly_spot")
+
 [sub_resource type="Resource" id="L_1"]
 script = ExtResource("3_link")
 from_sector = &"hq"
@@ -250,6 +259,12 @@ kind = 3
 [sub_resource type="Resource" id="L_15"]
 script = ExtResource("3_link")
 from_sector = &"forecourt"
+to_sector = &"dunes"
+kind = 1
+
+[sub_resource type="Resource" id="L_16"]
+script = ExtResource("3_link")
+from_sector = &"dunes"
 to_sector = &"eastwall"
 kind = 1
 
@@ -258,5 +273,5 @@ script = ExtResource("1_map")
 map_id = &"cathedral_peninsula"
 display_name = "Kathedralen-Landzunge"
 start_sector = &"hq"
-sectors = Array[ExtResource("2_sector")]([SubResource("Z_hq"), SubResource("Z_forest"), SubResource("Z_causeway"), SubResource("Z_forecourt"), SubResource("Z_nave"), SubResource("Z_arc"), SubResource("Z_north"), SubResource("Z_descent"), SubResource("Z_river"), SubResource("Z_estuary"), SubResource("Z_coast"), SubResource("Z_eastwall")])
-links = Array[ExtResource("3_link")]([SubResource("L_1"), SubResource("L_2"), SubResource("L_3"), SubResource("L_4"), SubResource("L_5"), SubResource("L_6"), SubResource("L_7"), SubResource("L_8"), SubResource("L_9"), SubResource("L_10"), SubResource("L_11"), SubResource("L_12"), SubResource("L_13"), SubResource("L_14"), SubResource("L_15")])
+sectors = Array[ExtResource("2_sector")]([SubResource("Z_hq"), SubResource("Z_forest"), SubResource("Z_causeway"), SubResource("Z_forecourt"), SubResource("Z_nave"), SubResource("Z_arc"), SubResource("Z_north"), SubResource("Z_descent"), SubResource("Z_river"), SubResource("Z_estuary"), SubResource("Z_coast"), SubResource("Z_eastwall"), SubResource("Z_dunes")])
+links = Array[ExtResource("3_link")]([SubResource("L_1"), SubResource("L_2"), SubResource("L_3"), SubResource("L_4"), SubResource("L_5"), SubResource("L_6"), SubResource("L_7"), SubResource("L_8"), SubResource("L_9"), SubResource("L_10"), SubResource("L_11"), SubResource("L_12"), SubResource("L_13"), SubResource("L_14"), SubResource("L_15"), SubResource("L_16")])

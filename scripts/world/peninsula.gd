@@ -10,12 +10,14 @@ extends Node3D
 ## Kathedrale und Steilwand sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
 ##
 ## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd nach HEIGHT_PATH
-##   gebacken (RES x RES; R = Hoehe, G = Flussufer/Graben fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
+##   gebacken (RES x RES; R = Hoehe, G = nass (Flussufer/Graben/Becken), B = Wueste – fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
 ##   die Hoehen an (kein CPU-Mesh-Bau), Kollision = HeightMapShape3D aus demselben Bild -> Start ohne
 ##   Rechenlast, Sicht und Physik deckungsgleich, Monster haben ueberall Boden.
 ## Wasser (nur Optik, water-Shader): Meer als riesige Flaeche auf SEA_LEVEL, Fluss als Band entlang
 ##   RIVER_* mit weich ausgeblendeten Seiten – die Uferlinie formt das Gelaende (Mulde statt Rinne),
 ##   der Fluss maeandert und wechselt die Breite (steiles Stueck = Wasserfall, schaeumt).
+## Festland-Landschaft: Wueste mit Duenen im Osten (desert_mask, gruen am Fluss und an der Oase), Mammutwald
+##   im Westen (MammothGrove), zwei Wasserfaelle aus den Klammen der Steilwand (Mountain.FALLS) in Becken (POOLS).
 ## Felsbrocken: an Klippen und Steilufern liegen Brocken (ein MultiMesh, ein Body) – sie brechen die glatte
 ##   Kante des Hoehenfelds (Silhouette) und geben Grapple-Punkte.
 ## Grenzen: oben eine unsichtbare Ebene (WorldBoundaryShape3D auf BoxCluster.BOUNDARY_LAYER); Meer und
@@ -61,7 +63,7 @@ const EAST_SLOPE := 190.0
 ## (z ~ 420), Tal am Osthang, Muendung im Nordosten.
 const RIVER_Z: PackedFloat32Array = [-560, -300, -200, -100, 100, 300, 410, 430, 700]
 const RIVER_X: PackedFloat32Array = [300, 350, 360, 345, 330, 320, 330, 330, 360]
-const RIVER_H: PackedFloat32Array = [-2, 0.6, 1.5, 3, 7, 11, 14, 40, 60]
+const RIVER_H: PackedFloat32Array = [-2, 0.6, 1.5, 3, 7, 11, 14, 38, 41]
 ## Maeander (Strukturgroesse, Ausschlag in m) und Breite: halbe Breite der Mulde, schwankt um RIVER_WIDTH_VAR.
 const MEANDER_SCALE := 160.0
 const MEANDER_AMP := 60.0
@@ -101,6 +103,21 @@ const DITCH := Vector3(84.0, 20.0, 8.0)
 const DITCH_DEPTH := 4.0
 const HQ_GATES: Array[Vector2] = [Vector2(0, 1), Vector2(0.919, 0.394), Vector2(0, -1)]
 const GATE_DAM := 7.0
+## Wueste im Osten des Festlands: Mitte x/z, Radius (Rand verrauscht); Duenen (Hoehe, Wellenlaenge m);
+## entlang des Flusses bleibt ein gruener Streifen (Sand ab / voll ab Abstand zur Flussmitte, m).
+const DESERT := Vector3(530, 560, 175)
+const DUNES := Vector2(8.0, 55.0)
+const OASIS_STRIP := Vector2(45.0, 100.0)
+## Becken am Fuss der Wasserfaelle (Mountain.FALLS): x, z, Radius, Wasserspiegel; Tiefe und Uferhoehe (m).
+const POOLS: Array[Vector4] = [Vector4(360, 704, 24, 40.4), Vector4(726, 465, 22, 41.5)]
+const POOL_DEPTH := 3.0
+const POOL_RIM := 1.5
+## Kantenlaenge der Wasserflaeche (Anteil des Radius).
+const POOL_PLANE := 1.7
+## Wasserfall-Band: halbe Breite (m), Fliessgeschwindigkeit (m/s), Probenabstand entlang des Laufs (m).
+const FALL_HALF := 9.0
+const FALL_FLOW := 9.0
+const FALL_STEP := 8.0
 
 ## Terrain-Farben (gedaempft): Gras/Moos auf Flaechen, Fels an Haengen, Sand/Schlamm am Wasser.
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
@@ -124,6 +141,7 @@ func _ready() -> void:
 	_build_bounds()
 	add_child(_water("Sea", _plane(Vector2.ONE * SEA_SIZE), Vector2.ONE * SEA_SIZE, Vector2.ZERO))
 	_build_river()
+	_build_falls()
 	_build_cliff_rocks()
 	var cathedral := Cathedral.new()
 	cathedral.name = "Cathedral"
@@ -133,6 +151,9 @@ func _ready() -> void:
 	var mountain := Mountain.new()
 	mountain.name = "Mountain"
 	add_child(mountain)
+	var grove := MammothGrove.new()
+	grove.name = "MammothGrove"
+	add_child(grove)
 
 
 # --- Hoehen -----------------------------------------------------------------------------
@@ -166,7 +187,7 @@ func ground_point(p: Vector3) -> Vector3:
 
 ## Analytische Hoehe (nur zum Backen): Landzunge, Flusstal, Festland, Flussrinne, Bauplaetze.
 static func height_field(x: float, z: float) -> float:
-	return _ditch(x, z, _flatten(x, z, _carve_river(x, z, _raw(x, z))))
+	return _pools(x, z, _ditch(x, z, _flatten(x, z, _carve_river(x, z, _raw(x, z)))))
 
 
 static func _raw(x: float, z: float) -> float:
@@ -174,11 +195,12 @@ static func _raw(x: float, z: float) -> float:
 
 
 static func bake_image() -> Image:
-	var img := Image.create_empty(RES, RES, false, Image.FORMAT_RGF)
+	var img := Image.create_empty(RES, RES, false, Image.FORMAT_RGBF)
 	for j in RES:
 		for i in RES:
 			var p := (Vector2(i, j) / (RES - 1) - Vector2.ONE * 0.5) * SIZE
-			img.set_pixel(i, j, Color(height_field(p.x, p.y), maxf(river_bank(p.x, p.y), ditch_mask(p.x, p.y)), 0))
+			var wet := maxf(maxf(river_bank(p.x, p.y), ditch_mask(p.x, p.y)), pool_shore(p.x, p.y))
+			img.set_pixel(i, j, Color(height_field(p.x, p.y), wet, desert_mask(p.x, p.y)))
 	return img
 
 
@@ -249,8 +271,45 @@ static func _valley(x: float, z: float) -> float:
 ## Festland: huegelig (Wald im Westen hoeher), Kante zum Meer/Tal; den Rand bildet die Steilwand (Mountain).
 static func _mainland(x: float, z: float) -> float:
 	var hills := MAINLAND + _fbm(x, z, 140, 11) * 18.0 + maxf(-x - 150.0, 0.0) * 0.09 * (_fbm(x, z, 90, 12) + 0.5)
+	hills += _dunes(x, z) * desert_mask(x, z)
 	var edge := smoothstep(MAINLAND_EDGE - 5.0, MAINLAND_EDGE + 40.0, z + _fbm(x, z, 150, 13) * 60.0)
 	return SEA_FLOOR + (hills - SEA_FLOOR) * edge
+
+
+## Wueste 0..1 (Mitte = 1): Duenen im Gelaende, Sand im terrain-Shader (B-Kanal). Am Fluss und um das
+## Becken des Ostfalls bleibt es gruen (Oase).
+static func desert_mask(x: float, z: float) -> float:
+	var d := Vector2(x - DESERT.x, z - DESERT.y).length() + _fbm(x, z, 120, 32) * 80.0
+	var m := 1.0 - smoothstep(DESERT.z * 0.65, DESERT.z, d)
+	if m <= 0.0:
+		return 0.0
+	m *= smoothstep(OASIS_STRIP.x, OASIS_STRIP.y, absf(x - _river_at(minf(z, RIVER_END)).x))
+	for pool in POOLS:
+		m *= smoothstep(pool.z * 1.5, pool.z * 4.0, Vector2(x - pool.x, z - pool.y).length())
+	return m
+
+
+## Duenen: lange, schraeg liegende Kaemme (Wellenlaenge DUNES.y), verbogen und unterbrochen vom Rauschen.
+static func _dunes(x: float, z: float) -> float:
+	var u := (x * 0.8 + z * 0.6) / DUNES.y + _fbm(x, z, 140, 30) * 2.0
+	return pow(sin(u * PI), 2.0) * DUNES.x + _fbm(x, z, 45, 31) * 3.0
+
+
+## Becken unter den Wasserfaellen: runde Mulde unter dem Wasserspiegel, Ufer steigt sanft an.
+static func _pools(x: float, z: float, h: float) -> float:
+	for pool in POOLS:
+		var d := Vector2(x - pool.x, z - pool.y).length() / pool.z
+		if d < 2.0:
+			h = minf(h, pool.w - POOL_DEPTH + (POOL_DEPTH + POOL_RIM) * d * d)
+	return h
+
+
+## Nasses Ufer um die Becken (0..1, fuers Faerben).
+static func pool_shore(x: float, z: float) -> float:
+	var w := 0.0
+	for pool in POOLS:
+		w = maxf(w, 1.0 - smoothstep(0.8, 1.3, Vector2(x - pool.x, z - pool.y).length() / pool.z))
+	return w
 
 
 ## Flussmulde: Sohle unter dem Wasserspiegel, Boeschung steigt quadratisch -> die Uferlinie folgt dem
@@ -389,25 +448,69 @@ func _build_bounds() -> void:
 ## werden weich ausgeblendet); das steile Stueck an der Festlandkante ist der Wasserfall (schaeumt im Shader).
 func _build_river() -> void:
 	var rows := _river_rows()
-	var along: Array[float] = [0.0]
-	for i in range(1, rows.size()):
-		along.append(along[-1] + (rows[i][0] + rows[i][1]).distance_to(rows[i - 1][0] + rows[i - 1][1]) * 0.5)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in rows.size() - 1:
-		var quad: Array[Vector3] = [rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]]
-		var v := Vector2(along[i], along[i + 1]) / along[-1]
-		var uv: Array[Vector2] = [Vector2(0, v.x), Vector2(1, v.x), Vector2(1, v.y), Vector2(0, v.y)]
-		for k: int in [0, 2, 1, 0, 3, 2]:
-			st.set_uv(uv[k])
-			st.add_vertex(quad[k])
-	st.generate_normals()
-	var river := _water("River", st.commit(), Vector2(RIVER_HALF * 2.0 * RIVER_RIBBON, along[-1]), Vector2(0, RIVER_FLOW))
+	var river := _water("River", _strip(rows), Vector2(RIVER_HALF * 2.0 * RIVER_RIBBON, _length(rows)),
+			Vector2(0, RIVER_FLOW))
 	var mat := river.material_override as ShaderMaterial
 	mat.set_shader_parameter("water_color", RIVER_COLOR)
 	mat.set_shader_parameter("soft_sides", 1.0)
 	mat.set_shader_parameter("contact_foam", RIVER_FOAM)
 	add_child(river)
+
+
+## Wasserfaelle aus den Klammen der Steilwand (Band entlang Mountain.FALLS, schaeumt am steilen Stueck)
+## und ihre Becken (Wasserflaeche auf dem Spiegel).
+func _build_falls() -> void:
+	for i in Mountain.FALLS.size():
+		var rows := _fall_rows(Mountain.FALLS[i])
+		var fall := _water("Fall%d" % i, _strip(rows), Vector2(FALL_HALF * 2.0, _length(rows)), Vector2(0, FALL_FLOW))
+		(fall.material_override as ShaderMaterial).set_shader_parameter("water_color", RIVER_COLOR)
+		add_child(fall)
+	for i in POOLS.size():
+		# Flaeche kleiner als die Mulde: ihre Ecken bleiben unter dem Ufer.
+		var size := Vector2.ONE * POOLS[i].z * POOL_PLANE
+		var pool := _water("Pool%d" % i, _plane(size), size, Vector2.ZERO)
+		pool.position = Vector3(POOLS[i].x, POOLS[i].w, POOLS[i].y)
+		(pool.material_override as ShaderMaterial).set_shader_parameter("water_color", RIVER_COLOR)
+		add_child(pool)
+
+
+## Querschnitte eines Wasserfalls alle FALL_STEP m entlang des Laufs, quer zur waagerechten Richtung.
+static func _fall_rows(path: PackedVector3Array) -> Array[PackedVector3Array]:
+	var rows: Array[PackedVector3Array] = []
+	for i in path.size() - 1:
+		var dir := path[i + 1] - path[i]
+		var side := Vector3(dir.x, 0, dir.z).normalized().cross(Vector3.UP) * FALL_HALF
+		var n := maxi(ceili(dir.length() / FALL_STEP), 1)
+		for k in range(0 if i == 0 else 1, n + 1):
+			var c := path[i].lerp(path[i + 1], float(k) / n)
+			rows.append(PackedVector3Array([c - side, c + side]))
+	return rows
+
+
+## Band aus Querschnitten (links, rechts) als Dreiecke; UV.y = Anteil der Laenge.
+static func _strip(rows: Array[PackedVector3Array]) -> ArrayMesh:
+	var total := _length(rows)
+	var along := 0.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows.size() - 1:
+		var step := (rows[i][0] + rows[i][1]).distance_to(rows[i + 1][0] + rows[i + 1][1]) * 0.5
+		var quad: Array[Vector3] = [rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]]
+		var v := Vector2(along, along + step) / total
+		var uv: Array[Vector2] = [Vector2(0, v.x), Vector2(1, v.x), Vector2(1, v.y), Vector2(0, v.y)]
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			st.set_uv(uv[k])
+			st.add_vertex(quad[k])
+		along += step
+	st.generate_normals()
+	return st.commit()
+
+
+static func _length(rows: Array[PackedVector3Array]) -> float:
+	var total := 0.0
+	for i in range(1, rows.size()):
+		total += (rows[i][0] + rows[i][1]).distance_to(rows[i - 1][0] + rows[i - 1][1]) * 0.5
+	return total
 
 
 ## Querschnitte des Flussbands (links, rechts) alle 6 m, quer zur Laufrichtung.
