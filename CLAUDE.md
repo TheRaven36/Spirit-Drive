@@ -52,9 +52,10 @@ scripts/
                             Triforium, Obergaden mit Masswerk, Kreuzrippen, Strebewerk mit Fialen, Querhaus, Chorhaupt,
                             Fassade mit Portal/Koenigsgalerie/Rose, Tuerme mit Helm; eingestuerzter Abschnitt = nur
                             Pfeiler, verbrannte Joche, gebrochene Tuerme; Masswerk nur Optik),
-                            Mountain (Steilwand des Hochlands am Suedrand des Festlands: Dichtefeld aus Wandlinie +
+                            Mountain (Steilwand des Hochlands als U um das Festland = Kartenrand: Dichtefeld aus Wandlinie +
                             Hochland + Koerpern, Nische fuer die Kathedrale, Felsstirn mit Zapfen ueber dem Dach,
-                            2 Seitenfenster, Felsband als Rampe hinauf, flaches Hochland mit Horst, Grenzgebirge;
+                            2 Seitenfenster, Felsband als Rampe hinauf, flaches Hochland mit Horst, Grenzgebirge
+                            im Sueden und an den Seiten;
                             offline per Surface Nets gebacken, Trimesh-Kollision, solid(), floor_at(x, z, ground)),
                             OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh, Surface Nets), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Zuflucht-Ruinen), ZoneProps (Baeume/Felsen/Saeulenstuempfe je Zone
@@ -116,7 +117,7 @@ tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/world_test.gd           Landzunge: Kathedrale + Steilwand genau einmal fest, verankert, Portal nach Norden,
-                            Felsnische/Zapfen/Tunnel, Aufstieg ueber das Felsband, ebenes Hochland, Horst, kein Fels in
+                            Felsnische/Zapfen/Tunnel, Aufstieg ueber das Felsband, ebenes Hochland, Horst, Kartenrand, kein Fels in
                             Spawns/Fusswegen, keine Kasten-Raeume,
                             Zonen-Graph, begehbare Uebergaenge, Sichtlinien, Zonenwechsel <= 200 ms, Hysterese,
                             Bann, Rettung, Tiere auf dem Boden

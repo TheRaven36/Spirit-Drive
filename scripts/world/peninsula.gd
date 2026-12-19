@@ -19,7 +19,7 @@ extends Node3D
 ## Felsbrocken: an Klippen und Steilufern liegen Brocken (ein MultiMesh, ein Body) – sie brechen die glatte
 ##   Kante des Hoehenfelds (Silhouette) und geben Grapple-Punkte.
 ## Grenzen: oben eine unsichtbare Ebene (WorldBoundaryShape3D auf BoxCluster.BOUNDARY_LAYER); Meer und
-##   Grenzgebirge begrenzen seitlich (Rettung bei tiefem Wasser/zu weit draussen: WorldMapManager).
+##   die Steilwand mit Grenzgebirge (Mountain) begrenzen seitlich (Rettung bei tiefem Wasser/zu weit draussen: WorldMapManager).
 
 const SIZE := 1600.0
 const RES := 513
@@ -47,7 +47,7 @@ const RIM_WIDTH := 40.0
 ## Zacken in Gruppen (Strukturgroesse m): zerrissene Abschnitte wechseln mit ruhigen, kein Lattenzaun.
 const CRAG_GROUPS := 110.0
 ## Felsbrocken an Klippen: Raster-Abstand (m), Mindest-Steigung, Anteil der Kandidaten, Groesse (m),
-## Hoehenbereich (vom Meeresgrund nur die Brandungszone, die Grenzgebirge bleiben frei).
+## Hoehenbereich (vom Meeresgrund nur die Brandungszone).
 const CLIFF_ROCK_STEP := 10.0
 const CLIFF_ROCK_SLOPE := 1.1
 const CLIFF_ROCK_SHARE := 0.4
@@ -239,12 +239,11 @@ static func _valley(x: float, z: float) -> float:
 	return h
 
 
-## Festland: huegelig (Wald im Westen hoeher), Grenzgebirge an Sued- und Seitenrand, Kante zum Meer/Tal.
+## Festland: huegelig (Wald im Westen hoeher), Kante zum Meer/Tal; den Rand bildet die Steilwand (Mountain).
 static func _mainland(x: float, z: float) -> float:
 	var hills := MAINLAND + _fbm(x, z, 140, 11) * 18.0 + maxf(-x - 150.0, 0.0) * 0.09 * (_fbm(x, z, 90, 12) + 0.5)
-	var mountains := maxf(z - 690.0, 0.0) * 2.2 + maxf(absf(x) - 640.0, 0.0) * 1.8
 	var edge := smoothstep(MAINLAND_EDGE - 5.0, MAINLAND_EDGE + 40.0, z + _fbm(x, z, 150, 13) * 60.0)
-	return SEA_FLOOR + (hills + mountains - SEA_FLOOR) * edge
+	return SEA_FLOOR + (hills - SEA_FLOOR) * edge
 
 
 ## Flussmulde: Sohle unter dem Wasserspiegel, Boeschung steigt quadratisch -> die Uferlinie folgt dem

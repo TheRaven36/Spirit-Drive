@@ -4,6 +4,17 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-19 – Kartenrand als Fels: Steilwand fasst das Festland ein
+- **Keine glatten Rampen mehr:** An der West- und Ostseite des Festlands stieg das Gelände bisher als
+  glatte Rampe bis etwa 330 m an, darauf lagen Brocken. Diese Rampen sind weg.
+- **Steilwand als U:** Die Steilwand zieht sich jetzt auch an beiden Seiten des Festlands nach Norden und
+  fällt dort als zerklüftete Klippe ins Meer. Das Festland liegt so in einem Becken, das auf drei Seiten
+  von Fels eingefasst ist.
+- **Grenzgebirge an den Seiten:** Hinter den Seitenwänden steigt wie im Süden ein Grenzgebirge mit
+  Gipfeln an. An den Ecken ragt kein Gelände mehr durchs Hochland.
+- **Tests:** `world_test` prüft, dass man vom Festland nach Westen, Süden und Osten innerhalb der Karte
+  auf die Steilwand trifft. Der Felsband-Aufstieg beginnt im Gelände vor dem Bandfuß.
+
 ### 2026-12-19 – Kathedrale ans Festland: Steilwand, Felsnische, Felsband, Hochland
 - **Kathedrale am Festland:** Die Kathedrale steht jetzt am Südrand des Festlands, im Fuß einer gewaltigen
   Steilwand (etwa 256 m hoch). Das Portal zeigt nach Norden zum Hals; Chor und Vierung stecken in einer

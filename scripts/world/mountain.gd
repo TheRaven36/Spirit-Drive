@@ -1,8 +1,8 @@
 class_name Mountain
 extends Node3D
-## Die Steilwand des Hochlands am Suedrand des Festlands: eine senkrecht zerklueftete Felswand (Rinnen,
-## Pfeiler, Beulen; leicht zurueckgelehnt), oben das flache Hochland (TOP_Y), dahinter steigt das
-## Grenzgebirge an. In der Wand liegt eine riesige Nische, in der die Kathedrale mit Chor und Vierung steht;
+## Die Steilwand des Hochlands um das Festland (U: Westen, Sueden, Osten; Kartenrand): eine senkrecht
+## zerklueftete Felswand (Rinnen, Pfeiler, Beulen; leicht zurueckgelehnt), oben das flache Hochland
+## (TOP_Y), dahinter steigt das Grenzgebirge an; an der Nordkueste fallen die Arme ins Meer. In der Wand liegt eine riesige Nische, in der die Kathedrale mit Chor und Vierung steht;
 ## ueber dem Nischenmund ragt eine Felsstirn vor, an der Zapfen ueber dem eingestuerzten Schiff haengen
 ## (Grapple-Punkte). Die Stirn haengt an der ganzen Wand (kein frei ragender Ueberhang).
 ## Aufstieg zu Fuss: das Felsband lehnt als Rampe an der Wand, steigt vom Felsband-Lager im Westen
@@ -16,24 +16,28 @@ extends Node3D
 ## floor_at() pruefen Punkte bzw. finden den begehbaren Boden (Spots, Spawns, Tests) mit derselben Form.
 
 const MESH_PATH := "res://assets/world/mountain_mesh.res"
-## Wandlinie am Fuss (x, z), von West nach Ost ueber das ganze Festland: rechts davon (Sueden) liegt das
-## Hochland; im Osten weicht sie zurueck, damit der Fluss am Wandfuss entspringt. Grosse Buchten und
+## Wandlinie am Fuss (x, z) als U um das Festland: von der Nordkueste im Westen nach Sueden, ueber das
+## ganze Festland nach Osten, dann wieder nach Norden bis ans Meer; rechts davon (aussen) liegt das
+## Hochland. Im Osten weicht sie zurueck, damit der Fluss am Wandfuss entspringt. Grosse Buchten und
 ## Sporne entlang der Linie (m, Strukturgroesse m).
 const FACE: PackedVector2Array = [
-	Vector2(-900, 590), Vector2(-620, 600), Vector2(-400, 625), Vector2(-200, 615), Vector2(0, 610),
-	Vector2(170, 625), Vector2(260, 685), Vector2(360, 710), Vector2(480, 696), Vector2(650, 690),
-	Vector2(950, 690),
+	Vector2(-860, 385), Vector2(-745, 395), Vector2(-700, 450), Vector2(-685, 520), Vector2(-660, 575),
+	Vector2(-620, 600), Vector2(-400, 625), Vector2(-200, 615), Vector2(0, 610), Vector2(170, 625),
+	Vector2(260, 685), Vector2(360, 710), Vector2(480, 696), Vector2(650, 690), Vector2(705, 640),
+	Vector2(720, 560), Vector2(735, 475), Vector2(765, 420), Vector2(860, 400),
 ]
 const FACE_WAVE := Vector2(16.0, 140.0)
 ## Wand: Fusshoehe (m), Neigung zurueck (m je m Hoehe) -> die Wand wirkt standfest.
 const FOOT_Y := 44.0
 const LEAN := 0.12
 ## Hochland: Hoehe, Wellen (m, Strukturgroesse m); Grenzgebirge im Sueden (Beginn z, Anstieg m je m,
-## mittlere Gipfelhoehe) mit unregelmaessigem Fuss (m) und Gipfeln (Ausschlag m, Strukturgroesse m).
+## mittlere Gipfelhoehe) und an beiden Seiten (Beginn |x|) mit unregelmaessigem Fuss (m) und Gipfeln
+## (Ausschlag m, Strukturgroesse m).
 ## Steile Hochland-Flaechen (Grenzgebirge) bekommen Felsrauschen (Neigung: ohne bis x, voll ab y).
 const TOP_Y := 300.0
 const TOP_WAVE := Vector2(3.0, 60.0)
 const BORDER := Vector3(745.0, 2.5, 420.0)
+const BORDER_SIDE := 765.0
 const BORDER_WAVE := 40.0
 const BORDER_PEAKS := Vector2(70.0, 80.0)
 const TOP_STEEP := Vector2(0.6, 1.6)
@@ -93,9 +97,9 @@ const NEST_STICKS := 30
 const NEST_STICK := Vector2(0.5, 6.0)
 const NEST_COLOR := Color(0.42, 0.33, 0.24, 0.0)
 ## Gitter des Backens (Welt-Ecke, Groesse, Zellgroesse m): unten unter dem Gelaende, oben ueber dem
-## Grenzgebirge; im Westen und Sueden ueber den Kartenrand hinaus.
-const BAKE_ORIGIN := Vector3(-830, -40, 500)
-const BAKE_SIZE := Vector3(1780, 560, 400)
+## Grenzgebirge; seitlich und im Sueden ueber den Kartenrand hinaus.
+const BAKE_ORIGIN := Vector3(-860, -40, 360)
+const BAKE_SIZE := Vector3(1720, 560, 540)
 const BAKE_STEP := 5.0
 const COLOR_ROCK := Color(0.82, 0.8, 0.77)
 const BASE_COLOR := Color(0.44, 0.42, 0.4)
@@ -265,11 +269,11 @@ static func _niche(p: Vector3) -> float:
 	return q.max(Vector3.ZERO).length() + minf(maxf(q.x, maxf(q.y, q.z)), 0.0) - NICHE_ROUND
 
 
-## Hochland (leicht gewellt), im Sueden das ansteigende Grenzgebirge mit Gipfeln.
+## Hochland (leicht gewellt), im Sueden und an den Seiten das ansteigende Grenzgebirge mit Gipfeln.
 static func _top(x: float, z: float) -> float:
-	var foot := BORDER.x + Peninsula._fbm(x, z, 90.0, 47) * BORDER_WAVE
+	var over := maxf(z - BORDER.x, absf(x) - BORDER_SIDE) - Peninsula._fbm(x, z, 90.0, 47) * BORDER_WAVE
 	var peak := BORDER.z + Peninsula._fbm(x, z, BORDER_PEAKS.y, 48) * BORDER_PEAKS.x * 2.0
-	var rise := minf(maxf(z - foot, 0.0) * BORDER.y, peak - TOP_Y)
+	var rise := minf(maxf(over, 0.0) * BORDER.y, peak - TOP_Y)
 	return TOP_Y + rise + Peninsula._fbm(x, z, TOP_WAVE.y, 45) * TOP_WAVE.x
 
 

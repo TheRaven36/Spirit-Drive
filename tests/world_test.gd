@@ -2,8 +2,9 @@ extends SceneTree
 ## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Steilwand genau
 ## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Kathedrale am Wandfuss mit
 ## Portal zur Landzunge, Wand im Boden verankert, Fels ueber dem Dach (Nische), Zapfen in Hakenreichweite,
-## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst, kein
-## Fels in Lagern und Fusswegen, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
+## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst,
+## Steilwand als Kartenrand (Westen, Sueden, Osten), kein Fels in Lagern und Fusswegen, keine
+## Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
 ## Zonen-Graph + Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im
 ## Budget), Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
 ## Aufruf: godot --headless --path . --script res://tests/world_test.gd
@@ -27,6 +28,9 @@ const ASCENT_STEP := 6.0
 const LEDGE_TOP_X := -150.0
 const PASS_SIDE := 6.0
 const PLATEAU_GRID := Vector2(10.0, 2)
+## Kartenrand: Startpunkt auf dem Festland (ueber dem Gelaende), Schrittweite (m) nach Westen/Sueden/Osten.
+const EDGE_FROM := Vector3(300, 150, 500)
+const EDGE_STEP := 10.0
 ## Rundgang (Zonen in Lauf-Reihenfolge).
 const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"north", &"arc", &"forest",
 		&"forecourt", &"causeway", &"river", &"descent", &"hq"]
@@ -54,6 +58,7 @@ func _run() -> void:
 	_test_landmarks()
 	_test_mountain()
 	_test_ascent()
+	_test_map_edge()
 	_test_no_box_rooms()
 	_test_graph()
 	_test_on_foot_links()
@@ -119,7 +124,7 @@ func _test_ascent() -> void:
 	print("Aufstieg und Hochland")
 	var path: Array[Vector3] = []
 	var x := Mountain.LEDGE_FOOT.x
-	var last := Vector3.ZERO
+	var last := wm.ground_point(Vector3(x, 0, _ledge_z(x) - Mountain.LEDGE_OUT))  # Gelaende vor dem Bandfuss
 	while x <= LEDGE_TOP_X:
 		var p := wm.ground_point(Vector3(x, 0, _ledge_z(x)))
 		if p.y > pen.height_at(p.x, p.z) + 1.0:
@@ -156,6 +161,17 @@ func _test_ascent() -> void:
 	var flyers := wm.spawn_point(&"north") + Ecosystem.AIR_OFFSET
 	_check(Ecosystem.has_airspace(wm.map.sector(&"north")) and Vector2(flyers.x - nest.x, flyers.z - nest.z).length() < Mountain.NEST_RADIUS * 2.0,
 			"Flieger nisten am Horst auf dem Hochland")
+
+
+## Kartenrand: nach Westen, Sueden und Osten trifft man innerhalb der Karte auf die Steilwand (Fels statt
+## glatter Gelaende-Rampen).
+func _test_map_edge() -> void:
+	var half := Peninsula.SIZE * 0.5
+	for dir: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.RIGHT]:
+		var p := EDGE_FROM
+		while not Mountain.solid(p) and absf(p.x) < half and p.z < half:
+			p += dir * EDGE_STEP
+		_check(Mountain.solid(p), "Kartenrand Richtung %s: Steilwand bei (%.0f, %.0f)" % [str(dir), p.x, p.z])
 
 
 ## Kopffreiheit an der Probe oder seitlich versetzt auf dem Band (Beulen der Wand ragen stellenweise
