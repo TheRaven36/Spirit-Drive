@@ -16,3 +16,4 @@ process_mode = 4
 
 [node name="Guardian" parent="." index="9"]
 position = Vector3(0, 1.2, 0)
+rotation = Vector3(0, 0, 0)

@@ -1,8 +1,8 @@
 class_name Cathedral
 extends Node3D
-## Die Kathedrale – genau EINMAL in der Welt (Peninsula.CATHEDRAL_SITE), monumental im Kessel des Bergs:
-## der Guardian ist darin winzig. Lokal: Ursprung = Mitte des Schiffs am Boden, Portal nach +z (Sueden),
-## Chor nach -z (unter dem Ueberhang).
+## Die Kathedrale – genau EINMAL in der Welt (Peninsula.CATHEDRAL_SITE), monumental in der Felsnische der
+## Steilwand: der Guardian ist darin winzig. Lokal: Ursprung = Mitte des Schiffs am Boden, Portal nach +z,
+## Chor nach -z; in der Welt gedreht (Peninsula.CATHEDRAL_FACING): Portal nach Norden, Chor unter dem Fels.
 ## Gotisch gegliedert: Buendelpfeiler (achteckiger Kern + Dienste), Spitzboegen aus zwei Kreisboegen,
 ## dreistufiger Aufriss (Arkaden, Triforium, Obergaden mit Masswerk-Lanzetten), Kreuzrippen-Gewoelbe,
 ## Seitenschiffe mit Lanzetten, Strebepfeiler mit Fialen und zwei Strebeboegen, steile Daecher, Querhaus

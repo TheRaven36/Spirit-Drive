@@ -1,13 +1,13 @@
 class_name Peninsula
 extends Node3D
-## Die Welt als EINE zusammenhaengende Landzunge (keine Kasten-Areale): Festland im Sueden (Zuflucht,
-## Wald, Grenzgebirge), ein Hals als Hoehenruecken hinauf aufs erhoehte Plateau mit der Kathedrale,
-## Steilklippen im Westen (Fuss des Westgrats), im Osten ein langer, natuerlich geneigter Hang hinab zum
-## Fluss, der vom Festland ueber einen Wasserfall ins Tal faellt und im Nordosten im Muendungssumpf ins
-## Meer laeuft; Strand an der Nordspitze. Ringsum offenes Meer bis zum Horizont.
+## Die Welt als EINE zusammenhaengende Landzunge (keine Kasten-Areale): Festland im Sueden (Kathedrale
+## unter der Steilwand des Hochlands, Wald, Felsband-Lager), ein Hals als Hoehenruecken hinauf aufs
+## erhoehte Plateau der Landzunge mit der Zuflucht, Steilklippen im Westen, im Osten ein langer,
+## natuerlich geneigter Hang hinab zum Fluss, der vom Festland ueber einen Wasserfall ins Tal faellt und im
+## Nordosten im Muendungssumpf ins Meer laeuft; Strand an der Nordspitze. Ringsum offenes Meer.
 ##
 ## Alles hat EINE feste Weltposition (CATHEDRAL_SITE, Mountain): Richtung, Abstand und Perspektive zu
-## Kathedrale und Berg sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
+## Kathedrale und Steilwand sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
 ##
 ## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd nach HEIGHT_PATH
 ##   gebacken (RES x RES; R = Hoehe, G = Flussufer fuers Faerben). Zur Laufzeit: ein Mesh (RES x RES Vertices) hebt der terrain-Shader auf
@@ -80,17 +80,20 @@ const RIVER_FOAM := 0.08
 ## Muendungssumpf (Mitte x/z, Radius), Festlandkante (z).
 const MARSH := Vector3(380, -300, 140)
 const MAINLAND_EDGE := 400.0
-## Ebene Bauplaetze (Kapsel a -> b, Radius, Hoehe; < 0 = Gelaendehoehe der Mitte): Kathedralen-Bezirk mit
-## Vorhof, Zuflucht, Aussenlager (Wald, Bogenfuss, Muendung).
+## Ebene Bauplaetze (Kapsel a -> b, Radius, Hoehe; < 0 = Gelaendehoehe der Mitte): Vorhof, Kathedrale mit
+## Nische (Rand im Fels der Steilwand), Zuflucht auf der Landzunge, Aussenlager (Wald, Felsband, Muendung).
 const FLATS := [
-	[Vector2(0, 60), Vector2(0, -290), 85.0, PLATEAU],
-	[Vector2(40, 560), Vector2(40, 560), 70.0, MAINLAND + 2.0],
-	[Vector2(-330, 500), Vector2(-330, 500), 26.0, -1.0],
-	[Vector2(-185, -110), Vector2(-185, -110), 24.0, PLATEAU],
+	[Vector2(0, 395), Vector2(0, 520), 60.0, MAINLAND + 2.0],
+	[Vector2(0, 520), Vector2(0, 790), 125.0, MAINLAND + 2.0],
+	[Vector2(0, -150), Vector2(0, -150), 70.0, PLATEAU],
+	[Vector2(-300, 490), Vector2(-300, 490), 26.0, -1.0],
+	[Vector2(-560, 510), Vector2(-560, 510), 24.0, -1.0],
 	[Vector2(420, -230), Vector2(420, -230), 22.0, 1.2],
 ]
-## Kathedrale: feste Weltposition (Mitte des Schiffs am Boden), Portal nach Sueden (+z).
-const CATHEDRAL_SITE := Vector3(0, PLATEAU, -170)
+## Kathedrale: feste Weltposition (Mitte des Schiffs am Boden) am Fuss der Steilwand, Portal nach Norden
+## zur Landzunge (gedreht), Chor tief in der Felsnische.
+const CATHEDRAL_SITE := Vector3(0, MAINLAND + 2.0, 600)
+const CATHEDRAL_FACING := PI
 
 ## Terrain-Farben (gedaempft): Gras/Moos auf Flaechen, Fels an Haengen, Sand/Schlamm am Wasser.
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
@@ -118,6 +121,7 @@ func _ready() -> void:
 	var cathedral := Cathedral.new()
 	cathedral.name = "Cathedral"
 	cathedral.position = CATHEDRAL_SITE
+	cathedral.rotation.y = CATHEDRAL_FACING
 	add_child(cathedral)
 	var mountain := Mountain.new()
 	mountain.name = "Mountain"
@@ -144,12 +148,12 @@ func height_at(x: float, z: float) -> float:
 	return lerpf(top, bottom, f.y)
 
 
-## Begehbarer Bodenpunkt an p.x/p.z: Gelaende, wo der Berg es bedeckt dessen Oberflaeche (Grat, Plateau).
-## Unter dem Ueberhang und in Tunneln bleibt es das Gelaende (dort ist es nicht bedeckt).
+## Begehbarer Bodenpunkt an p.x/p.z: Gelaende, wo die Steilwand es bedeckt deren Oberflaeche (Hochland,
+## Felsband). In der Nische, unter der Felsstirn und in Tunneln bleibt es das Gelaende (nicht bedeckt).
 func ground_point(p: Vector3) -> Vector3:
 	var y := height_at(p.x, p.z)
 	if Mountain.solid(Vector3(p.x, y + COVER_PROBE, p.z)):
-		y = Mountain.floor_at(p.x, p.z)  # der Berg bedeckt das Gelaende: auf Grat bzw. Plateau
+		y = Mountain.floor_at(p.x, p.z, y)  # die Wand bedeckt das Gelaende: auf Hochland bzw. Felsband
 	return Vector3(p.x, y, p.z)
 
 

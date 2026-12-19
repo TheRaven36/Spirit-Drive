@@ -258,7 +258,9 @@ func _spot_ok(p: Vector3, taken: Array[Vector3]) -> bool:
 		return false
 	var slope := absf(ground_point(p + Vector3.RIGHT).y - p.y) + absf(ground_point(p + Vector3.BACK).y - p.y)
 	if slope > SPOT_SLOPE or (_peninsula != null and Mountain.solid(p + Vector3.UP * 2.0)):
-		return false  # zu steil oder im Berg (die Kugel-Abfrage erkennt das Innere der Trimesh nicht)
+		return false  # zu steil oder im Fels (die Kugel-Abfrage erkennt das Innere der Trimesh nicht)
+	if p.y > _terrain_y(p) + 1.0:
+		return false  # auf der Steilwand (Hochland, Felsband): Wege und Nest bleiben frei
 	var probe := PhysicsShapeQueryParameters3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = 1.5

@@ -44,14 +44,14 @@ func _test_layout() -> void:
 		seen[s.anchor] = true
 	_check(seen.size() == wm.map.sectors.size(), "jede Zone hat einen eigenen Anker")
 	var c := _pos(&"forecourt")
-	var quad := {R.LOOP_NATURE: Vector2(-1, 1), R.LOOP_MOUNTAIN: Vector2(-1, -1), R.LOOP_SWAMP: Vector2(1, -1)}
+	var quad := {R.LOOP_NATURE: Vector2(-1, 1), R.LOOP_MOUNTAIN: Vector2(-1, 1), R.LOOP_SWAMP: Vector2(1, -1)}
 	for region: int in quad:
 		var mid := Vector2.ZERO
 		var secs := wm.map.in_region(region)
 		for s in secs:
 			mid += s.anchor / secs.size()
 		_check((mid - c).sign() == quad[region], "%s liegt in Richtung %s vom Vorhof" % [R.keys()[region], str(quad[region])])
-	_check(_pos(&"hq").y > c.y + 300.0 and _pos(&"nave").y < c.y, "Zuflucht im Sueden auf dem Festland, Kathedrale noerdlich des Vorhofs")
+	_check(_pos(&"hq").y < c.y - 300.0 and _pos(&"nave").y > c.y, "Zuflucht im Norden auf der Landzunge, Kathedrale suedlich des Vorhofs")
 
 
 func _test_zoomed_view() -> void:

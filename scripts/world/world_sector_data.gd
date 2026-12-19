@@ -4,9 +4,10 @@ extends Resource
 ## Raum, keine eigene Szene. Die Zone ist dort, wo ihr Anker am naechsten ist (WorldMapManager.zone_at).
 ## Die Verbindungen stehen als SectorLink in WorldMapData.links (natuerliche Uebergaenge im Gelaende).
 
-## Region auf der Kathedralen-Karte: HEADQUARTERS = Zuflucht auf dem Festland, STEM = Hals (Aufstieg zur
+## Region auf der Kathedralen-Karte: HEADQUARTERS = Zuflucht auf der Landzunge, STEM = Hals (Weg zur
 ## Kathedrale), CENTER = Kathedralen-Bezirk; Aussenbereiche mit Thema in LOOP_THEMES: LOOP_NATURE =
-## Festland-Wald, LOOP_MOUNTAIN = Westgrat + Windhorst (Berg), LOOP_SWAMP = Osthang, Fluss, Muendung, Kueste.
+## Festland-Wald, LOOP_MOUNTAIN = Felsband + Windhorst (Steilwand, Hochland), LOOP_SWAMP = Osthang, Fluss,
+## Muendung, Kueste.
 ## LOOP_DESERT ist auf dieser Karte unbelegt. HARDCORE_* gehoeren zur spaeteren Kontrast-Map (Feuer vs. Eis).
 enum Region {
 	HEADQUARTERS, STEM, CENTER,
@@ -17,7 +18,7 @@ enum Region {
 const LOOP_THEMES := {
 	Region.LOOP_NATURE: {"name": "Festland-Wald", "biomes": ["forest"]},
 	Region.LOOP_SWAMP: {"name": "Kueste und Fluss", "biomes": ["sea", "swamp", "river"]},
-	Region.LOOP_MOUNTAIN: {"name": "Berg", "biomes": ["mountain", "rock"]},
+	Region.LOOP_MOUNTAIN: {"name": "Hochland", "biomes": ["mountain", "rock"]},
 }
 ## Zweck einer abseitigen Zone (dead_end): Ruhe/Rueckzug, Rohstoffe, Futter, Anomalie.
 const SPOT_TAGS := ["sleep_spot", "resource_spot", "feeding_spot", "anomaly_spot"]

@@ -4,6 +4,43 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-19 – Kathedrale ans Festland: Steilwand, Felsnische, Felsband, Hochland
+- **Kathedrale am Festland:** Die Kathedrale steht jetzt am Südrand des Festlands, im Fuß einer gewaltigen
+  Steilwand (etwa 256 m hoch). Das Portal zeigt nach Norden zum Hals; Chor und Vierung stecken in einer
+  riesigen Felsnische (etwa 220 m breit, Decke rund 250 m hoch).
+  - Vom Hals und vom Vorhof aus sieht man die Fassade vor der Wand, dahinter den dunklen Nischenmund.
+- **Steilwand statt Hufeisen-Berg (`Mountain` neu geformt):** Der Berg um die Kathedrale ist weg. Statt
+  dessen steigt das Festland als Hochland an:
+  - Die Wand zieht sich über das ganze Festland von West nach Ost. Im Osten entspringt der Fluss an
+    ihrem Fuß.
+  - Die Wand ist senkrecht zerklüftet (Rinnen, Pfeiler, Beulen) und leicht zurückgelehnt, damit sie
+    standfest wirkt.
+  - Oben liegt das flache Hochland bei 300 m. Dahinter steigt ein Grenzgebirge mit Gipfeln an.
+  - Über dem Nischenmund ragt eine Felsstirn vor, die an der ganzen Wand hängt (kein frei ragender
+    Überhang mehr). An ihr hängen vier Zapfen über dem eingestürzten Schiff (Grapple-Punkte).
+  - Zwei Seitenfenster führen aus der Nische durch die Wand ins Freie (weit genug zum Durchschwingen).
+- **Felsband als Aufstieg:** Eine Rampe lehnt an der Wand. Sie beginnt am Lager Felsband im Westen, steigt
+  gleichmäßig bis aufs Hochland und geht oben in die Felsstirn über.
+  - Das Band ist überall mindestens 10 m breit. Rinnen kerben nur die Kante.
+- **Windhorst auf dem Hochland:** Die Grathabichte nisten am Horst. Moosgrasser und Felskraller laufen
+  dort oben.
+- **Zuflucht auf der Landzunge:** Das HQ liegt jetzt auf dem Plateau der Landzunge im Norden. Der Weg zur
+  Kathedrale führt über den Hals nach Süden.
+- **Zonen und Übergänge neu verteilt:**
+  - Vorhof am Ende des Halses; Kathedrale in der Nische.
+  - Felsband-Lager am Wandfuß im Westen; Wurzelwald zwischen Vorhof und Felsband.
+  - Wilde Tiere der Lager stehen auf der Seite zur Wand (`Ecosystem.CAMP_WILD_DIR`).
+  - Bäume, Felsen und Stümpfe stehen nicht mehr auf der Wand, damit Felsband und Horst frei bleiben.
+- **Start:** Der Guardian startet im Vorhof mit Blick auf Fassade und Wand. In der Trainingshöhle bleibt
+  die Blickrichtung wie bisher.
+- **Technik:** `Mountain.floor_at(x, z, ground)` findet den Boden auf Hochland, Felsband oder in der Nische.
+- **Tests:**
+  - `world_test` prüft Portal nach Norden, die Vierung in der Felsnische, den Aufstieg übers Felsband (vom
+    Gelände bis aufs Hochland, Steigung, Kopffreiheit), das ebene Hochland und die Flieger am Horst.
+  - Die Sichtlinien-Prüfung lässt die Wrackbucht aus: Vom Strand unter der Steilküste verdeckt das Plateau
+    der Landzunge die Wand.
+  - `minimap_test` prüft die neue Lage von Zuflucht und Kathedrale.
+
 ### 2026-12-17 – Berg begehbar: Westgrat-Aufstieg, Hochplateau, Horst
 - **Hochplateau statt Felsgipfel:** Der Berg ist oben bei 300 m flach abgeschnitten. Über Massiv und
   Überhang liegt ein weites, leicht gewelltes Plateau, auf dem man gut laufen kann. Die Gipfelnadeln sind weg.

@@ -30,8 +30,8 @@ const NEUTRAL_OFFSET := Vector3(12, 0, 8)
 const PACK_OFFSET := Vector3(-12, 0, -6)
 const BIG_OFFSET := Vector3(0, 0, -16)
 const AIR_OFFSET := Vector3(0, 0, 14)
-## Lager-Zonen: Wildtiere an diesem Rand (Richtung Kathedrale), fern vom Lager am Anker.
-const CAMP_WILD_DIR := Vector2(0, -1)
+## Lager-Zonen: Wildtiere an diesem Rand (Richtung Kathedrale und Steilwand), fern vom Lager am Anker.
+const CAMP_WILD_DIR := Vector2(0, 1)
 ## Sektoren mit diesen Tags sind offen oder vertikal genug fuer Luft-Adds (Wiese, Duenen, Fels, Gipfel ...).
 const AIR_TAGS := ["flying_grapple_minions", "meadow", "dunes", "sea", "hub", "mountain", "rock", "monolith_anchors"]
 const GROUP_SPREAD := 3.0

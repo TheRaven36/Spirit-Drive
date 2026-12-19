@@ -1,10 +1,11 @@
 extends SceneTree
-## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Berg genau
-## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Berg im Boden verankert,
-## Ueberhang ueber dem Dach, Zapfen in Hakenreichweite, Tunnel zum Durchschwingen, Aufstieg ueber den
-## Westgrat aufs begehbare Hochplateau mit Horst, kein Fels in Lagern und Fusswegen, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken, Zonen-Graph +
-## Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im Budget),
-## Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
+## Headless-Test der durchgehenden Welt (Landzunge statt Kasten-Areale): Kathedrale und Steilwand genau
+## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Kathedrale am Wandfuss mit
+## Portal zur Landzunge, Wand im Boden verankert, Fels ueber dem Dach (Nische), Zapfen in Hakenreichweite,
+## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst, kein
+## Fels in Lagern und Fusswegen, keine Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
+## Zonen-Graph + Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im
+## Budget), Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
 ## Aufruf: godot --headless --path . --script res://tests/world_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -14,17 +15,21 @@ const BUILD_MS := 25.0
 ## Zu Fuss: max. Steigung (Hoehe je m) zwischen zwei Proben, Probenabstand (m).
 const MAX_SLOPE := 1.0
 const PROBE_STEP := 4.0
-## Berg: Abstand Ueberhang -> First (Schwungraum, m), Tunnel-Freiraum (Anteil des Radius), Anteil der
+## Steilwand: Abstand Fels -> First (Schwungraum, m), Tunnel-Freiraum (Anteil des Radius), Anteil der
 ## Tunnel-Proben mit Fels darueber (Tunnel statt Graben).
 const OVERHANG_GAP := 40.0
 const TUNNEL_FREE := 0.5
 const TUNNEL_ROOFED := 0.3
-## Aufstieg: Proben je Grat-Abschnitt; Plateau: Proben-Raster (Abstand m, Schritte je Richtung).
-const ASCENT_SAMPLES := 12
-const PLATEAU_GRID := Vector2(10.0, 3)
+## Aufstieg: Probenabstand (m) und Ende des Felsbands (x), Proben auf der aeusseren Haelfte des Bands,
+## seitlicher Versatz um Wandbeulen (m);
+## Hochland: Proben-Raster (Abstand m, Schritte je Richtung).
+const ASCENT_STEP := 6.0
+const LEDGE_TOP_X := -150.0
+const PASS_SIDE := 6.0
+const PLATEAU_GRID := Vector2(10.0, 2)
 ## Rundgang (Zonen in Lauf-Reihenfolge).
-const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"arc", &"north", &"nave",
-		&"descent", &"river", &"hq", &"forest"]
+const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"north", &"arc", &"forest",
+		&"forecourt", &"causeway", &"river", &"descent", &"hq"]
 
 var _fails := 0
 var world: Node
@@ -73,26 +78,29 @@ func _test_landmarks() -> void:
 	var c := cathedrals[0] as Cathedral
 	_check(c.global_position == Peninsula.CATHEDRAL_SITE and c.get_parent() == pen,
 			"Kathedrale fest bei %s, Teil der statischen Welt (nicht einer Zone)" % str(Peninsula.CATHEDRAL_SITE))
-	_check(absf(pen.height_at(c.global_position.x, c.global_position.z) - Peninsula.PLATEAU) < 0.5,
-			"Kathedrale steht auf dem erhoehten Plateau (%.0f m)" % Peninsula.PLATEAU)
+	_check(absf(pen.height_at(c.global_position.x, c.global_position.z) - c.global_position.y) < 0.5,
+			"Kathedrale steht auf ebenem Bauplatz am Wandfuss (%.0f m)" % c.global_position.y)
+	_check(c.global_basis.z.dot(Vector3.FORWARD) > 0.99 and c.global_position.z > wm.anchor_point(&"forecourt").z,
+			"Portal nach Norden: vom Vorhof aus auf die Fassade, dahinter die Wand")
 	_check(c.find_children("*", "StaticBody3D", true, false).size() >= 2, "Kathedrale hat Kollision (Pfeiler, Boegen, Helme)")
 	var nave_len := Cathedral.HALF_LEN * 2.0
 	_check(nave_len >= 150.0 and Cathedral.TOWER.y >= 100.0 and Cathedral.PILLAR.y >= 40.0,
 			"monumental: Schiff %.0f m, Pfeiler %.0f m, Turm %.0f m (Guardian ~1,8 m)" % [nave_len, Cathedral.PILLAR.y, Cathedral.TOWER.y])
 
 
-## Berg: verankert, Ueberhang ueber dem Dach (fest, mit Schwungraum), Zapfen in Hakenreichweite,
+## Steilwand: verankert, Fels ueber dem Dach (Nische, mit Schwungraum), Zapfen in Hakenreichweite,
 ## Tunnel frei und ueberdacht, kein Fels an Spawns/Lagern.
 func _test_mountain() -> void:
-	print("Berg")
+	print("Steilwand")
 	var m := world.find_children("*", "Mountain", true, false)[0] as Mountain
 	var rock := m.get_node("Rock") as MeshInstance3D
 	_check(rock.get_aabb().position.y < Peninsula.SEA_LEVEL, "Fuss steckt im Boden/Meer (y %.0f)" % rock.get_aabb().position.y)
 	var site := Peninsula.CATHEDRAL_SITE
-	var roof := site + Vector3(0, Cathedral.RIDGE + 1.0, Cathedral.transept_z())
+	var cathedral := world.find_children("*", "Cathedral", true, false)[0] as Cathedral
+	var roof := cathedral.to_global(Vector3(0, Cathedral.RIDGE + 1.0, Cathedral.transept_z()))
 	var hit := _ray(roof, Vector3(roof.x, Peninsula.CEILING, roof.z))
 	_check(not hit.is_empty() and _owner_of(hit.collider) is Mountain and hit.position.y > roof.y + OVERHANG_GAP,
-			"Ueberhang ruht ueber der Vierung (fest, %.0f m ueber dem First)" % (hit.get("position", roof).y - roof.y))
+			"Vierung in der Felsnische (Fels %.0f m ueber dem First)" % (hit.get("position", roof).y - roof.y))
 	var reach := g.grapple_range
 	for b: Array in Mountain.CLAWS:
 		var tip: Vector4 = b[0][-1]
@@ -105,41 +113,75 @@ func _test_mountain() -> void:
 		_check(not Mountain.solid(spawn) and not Mountain.solid(spawn + Vector3.UP * 4.0), "%s: Spawn nicht im Fels" % s.id)
 
 
-## Aufstieg zu Fuss: der Westgrat-Kamm fuehrt ohne Steilwand und mit Kopffreiheit vom Westgrat-Lager
-## bis aufs Hochplateau (Windhorst); das Plateau ist eben, der Horst liegt darauf bei den Fliegern.
+## Aufstieg zu Fuss: das Felsband fuehrt ohne Steilstufe und mit Kopffreiheit vom Felsband-Lager an der
+## Wand hinauf aufs Hochland (Windhorst); das Hochland ist eben, der Horst liegt darauf bei den Fliegern.
 func _test_ascent() -> void:
-	print("Aufstieg und Hochplateau")
+	print("Aufstieg und Hochland")
+	var path: Array[Vector3] = []
+	var x := Mountain.LEDGE_FOOT.x
+	var last := Vector3.ZERO
+	while x <= LEDGE_TOP_X:
+		var p := wm.ground_point(Vector3(x, 0, _ledge_z(x)))
+		if p.y > pen.height_at(p.x, p.z) + 1.0:
+			if path.is_empty():
+				path.append(last)  # Einstieg vom Gelaende, wo das Band herausragt
+			path.append(p)
+		last = p
+		x += ASCENT_STEP
+	var a := wm.anchor_point(&"north")
+	var top := path[-1]
+	_walk(path, Vector3(top.x, 0, a.z))  # erst vom Wandrand weg (Rinnen kerben die Kante), dann zum Horst
+	_walk(path, a)
 	var worst := 0.0
 	var blocked := 0
-	var prev := Vector3.INF
-	var path: Array[Vector4] = Mountain.RIDGE.slice(0, 6)
-	for i in path.size() - 1:
-		for k in ASCENT_SAMPLES:
-			var q := Vector2(path[i].x, path[i].y).lerp(Vector2(path[i + 1].x, path[i + 1].y), float(k) / ASCENT_SAMPLES)
-			var p := Vector3(q.x, Mountain.floor_at(q.x, q.y), q.y)  # Kamm (ueber der Westgalerie)
-			blocked += int(Mountain.solid(p + Vector3.UP * 2.0))
-			if prev != Vector3.INF:
-				worst = maxf(worst, absf(p.y - prev.y) / Vector2(p.x - prev.x, p.z - prev.z).length())
-			prev = p
-	var start := wm.ground_point(Vector3(path[0].x, 0, path[0].y))
-	_check(wm.zone_at(start) == &"arc" and worst <= MAX_SLOPE and blocked == 0,
-			"Westgrat begehbar vom Lager aus (Steigung max %.2f, Kopffreiheit)" % worst)
-	_check(wm.zone_at(prev) == &"north" and absf(prev.y - Mountain.TOP_Y) <= Mountain.TOP_WAVE.x + 1.0,
-			"Grat endet auf dem Hochplateau (Windhorst, %.0f m)" % prev.y)
-	var a := wm.anchor_point(&"north")
+	for i in range(1, path.size()):
+		var d := path[i] - path[i - 1]
+		worst = maxf(worst, absf(d.y) / Vector2(d.x, d.z).length())
+		blocked += int(not _passable(path[i]))
+	_check(wm.zone_at(path[0]) == &"arc" and absf(path[0].y - pen.height_at(path[0].x, path[0].z)) < 0.5
+			and worst <= MAX_SLOPE and blocked == 0,
+			"Felsband begehbar vom Lager an der Wand hinauf (%d Proben, Steigung max %.2f, %d ohne Kopffreiheit)" % [path.size(), worst, blocked])
+	_check(wm.zone_at(top) == &"north" and absf(top.y - Mountain.TOP_Y) <= Mountain.TOP_WAVE.x + 1.0,
+			"Felsband endet auf dem Hochland (Windhorst, %.0f m)" % top.y)
 	var lo := INF
 	var hi := -INF
-	for x in range(-PLATEAU_GRID.y, PLATEAU_GRID.y + 1):
-		for z in range(-PLATEAU_GRID.y, PLATEAU_GRID.y + 1):
-			var y := wm.ground_point(a + Vector3(x, 0, z) * PLATEAU_GRID.x).y
+	for gx in range(-PLATEAU_GRID.y, PLATEAU_GRID.y + 1):
+		for gz in range(-PLATEAU_GRID.y, PLATEAU_GRID.y + 1):
+			var y := wm.ground_point(a + Vector3(gx, 0, gz) * PLATEAU_GRID.x).y
 			lo = minf(lo, y)
 			hi = maxf(hi, y)
 	_check(hi - lo <= Mountain.TOP_WAVE.x * 2.0 + 1.0 and absf(a.y - Mountain.TOP_Y) <= Mountain.TOP_WAVE.x + 1.0,
-			"Plateau eben um den Anker (Hoehen %.0f..%.0f m)" % [lo, hi])
+			"Hochland eben um den Anker (Hoehen %.0f..%.0f m)" % [lo, hi])
 	var nest := Vector3(Mountain.NEST.x, a.y, Mountain.NEST.y)
 	var flyers := wm.spawn_point(&"north") + Ecosystem.AIR_OFFSET
 	_check(Ecosystem.has_airspace(wm.map.sector(&"north")) and Vector2(flyers.x - nest.x, flyers.z - nest.z).length() < Mountain.NEST_RADIUS * 2.0,
-			"Flieger nisten am Horst auf dem Plateau")
+			"Flieger nisten am Horst auf dem Hochland")
+
+
+## Kopffreiheit an der Probe oder seitlich versetzt auf dem Band (Beulen der Wand ragen stellenweise
+## ueber das Band; man geht drum herum).
+func _passable(p: Vector3) -> bool:
+	for dz: float in [0.0, -PASS_SIDE, PASS_SIDE]:
+		var q := p + Vector3(0, 0, dz)
+		if not Mountain.solid(q + Vector3.UP * 2.0) and (dz == 0.0 or Mountain.solid(q + Vector3.DOWN)):
+			return true
+	return false
+
+
+## Haengt Bodenpunkte in ASCENT_STEP-Abstaenden vom letzten Punkt bis zum Ziel an.
+func _walk(path: Array[Vector3], to: Vector3) -> void:
+	var from := path[-1]
+	var steps := int(Vector2(to.x - from.x, to.z - from.z).length() / ASCENT_STEP)
+	for i in range(1, steps + 1):
+		path.append(wm.ground_point(from.lerp(to, float(i) / steps)))
+
+
+## z auf der aeusseren Haelfte des Felsbands an x (Abstand zur Wandlinie = halbe Bandbreite davor).
+func _ledge_z(x: float) -> float:
+	var z := 600.0
+	for i in 4:
+		z -= Mountain._face_distance(x, z) + Mountain.LEDGE_OUT * 0.5
+	return z
 
 
 ## Tunnel: Mittellinie mit Freiraum (Kugel ohne Fels), ein Teil der Proben mit Fels darueber.
@@ -231,8 +273,8 @@ func _test_sight_lines() -> void:
 	print("Sichtlinien")
 	var summit := Mountain.SUMMIT
 	for s in wm.map.sectors:
-		if s.id == &"nave":
-			continue  # im Gewoelbe
+		if s.id == &"nave" or s.id == &"coast":
+			continue  # im Gewoelbe bzw. am Strand unter der Steilkueste (das Plateau verdeckt die Wand)
 		var eye := wm.spawn_point(s.id) + Vector3.UP * 1.5
 		var hit := _ray(eye, summit, _bodies())
 		var seen := hit.is_empty() or _owner_of(hit.collider) != null
@@ -252,9 +294,13 @@ func _test_zone_switch() -> void:
 	await _until_ready(60)
 	var worst_ms := 0.0
 	var worst_build := 0.0
+	var forest_ok := false
 	for i in range(1, TOUR.size()):
 		var id := TOUR[i]
 		var pre := wm.sector_node(id) != null
+		if id == &"forest" and pre:
+			var forest := wm.sector_node(id)
+			forest_ok = forest.get_node_or_null("Props") is StaticBody3D and forest.get_node_or_null("Trunk") is MultiMeshInstance3D
 		_place(wm.spawn_point(id))
 		var t0 := Time.get_ticks_usec()
 		var frame_max := 0.0
@@ -276,9 +322,7 @@ func _test_zone_switch() -> void:
 			"Kathedrale nach dem Rundgang unveraendert (0 verschobene Kathedralen)")
 	var far := wm.loaded_sectors().filter(func(id: StringName) -> bool: return not wm.wanted_zones().has(id))
 	_check(far.is_empty() and wm.loaded_sectors().size() <= 6, "nur Zone + Nachbarn aktiv (%s)" % str(wm.loaded_sectors()))
-	var forest := wm.sector_node(&"forest")
-	_check(forest != null and forest.get_node_or_null("Props") is StaticBody3D and forest.get_node_or_null("Trunk") is MultiMeshInstance3D,
-			"Wald: Baeume als MultiMesh + ein Kollisionskoerper")
+	_check(forest_ok, "Wald: Baeume als MultiMesh + ein Kollisionskoerper")
 	for id: StringName in wm.loaded_sectors():
 		var t := Time.get_ticks_usec()
 		wm._deactivate(id)

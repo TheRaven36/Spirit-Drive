@@ -9,7 +9,7 @@ script = ExtResource("2_sector")
 id = &"hq"
 display_name = "Zuflucht"
 region = 0
-anchor = Vector2(40, 560)
+anchor = Vector2(0, -150)
 radius = 90.0
 tags = PackedStringArray("start")
 camp = 1
@@ -24,8 +24,8 @@ script = ExtResource("2_sector")
 id = &"forest"
 display_name = "Wurzelwald"
 region = 3
-anchor = Vector2(-330, 500)
-radius = 150.0
+anchor = Vector2(-300, 490)
+radius = 130.0
 tags = PackedStringArray("forest", "hidden_adds", "flying_grapple_minions", "sleep_spot", "feeding_spot")
 camp = 3
 camp_start_state = 0
@@ -42,7 +42,7 @@ script = ExtResource("2_sector")
 id = &"causeway"
 display_name = "Hals"
 region = 1
-anchor = Vector2(0, 280)
+anchor = Vector2(0, 240)
 radius = 110.0
 tags = PackedStringArray("ruins", "rock")
 
@@ -51,7 +51,7 @@ script = ExtResource("2_sector")
 id = &"forecourt"
 display_name = "Vorhof"
 region = 2
-anchor = Vector2(0, 30)
+anchor = Vector2(0, 395)
 radius = 80.0
 tags = PackedStringArray("hub", "ruins")
 camp = 2
@@ -68,21 +68,21 @@ script = ExtResource("2_sector")
 id = &"nave"
 display_name = "Kathedrale"
 region = 2
-anchor = Vector2(0, -150)
+anchor = Vector2(0, 640)
 radius = 100.0
 tags = PackedStringArray("arena", "burned")
-retreats = PackedVector2Array(0, -245)
+retreats = PackedVector2Array(0, 745)
 
 [sub_resource type="Resource" id="Z_arc"]
 script = ExtResource("2_sector")
 id = &"arc"
-display_name = "Westgrat"
+display_name = "Felsband"
 region = 5
-anchor = Vector2(-185, -110)
+anchor = Vector2(-560, 510)
 radius = 110.0
 temperature_offset = -3.0
 tags = PackedStringArray("mountain", "rock", "flying_grapple_minions")
-retreats = PackedVector2Array(-150, -200)
+retreats = PackedVector2Array(-470, 565)
 camp = 3
 camp_start_state = 0
 camp_unlock_quest = &"deliver_ore"
@@ -98,7 +98,7 @@ script = ExtResource("2_sector")
 id = &"north"
 display_name = "Windhorst"
 region = 5
-anchor = Vector2(-70, -448)
+anchor = Vector2(-260, 685)
 radius = 90.0
 dead_end = true
 temperature_offset = -6.0
@@ -156,19 +156,19 @@ lock_essences = 1
 [sub_resource type="Resource" id="L_1"]
 script = ExtResource("3_link")
 from_sector = &"hq"
-to_sector = &"forest"
-kind = 1
+to_sector = &"causeway"
+kind = 0
 
 [sub_resource type="Resource" id="L_2"]
 script = ExtResource("3_link")
 from_sector = &"hq"
-to_sector = &"causeway"
-kind = 0
+to_sector = &"descent"
+kind = 1
 
 [sub_resource type="Resource" id="L_3"]
 script = ExtResource("3_link")
 from_sector = &"hq"
-to_sector = &"river"
+to_sector = &"coast"
 kind = 4
 
 [sub_resource type="Resource" id="L_4"]
@@ -179,75 +179,63 @@ kind = 0
 
 [sub_resource type="Resource" id="L_5"]
 script = ExtResource("3_link")
-from_sector = &"forecourt"
-to_sector = &"nave"
-kind = 2
+from_sector = &"causeway"
+to_sector = &"river"
+kind = 1
 
 [sub_resource type="Resource" id="L_6"]
 script = ExtResource("3_link")
 from_sector = &"forecourt"
-to_sector = &"arc"
-kind = 1
+to_sector = &"nave"
+kind = 2
 
 [sub_resource type="Resource" id="L_7"]
 script = ExtResource("3_link")
 from_sector = &"forecourt"
-to_sector = &"descent"
+to_sector = &"forest"
 kind = 1
 
 [sub_resource type="Resource" id="L_8"]
 script = ExtResource("3_link")
-from_sector = &"nave"
+from_sector = &"forest"
 to_sector = &"arc"
-kind = 5
+kind = 1
 
 [sub_resource type="Resource" id="L_9"]
-script = ExtResource("3_link")
-from_sector = &"nave"
-to_sector = &"north"
-kind = 4
-
-[sub_resource type="Resource" id="L_10"]
-script = ExtResource("3_link")
-from_sector = &"nave"
-to_sector = &"descent"
-kind = 2
-
-[sub_resource type="Resource" id="L_11"]
 script = ExtResource("3_link")
 from_sector = &"arc"
 to_sector = &"north"
 kind = 5
 
-[sub_resource type="Resource" id="L_12"]
+[sub_resource type="Resource" id="L_10"]
+script = ExtResource("3_link")
+from_sector = &"nave"
+to_sector = &"north"
+kind = 4
+
+[sub_resource type="Resource" id="L_11"]
 script = ExtResource("3_link")
 from_sector = &"descent"
 to_sector = &"river"
 kind = 1
 
-[sub_resource type="Resource" id="L_13"]
+[sub_resource type="Resource" id="L_12"]
 script = ExtResource("3_link")
 from_sector = &"descent"
 to_sector = &"estuary"
 kind = 1
 
-[sub_resource type="Resource" id="L_14"]
+[sub_resource type="Resource" id="L_13"]
 script = ExtResource("3_link")
 from_sector = &"river"
 to_sector = &"estuary"
 kind = 3
 
-[sub_resource type="Resource" id="L_15"]
+[sub_resource type="Resource" id="L_14"]
 script = ExtResource("3_link")
 from_sector = &"estuary"
 to_sector = &"coast"
 kind = 3
-
-[sub_resource type="Resource" id="L_16"]
-script = ExtResource("3_link")
-from_sector = &"north"
-to_sector = &"coast"
-kind = 4
 
 [resource]
 script = ExtResource("1_map")
@@ -255,4 +243,4 @@ map_id = &"cathedral_peninsula"
 display_name = "Kathedralen-Landzunge"
 start_sector = &"hq"
 sectors = Array[ExtResource("2_sector")]([SubResource("Z_hq"), SubResource("Z_forest"), SubResource("Z_causeway"), SubResource("Z_forecourt"), SubResource("Z_nave"), SubResource("Z_arc"), SubResource("Z_north"), SubResource("Z_descent"), SubResource("Z_river"), SubResource("Z_estuary"), SubResource("Z_coast")])
-links = Array[ExtResource("3_link")]([SubResource("L_1"), SubResource("L_2"), SubResource("L_3"), SubResource("L_4"), SubResource("L_5"), SubResource("L_6"), SubResource("L_7"), SubResource("L_8"), SubResource("L_9"), SubResource("L_10"), SubResource("L_11"), SubResource("L_12"), SubResource("L_13"), SubResource("L_14"), SubResource("L_15"), SubResource("L_16")])
+links = Array[ExtResource("3_link")]([SubResource("L_1"), SubResource("L_2"), SubResource("L_3"), SubResource("L_4"), SubResource("L_5"), SubResource("L_6"), SubResource("L_7"), SubResource("L_8"), SubResource("L_9"), SubResource("L_10"), SubResource("L_11"), SubResource("L_12"), SubResource("L_13"), SubResource("L_14")])
