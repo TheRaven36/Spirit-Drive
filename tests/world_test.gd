@@ -3,7 +3,7 @@ extends SceneTree
 ## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Kathedrale am Wandfuss mit
 ## Portal zur Landzunge, Wand im Boden verankert, Fels ueber dem Dach (Nische), Zapfen in Hakenreichweite,
 ## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst,
-## Steilwand als Kartenrand (Westen, Sueden, Osten), kein Fels in Lagern und Fusswegen, keine
+## Steilwand als Kartenrand (Westen, Sueden, Osten), Simse mit Kristalladern, kein Fels in Lagern und Fusswegen, keine
 ## Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
 ## Zonen-Graph + Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im
 ## Budget), Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
@@ -59,6 +59,7 @@ func _run() -> void:
 	_test_mountain()
 	_test_ascent()
 	_test_map_edge()
+	_test_shelves()
 	_test_no_box_rooms()
 	_test_graph()
 	_test_on_foot_links()
@@ -172,6 +173,34 @@ func _test_map_edge() -> void:
 		while not Mountain.solid(p) and absf(p.x) < half and p.z < half:
 			p += dir * EDGE_STEP
 		_check(Mountain.solid(p), "Kartenrand Richtung %s: Steilwand bei (%.0f, %.0f)" % [str(dir), p.x, p.z])
+
+
+## Simse: oben eben und frei, je Seitenwand eine Kette in Grapple-Reichweite vom Boden bis aufs Hochland;
+## sie gehoeren zu Felsband (West) und Ostwand (Ost), dort tragen sie Kristalladern.
+func _test_shelves() -> void:
+	var worst := 0.0
+	var flat := 0
+	var last := {}
+	for s in Mountain.SHELVES:
+		var top := Vector3(s.x, s.y, s.z)
+		flat += int(Mountain.solid(top + Vector3.DOWN) and not Mountain.solid(top + Vector3.UP * 2.0))
+		var from: Vector3 = last.get(signf(s.x), Vector3(s.x, pen.height_at(s.x, s.z), s.z))
+		worst = maxf(worst, from.distance_to(top))
+		last[signf(s.x)] = top
+	for top: Vector3 in last.values():
+		worst = maxf(worst, Mountain.TOP_Y - top.y)  # letzter Sims -> Hochland-Kante
+	_check(flat == Mountain.SHELVES.size() and worst <= g.grapple_range,
+			"Simse an beiden Seitenwaenden: oben frei, Haken-Kette bis aufs Hochland (max %.0f m <= %.0f m)" % [worst, g.grapple_range])
+	_check(wm.shelf_tops(&"arc").size() + wm.shelf_tops(&"eastwall").size() == Mountain.SHELVES.size()
+			and not wm.shelf_tops(&"eastwall").is_empty(), "Simse gehoeren zu Felsband und Ostwand")
+
+
+## Kristalladern: auf jeder Sims-Oberkante der Zone eine Erntestelle.
+func _veins_ok(id: StringName) -> bool:
+	var tops := wm.shelf_tops(id)
+	var found := wm.sector_node(id).get_children().filter(func(n: Node) -> bool:
+		return n is HarvestNode and tops.has((n as HarvestNode).global_position))
+	return not tops.is_empty() and found.size() == tops.size()
 
 
 ## Kopffreiheit an der Probe oder seitlich versetzt auf dem Band (Beulen der Wand ragen stellenweise
@@ -311,9 +340,12 @@ func _test_zone_switch() -> void:
 	var worst_ms := 0.0
 	var worst_build := 0.0
 	var forest_ok := false
+	var veins_ok := false
 	for i in range(1, TOUR.size()):
 		var id := TOUR[i]
 		var pre := wm.sector_node(id) != null
+		if id == &"arc" and pre:
+			veins_ok = _veins_ok(id)
 		if id == &"forest" and pre:
 			var forest := wm.sector_node(id)
 			forest_ok = forest.get_node_or_null("Props") is StaticBody3D and forest.get_node_or_null("Trunk") is MultiMeshInstance3D
@@ -339,6 +371,7 @@ func _test_zone_switch() -> void:
 	var far := wm.loaded_sectors().filter(func(id: StringName) -> bool: return not wm.wanted_zones().has(id))
 	_check(far.is_empty() and wm.loaded_sectors().size() <= 6, "nur Zone + Nachbarn aktiv (%s)" % str(wm.loaded_sectors()))
 	_check(forest_ok, "Wald: Baeume als MultiMesh + ein Kollisionskoerper")
+	_check(veins_ok, "Felsband: Kristalladern auf den Simsen der Westwand")
 	for id: StringName in wm.loaded_sectors():
 		var t := Time.get_ticks_usec()
 		wm._deactivate(id)

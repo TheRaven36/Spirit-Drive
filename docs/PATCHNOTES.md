@@ -4,6 +4,23 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-19 – Seitenwände bespielt: Simse, Kristalladern, Zone Ostwand
+- **Simse als Haken-Route:** In beiden Seitenwänden sitzen je fünf waagerechte Felsbänder (etwa 60 m lang).
+  Sie steigen vom Wandfuß (80 m) bis knapp unter die Hochland-Kante (260 m) an und heben sich deutlich von
+  den senkrechten Rinnen ab.
+  - Von Sims zu Sims sind es höchstens 55 m, also in Grapple-Reichweite. So kommt man auch an den Seiten
+    per Haken aufs Hochland.
+  - Die Oberseiten sind eben und frei, die Unterseite läuft kegelig in die Wand.
+- **Kristalladern:** Auf jedem Sims liegt eine Kristall-Erntestelle. Sie erscheint mit der Zone, zu der
+  der Sims gehört (Westwand: Felsband, Ostwand: neue Zone).
+- **Neue Zone Ostwand:** Die bisher leere Osthälfte des Festlands am Fuß der Ostwand ist jetzt eine Zone
+  (Region Hochland, Fels).
+  - Dort gibt es Tiere der Bergregion (Felskraller klettern an Wände), Grathabichte in der Luft sowie
+    Erz, Kristall und Stein.
+  - Vom Vorhof aus ist sie zu Fuß über das Festland erreichbar.
+- **Tests:** `world_test` prüft die Simse (eben, frei, Haken-Kette bis aufs Hochland), ihre Zuordnung zu
+  Felsband und Ostwand und die Kristalladern beim Betreten des Felsbands.
+
 ### 2026-12-19 – Kartenrand als Fels: Steilwand fasst das Festland ein
 - **Keine glatten Rampen mehr:** An der West- und Ostseite des Festlands stieg das Gelände bisher als
   glatte Rampe bis etwa 330 m an, darauf lagen Brocken. Diese Rampen sind weg.

@@ -6,9 +6,9 @@ extends Node3D
 ## ueber dem Nischenmund ragt eine Felsstirn vor, an der Zapfen ueber dem eingestuerzten Schiff haengen
 ## (Grapple-Punkte). Die Stirn haengt an der ganzen Wand (kein frei ragender Ueberhang).
 ## Aufstieg zu Fuss: das Felsband lehnt als Rampe an der Wand, steigt vom Felsband-Lager im Westen
-## gleichmaessig an und geht oben in Stirn und Hochland ueber (dort laufen Rudel). Auf dem Hochland nisten
-## die Grathabichte (NEST). Zwei Seitenfenster fuehren aus der Nische durch die Wand ins Freie (weit genug
-## zum Durchschwingen).
+## gleichmaessig an und geht oben in Stirn und Hochland ueber (dort laufen Rudel); an den Seitenwaenden
+## fuehren Simse (SHELVES) als Haken-Route hinauf. Auf dem Hochland nisten die Grathabichte (NEST). Zwei
+## Seitenfenster fuehren aus der Nische durch die Wand ins Freie (weit genug zum Durchschwingen).
 ## Form = Dichtefeld density() (negativ = Fels, Einheit ~ m): Wand = Hochland-Ebene geschnitten mit der
 ## Wandlinie (FACE: Abstand + Neigung), Felsband als Rampe davor, Nische ausgeschnitten, Stirn und Zapfen
 ## als Koerper, 3D-Rauschen an Waenden, Tunnel ausgeschnitten. tools/build_mountain.gd backt daraus offline
@@ -77,6 +77,19 @@ const BODY_BLEND := 24.0
 const FLUTES := Vector3(28.0, 30.0, 110.0)
 const LUMPS := Vector2(8.0, 20.0)
 const ROCK_REACH := 26.0
+## Simse an den Seitenwaenden (x, Oberkante, z, Tiefe): flache Baender entlang der Wand (halbe Laenge in z),
+## je Seite eine Haken-Route vom Wandfuss bis unter die Hochland-Kante (Abstand < Grapple-Reichweite), oben
+## Kristalladern. Waagerecht, damit sie sich von den senkrechten Rinnen abheben. Unterseite kegelig in die
+## Wand (m je m nach unten), Anteil des Wand-Rauschens am Rand.
+const SHELVES: Array[Vector4] = [
+	Vector4(-665, 80, 565, 12), Vector4(-682, 125, 538, 12), Vector4(-698, 170, 511, 12),
+	Vector4(-712, 215, 484, 12), Vector4(-716, 260, 457, 12),
+	Vector4(704, 80, 625, 12), Vector4(715, 125, 598, 12), Vector4(726, 170, 571, 12),
+	Vector4(736, 215, 544, 12), Vector4(749, 260, 517, 12),
+]
+const SHELF_HALF := 22.0
+const SHELF_TAPER := 0.6
+const SHELF_ROCK := 0.15
 ## Tunnel (Seitenfenster aus der Nische ins Freie): Ketten aus (x, y, z, Radius); Wand-Rauschen (m),
 ## weicher Rand (m).
 const TUNNELS := [
@@ -238,6 +251,7 @@ static func _density(p: Vector3, col: Vector4) -> float:
 	var rock := _rock(p) if near < ROCK_REACH or _near_body(p) else 0.0
 	var d := maxf(cap + rock * col.w, face + rock)  # Hochland glatt, Grenzgebirge zerklueftet
 	d = minf(d, maxf(p.y - col.z, outer + rock * LEDGE_ROCK))
+	d = minf(d, _shelves(p, rock))
 	d = maxf(d, -(hole + rock * NICHE_ROCK))
 	d = _smin(d, _body_distance(p, rock), BODY_BLEND)
 	for i in TUNNELS.size():
@@ -245,6 +259,16 @@ static func _density(p: Vector3, col: Vector4) -> float:
 			var tunnel := _chain(p, TUNNELS[i], 1.0) + _noise3(p / 14.0 + Vector3.ONE * 300.0) * TUNNEL_NOISE
 			d = -_smin(-d, tunnel, TUNNEL_BLEND)
 	return maxf(d, cap + rock * col.w)
+
+
+## Simse: Baender entlang z, oben eben (begehbar), Rand und kegelige Unterseite mit etwas Wand-Rauschen.
+static func _shelves(p: Vector3, rock: float) -> float:
+	var d := ROCK_REACH
+	for s in SHELVES:
+		var r := Vector2(p.x - s.x, maxf(absf(p.z - s.z) - SHELF_HALF, 0.0)).length() - s.w
+		if r < ROCK_REACH:
+			d = minf(d, maxf(p.y - s.y, r + (s.y - p.y) * SHELF_TAPER + rock * SHELF_ROCK))
+	return d
 
 
 ## Abstand zum naechsten Koerper (Stirn, Zapfen) mit seinem Anteil am Rauschen; weit weg = gross.

@@ -51,6 +51,8 @@ const REGION_HARVEST := {
 	WorldSectorData.Region.LOOP_MOUNTAIN: ["eisenerz", "kristall"],
 	WorldSectorData.Region.LOOP_DESERT: ["glutwurz", "kristall"],
 }
+## Kristalladern auf den Simsen der Seitenwaende (Lohn fuer den Aufstieg per Haken).
+const SHELF_HARVEST := ["kristall"]
 ## Ankunftspunkt einer Zone relativ zum Anker (vor dem Lager-Platz) und Hoehe darueber (Kapsel-Mitte).
 const SPAWN_OFFSET := Vector3(0, 0, -6)
 const SPAWN_LIFT := 1.0
@@ -221,6 +223,7 @@ func _activate(id: StringName) -> void:
 	spots = spots.slice(ZoneProps.count(data))
 	LootPickup.scatter(zone, REGION_LOOT.get(data.region, []), spots.slice(0, LootPickup.PER_ZONE), hash(id))
 	HarvestNode.scatter(zone, REGION_HARVEST.get(data.region, []), spots.slice(LootPickup.PER_ZONE), hash(id) + 1)
+	HarvestNode.scatter(zone, SHELF_HARVEST, shelf_tops(id), hash(id) + 2)
 	_areas.add_child(zone)
 	_active[id] = zone
 	_apply_camp(id)
@@ -250,6 +253,16 @@ func spots(id: StringName, count: int, seed_value: int) -> Array[Vector3]:
 		var p := ground_point(Vector3(data.anchor.x + off.x, 0, data.anchor.y + off.y))
 		if _spot_ok(p, out):
 			out.append(p)
+	return out
+
+
+## Oberkanten der Simse (Mountain.SHELVES), die in dieser Zone liegen.
+func shelf_tops(id: StringName) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for s in Mountain.SHELVES:
+		var top := Vector3(s.x, s.y, s.z)
+		if zone_at(top) == id:
+			out.append(top)
 	return out
 
 

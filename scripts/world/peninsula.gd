@@ -1,7 +1,7 @@
 class_name Peninsula
 extends Node3D
 ## Die Welt als EINE zusammenhaengende Landzunge (keine Kasten-Areale): Festland im Sueden (Kathedrale
-## unter der Steilwand des Hochlands, Wald, Felsband-Lager), ein Hals als Hoehenruecken hinauf aufs
+## unter der Steilwand des Hochlands, Wald, Felsband-Lager, Ostwand), ein Hals als Hoehenruecken hinauf aufs
 ## erhoehte Plateau der Landzunge mit der Zuflucht, Steilklippen im Westen, im Osten ein langer,
 ## natuerlich geneigter Hang hinab zum Fluss, der vom Festland ueber einen Wasserfall ins Tal faellt und im
 ## Nordosten im Muendungssumpf ins Meer laeuft; Strand an der Nordspitze. Ringsum offenes Meer.
