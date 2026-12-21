@@ -1,23 +1,23 @@
 class_name MammothGrove
 extends Node3D
-## Mammutwald im Westen des Hochlands: vereinzelte Riesenbaeume so hoch wie die Kathedrale (120-160 m).
+## Mammutwald im Suedwesten des Insel-Tieflands: vereinzelte Riesenbaeume so hoch wie die Kathedrale (120-160 m).
 ## Dicke Staemme ohne Aeste bis weit oben, dann 4-5 dicke Aeste mit je 2-3 Laubballen: eine Haken-Bahn von
 ## Baum zu Baum (Abstand < Grapple-Reichweite), unten ein offener Wald aus Saeulen.
 ## Feste Weltposition wie Kathedrale und Steilwand (immer sichtbar, kein Zonen-Streaming).
 ## Wenige Baum-Formen (VARIANTS), je Form EIN MultiMesh Holz + EIN MultiMesh Laub; alle Kollisionen
 ## (Stamm-Zylinder, Ast-Kapseln, Laub-Kugeln) in EINEM StaticBody3D. Frei bleiben: Lichtungen an den
-## Zonen-Ankern (CLEAR), Wasser, Wueste, Grenzgebirge und Gipfel (Highland.open_ground).
+## Zonen-Ankern (CLEAR), Wasser, Wueste, Kueste und Massiv (Island.open_ground).
 
 ## Wuchsgebiet (x, z, Breite, Tiefe), Abstand der Baeume, Versuche beim Verteilen.
-const AREA := Rect2(-620, 980, 520, 1100)
+const AREA := Island.GROVE_AREA
 const SPACING := 50.0
-const TRIES := 5000
+const TRIES := 10000
 ## Hoechstens so weit (m, Fusspunkte) zum naechsten Baum: unter der Grapple-Reichweite (70 m).
 const REACH := 66.0
 ## Umriss und Lichtungen: Rauschen (Strukturgroesse m) minus Randabfall (zum Rand des Gebiets), Schwelle.
 const PATCHES := Vector2(260.0, -0.2)
 ## Lichtungen (x, z, Radius): Anker der Zone Mammutwald.
-const CLEAR: Array[Vector3] = [Vector3(-400, 1420, 45)]
+const CLEAR: Array[Vector3] = [Vector3(-1150, 2750, 45)]
 ## Form in Einheitsgroesse (BASE_H), je Baum skaliert auf TREE_H.
 const BASE_H := 140.0
 const TREE_H := Vector2(120.0, 160.0)
@@ -87,7 +87,7 @@ static func _drop_loners() -> void:
 
 
 static func _free(p: Vector3) -> bool:
-	if not Highland.open_ground(p.x, p.z) or _patch(p.x, p.z) < PATCHES.y:
+	if not Island.open_ground(p.x, p.z) or _patch(p.x, p.z) < PATCHES.y:
 		return false
 	var q := Vector2(p.x, p.z)
 	for s in _spots:

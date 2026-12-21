@@ -1,5 +1,5 @@
-// Terrain der Landzunge: hebt das Gitter (ein Vertex je Texel) auf die gebackenen Hoehen (height_map:
-// R = Hoehe, G = nass, B = Wueste) und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf
+// Terrain der Insel: hebt die Gitter-Kacheln auf die gebackenen Hoehen (height_map, Texel ueber die
+// Weltposition; mask_map: R = nass, G = Wueste) und faerbt nach Hang und Hoehe. Style-Regeln: gedaempfte Welt – Moos/Gras auf
 // Flaechen, Erdflecken, Fels an Haengen (Rauschen auf die Wandflaeche projiziert -> keine gezogenen
 // Streifen; unregelmaessige, verzogene Schichten), nasser Kies/Schlamm am Fluss, Sand am Meer, Schlamm im
 // Sumpf; unter Wasser dunkler; Schnee nur am Schneegipfel (snow_peak). Keine Texturen: Rauschen im Weltraum, Relief per Bump (nah), Rim-Light.
@@ -7,7 +7,10 @@ shader_type spatial;
 
 uniform sampler2D height_map : filter_nearest, repeat_disable;
 // Groesse des Gelaende-Rechtecks (m, x/z).
-uniform vec2 world_size = vec2(1600.0);
+uniform sampler2D mask_map : filter_nearest, repeat_disable;
+// Welt-x/z des Texels (0, 0) und Texelabstand (m): Kacheln lesen ihre Hoehen ueber die Weltposition.
+uniform vec2 map_origin = vec2(0.0);
+uniform float map_step = 4.0;
 uniform vec3 grass_color : source_color = vec3(0.25, 0.28, 0.2);
 uniform vec3 earth_color : source_color = vec3(0.3, 0.27, 0.22);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.31, 0.29);
@@ -52,18 +55,18 @@ float fbm(vec2 p) {
 }
 
 void vertex() {
-	ivec2 s = textureSize(height_map, 0);
-	ivec2 c = ivec2(round((VERTEX.xz / world_size + 0.5) * vec2(s - 1)));
+	vec2 wxz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	ivec2 c = ivec2(round((wxz - map_origin) / map_step));
 	VERTEX.y = h_at(c);
-	float spacing = world_size.x / float(s.x - 1);
+	float spacing = map_step;
 	float dx = h_at(c + ivec2(1, 0)) - h_at(c - ivec2(1, 0));
 	float dz = h_at(c + ivec2(0, 1)) - h_at(c - ivec2(0, 1));
 	NORMAL = normalize(vec3(-dx, 2.0 * spacing, -dz));
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = NORMAL;
-	vec4 texel = texelFetch(height_map, clamp(c, ivec2(0), s - 1), 0);
-	wet = texel.g;
-	desert = texel.b;
+	vec4 mask = texelFetch(mask_map, clamp(c, ivec2(0), textureSize(mask_map, 0) - 1), 0);
+	wet = mask.r;
+	desert = mask.g;
 }
 
 // Fels-Rauschen auf der Wandflaeche (triplanar): an Klippen nicht von oben gezogen.

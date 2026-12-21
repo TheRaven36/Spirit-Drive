@@ -44,7 +44,8 @@ func _test_layout() -> void:
 		seen[s.anchor] = true
 	_check(seen.size() == wm.map.sectors.size(), "jede Zone hat einen eigenen Anker")
 	var c := _pos(&"forecourt")
-	var quad := {R.LOOP_NATURE: Vector2(-1, 1), R.LOOP_MOUNTAIN: Vector2(-1, 1), R.LOOP_SWAMP: Vector2(1, -1)}
+	# Kueste und Fluss: Osthang/Muendung, dazu Prielsumpf, Hochsee und Seenplatte der Insel (suedlich)
+	var quad := {R.LOOP_NATURE: Vector2(-1, 1), R.LOOP_MOUNTAIN: Vector2(-1, 1), R.LOOP_SWAMP: Vector2(1, 1)}
 	for region: int in quad:
 		var mid := Vector2.ZERO
 		var secs := wm.map.in_region(region)
@@ -77,7 +78,7 @@ func _test_player_position() -> void:
 	await _frames(4)
 	_check(mini.current_sector() == &"causeway" and mini.focus_sectors().has(&"forecourt"),
 			"auf dem Hals: Fokus wechselt mit (%s)" % str(mini.focus_sectors()))
-	_place(Vector3(-2000, 151, 0))
+	_place(Vector3(-3600, 151, 0))
 	await _frames(2)
 	_check(mini.focus_sectors().is_empty() and mini.target_view().has_point(_pos(&"nave")),
 			"ausserhalb (Prolog): keine Zone, ganze Karte")

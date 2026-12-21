@@ -2,7 +2,8 @@ class_name Mountain
 extends Node3D
 ## Die Steilwand des Hochlands um das Festland (U: Westen, Sueden, Osten): eine senkrecht
 ## zerklueftete Felswand (Rinnen, Pfeiler, Beulen; leicht zurueckgelehnt), oben ein flacher Felsrand
-## (TOP_Y), an den Seitenarmen das Grenzgebirge; an der Nordkueste fallen die Arme ins Meer. Hinter dem
+## (TOP_Y), an den Seitenarmen das Grenzgebirge; Aussenseiten und Nordenden der Arme fallen zum Tiefland
+## der Insel ab (ARM_*). Hinter dem
 ## Felsrand (RIM_Z) sinkt der Fels unter das Hochland der Peninsula-Hoehenkarte (Highland): die Grenze
 ## Fels -> Wiese verlaeuft verrauscht, die Hoehenkarte steigt verdeckt im Fels vom Festland herauf. In der Wand liegt eine riesige Nische, in der die Kathedrale mit Chor und Vierung steht;
 ## ueber dem Nischenmund ragt eine Felsstirn vor, an der Zapfen ueber dem eingestuerzten Schiff haengen
@@ -48,6 +49,12 @@ const TOP_STEEP := Vector2(0.6, 1.6)
 const RIM_Z := Vector2(890.0, 950.0)
 const RIM_WAVE := 60.0
 const RIM_SINK := 30.0
+## Aussenseite der Seitenarme (ab |x|) und ihr Nordende (bis z) fallen zum Tiefland der Insel ab (m je m),
+## Rand verrauscht (m).
+const ARM_OUTER := 840.0
+const ARM_NORTH := 430.0
+const ARM_DROP := 1.6
+const ARM_WAVE := 50.0
 ## Felsband: Rampe vor der Wand – Fuss (x, Hoehe), Steigung (m je m), Breite vor der Wandlinie, Ende (x);
 ## oben flach in Hoehe des Hochlands, dort mit der Stirn verwachsen.
 const LEDGE_FOOT := Vector2(-640, 66)
@@ -130,8 +137,8 @@ const NEST_STICK := Vector2(0.5, 6.0)
 const NEST_COLOR := Color(0.42, 0.33, 0.24, 0.0)
 ## Gitter des Backens (Welt-Ecke, Groesse, Zellgroesse m): unten unter dem Gelaende, oben ueber dem
 ## Grenzgebirge; seitlich ueber den Kartenrand hinaus, im Sueden bis hinter den abgesunkenen Felsrand.
-const BAKE_ORIGIN := Vector3(-860, -40, 360)
-const BAKE_SIZE := Vector3(1720, 660, 620)
+const BAKE_ORIGIN := Vector3(-1160, -40, 180)
+const BAKE_SIZE := Vector3(2320, 660, 800)
 const BAKE_STEP := 5.0
 const COLOR_ROCK := Color(0.82, 0.8, 0.77)
 const BASE_COLOR := Color(0.44, 0.42, 0.4)
@@ -323,7 +330,9 @@ static func _top(x: float, z: float) -> float:
 	var over := absf(x) - BORDER_SIDE - Peninsula._fbm(x, z, 90.0, 47) * BORDER_WAVE
 	var peak := BORDER.y + Peninsula._fbm(x, z, BORDER_PEAKS.y, 48) * BORDER_PEAKS.x * 2.0
 	var rise := minf(maxf(over, 0.0) * BORDER.x, peak - TOP_Y) * (1.0 - sunk)
-	return TOP_Y + rise + Peninsula._fbm(x, z, TOP_WAVE.y, 45) * TOP_WAVE.x - RIM_SINK * sunk
+	var n := Peninsula._fbm(x, z, 110.0, 51) * ARM_WAVE  # verschiebt nur den Beginn des Abfalls
+	var drop := maxf(absf(x) - ARM_OUTER + n, 0.0) + maxf(ARM_NORTH - z + n, 0.0)
+	return TOP_Y + rise + Peninsula._fbm(x, z, TOP_WAVE.y, 45) * TOP_WAVE.x - RIM_SINK * sunk - drop * ARM_DROP
 
 
 ## Je Saeule: (Abstand zur Wandlinie, Hoehe des Hochlands, Hoehe des Felsbands bzw. -INF, Anteil des

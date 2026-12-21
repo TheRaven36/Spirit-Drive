@@ -177,7 +177,7 @@ script = ExtResource("32_peninsula")
 [node name="Areas" type="Node3D" parent="."]
 
 [node name="Prologue" parent="Areas" instance=ExtResource("28_prologue")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2000, 150, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3600, 150, 0)
 
 [node name="WorldMap" type="Node" parent="."]
 script = ExtResource("17_worldmap")

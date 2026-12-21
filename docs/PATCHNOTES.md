@@ -4,6 +4,32 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-21 – Die Insel: Massiv in der Mitte, Tiefland mit sechs Biomen ringsum
+- **Die Welt ist jetzt eine runde Insel von etwa 4 × 4 km.** Landzunge, Zuflucht, Festland, Kathedrale
+  und Steilwand bleiben wie bisher die Ankunft im Norden. Links und rechts der Landzunge liegen Buchten.
+- **Das Hochland wird zum Massiv in der Mitte:** ein Hochplateau auf rund 300 m mit dem Schneegipfel
+  (960 m) in der Mitte. Der Rand fällt ringsum steil zum Tiefland ab, mit Buchten, Spornen und Graten.
+- **Tiefland mit sechs Biomen** um das Massiv:
+  - **Prielsumpf** im Nordosten: flach, mit Prielen.
+  - **Glutdünen** im Osten, mit vier **Tafelbergen** (eigene Zone).
+  - **Seenplatte** im Süden: vier Seen in Kesseln mit buchtigen Ufern.
+  - **Mammutwald** im Südwesten: die Riesenbäume sind vom Plateau hierher umgezogen.
+  - **Kratersteppe** im Westen: ein Einschlagkrater mit hohem Ringwall und Kratersee.
+  - **Wurzelschluchten** im Nordwesten: tiefe Schluchten.
+- **Drei Flüsse vom Massiv:** Sie entspringen auf dem Plateau, stürzen als Wasserfall über den Rand und
+  laufen durchs Tiefland ins Meer.
+- **Südlager:** Ein neuer Bauplatz für ein Außenlager an der Seenplatte, gegenüber der Landzunge.
+  Es startet gesperrt.
+- **Zonen:** 24 statt 18 Zonen.
+  - Das Plateau erreicht man vom Tiefland nur mit Haken (Klippen).
+  - Das Tiefland ist ein Rundweg zu Fuß.
+  - An die alte Welt ist es über Ostwand und Felsband angebunden.
+- **Technik:**
+  - Die Höhenkarte deckt jetzt die ganze Insel ab: 4 m Raster, in 8 × 8 Kacheln.
+  - In der Nähe wird sie fein gezeichnet, ab 1,1 km grob.
+  - Nässe und Wüste liegen in einer eigenen Masken-Textur.
+  - Der Prolog-Hof liegt weiter draußen, außerhalb der Karte.
+
 ### 2026-12-21 – Schwung: Pendel, Perfekt-Loslassen und Windstoß
 - **Pendeln fühlt sich jetzt wie ein echtes Pendel an:** Tempo, das man am Seil durch den Fall gewinnt,
   geht nicht mehr verloren. Von oben eingeschwungen kommt man auf der anderen Seite fast auf derselben

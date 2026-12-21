@@ -1,13 +1,12 @@
 class_name Highland
 extends Node3D
-## Das Hochland hinter der Steilwand: eine weite, huegelige Hochebene (Teil der Peninsula-Hoehenkarte ab
-## Peninsula.RAMP), vom Festland aus ueber Felsband und Simse erreichbar. Biome:
-##   Quellwiesen am Felsrand, Mammutwald im Westen (MammothGrove), Glutduenen im Osten (Duenen, Sand im
-##   B-Kanal), der Hochsee in der Mitte, im Suedosten der spitze Schneegipfel (Schnee nur oben: terrain-
-##   Shader snow_peak), ringsum das Grenzgebirge (Kartenrand).
+## Das Massiv in der Mitte der Insel: ein huegeliges Hochplateau hinter der Steilwand (Teil der Peninsula-
+## Hoehenkarte ab Peninsula.RAMP), vom Festland aus ueber Felsband und Simse erreichbar; in der Mitte der
+## spitze Schneegipfel (Schnee nur oben: terrain-Shader snow_peak). Ringsum faellt der Massiv-Rand steil
+## und zerklueftet ins Tiefland der Insel (Island) ab.
 ## Wasser: der Schmelzbach laeuft vom Fuss des Gipfels in den Hochsee, der Quellfluss vom See an die Kante
 ##   und durch die Klamm des Quellfalls (Mountain.GORGES) hinab zum Fluss des Festlands.
-## Nur Formen (statisch: height, desert_mask, wet; zum Backen) und das Wasser als Optik (dieser Knoten).
+## Nur Formen (statisch: height, wet; zum Backen) und das Wasser als Optik (dieser Knoten).
 
 ## Grundhoehe knapp unter dem Felsrand (der Fels deckt sie dort ab, dahinter sinkt er darunter).
 const BASE := Mountain.TOP_Y - 3.0
@@ -15,29 +14,24 @@ const BASE := Mountain.TOP_Y - 3.0
 const HILLS_FROM := Vector2(950.0, 1150.0)
 const HILLS := Vector2(24.0, 260.0)
 const RISE := 0.015
-## Grenzgebirge: Breite am Kartenrand (m), Anstieg (m je m), verrauschter Fuss (Versatz m, Strukturgroesse m),
-## Gipfelhoehe (Mitte, Ausschlag, Strukturgroesse m: Massive und Saettel statt Zaun), Grate (Hoehe m,
-## Strukturgroesse m); im Norden schliesst es an das Grenzgebirge der Seitenarme an (Mountain.BORDER*,
-## ueberblendet bis z).
-const BORDER_WIDTH := 220.0
-const BORDER_SLOPE := 1.7
-const BORDER_FOOT := Vector2(90.0, 240.0)
-const BORDER_PEAK := Vector3(620.0, 110.0, 260.0)
-const BORDER_CRESTS := Vector2(40.0, 70.0)
-const BORDER_NORTH := Vector2(860.0, 1150.0)
+## Plateau: abgerundetes Rechteck (Mitte x/z, halbe Ausdehnung, Rundung m), Rand verrauscht (Buchten und
+## Sporne: Versatz m, Strukturgroesse m; dazu feiner Versatz); dahinter faellt der Massiv-Rand ab (m je m)
+## mit Graten (Hoehe m, Strukturgroesse m).
+const PLATEAU_CENTER := Vector2(0, 1875)
+const PLATEAU_HALF := Vector2(880, 1075)
+const PLATEAU_ROUND := 650.0
+const EDGE_BAYS := Vector2(170.0, 520.0)
+const EDGE_WAVE := Vector2(60.0, 180.0)
+const EDGE_SLOPE := 1.5
+const EDGE_CRESTS := Vector2(40.0, 110.0)
 ## Schneegipfel: Spitze (x, Hoehe, z), Radius am Fuss, Profil (Exponent > 1: steiles Horn oben, flacher Fuss),
 ## Grate (Anzahl, Ausschlag), Felszacken (m); Schneegrenze (m).
-const SPIRE := Vector3(560, 880, 2470)
-const SPIRE_FOOT := 400.0
+const SPIRE := Vector3(0, 960, 2150)
+const SPIRE_FOOT := 520.0
 const SPIRE_SHAPE := 2.2
 const SPIRE_RIDGES := Vector2(5.0, 0.22)
 const SPIRE_CRAGS := 14.0
-const SNOW_LINE := 520.0
-## Wueste: Mitte x/z, Radius (Rand verrauscht); Duenen (Hoehe, Wellenlaenge m); am Wasser bleibt es gruen
-## (Sand ab / voll ab Abstand zum Ufer, m).
-const DESERT := Vector3(480, 1330, 380)
-const DUNES := Vector2(10.0, 75.0)
-const OASIS := Vector2(30.0, 110.0)
+const SNOW_LINE := 600.0
 ## Wasserlaeufe: Mittellinie (x, Wasserspiegel, z) von der Quelle abwaerts – Schmelzbach (Gipfel -> See),
 ## Quellfluss (See -> Kante; endet am Anfang des Quellfalls, Mountain.FALLS[0]).
 const STREAMS: Array[PackedVector3Array] = [
@@ -84,57 +78,42 @@ func _ready() -> void:
 static func height(x: float, z: float) -> float:
 	var hills := (_fbm(x, z, HILLS.y, 60) + 0.5) * HILLS.x + (_fbm(x, z, 70.0, 61) + 0.5) * 4.0
 	var h := BASE + (hills + maxf(z - HILLS_FROM.x, 0.0) * RISE) * smoothstep(HILLS_FROM.x, HILLS_FROM.y, z)
-	h += _dunes(x, z) * desert_mask(x, z)
-	h = maxf(maxf(h, _border(x, z)), _spire(x, z))
+	h = maxf(h - _edge_drop(x, z), _spire(x, z))
 	for s in STREAMS:
 		h = _carve(x, z, h, s)
 	return _lake(x, z, h)
 
 
-## Grenzgebirge an Seiten und Suedrand (Hoehe; im Inneren BASE).
-static func _border(x: float, z: float) -> float:
-	var north := smoothstep(BORDER_NORTH.x, BORDER_NORTH.y, z)
-	var start := lerpf(Mountain.BORDER_SIDE, Peninsula.MAP.end.x - BORDER_WIDTH, north)
-	var over := maxf(absf(x) - start, z - Peninsula.MAP.end.y + BORDER_WIDTH) + _fbm(x, z, BORDER_FOOT.y, 62) * BORDER_FOOT.x * 2.0
-	if over <= 0.0:
-		return BASE
-	var peak := lerpf(Mountain.BORDER.y, BORDER_PEAK.x, north) + _fbm(x, z, BORDER_PEAK.z, 63) * BORDER_PEAK.y * 2.0
-	var crests := (0.5 - absf(_fbm(x, z, BORDER_CRESTS.y, 73))) * BORDER_CRESTS.x * smoothstep(0.0, 120.0, over)
-	return BASE + minf(over * BORDER_SLOPE, peak - BASE) + crests
+## Abfall hinter dem Plateau-Rand (m, 0 auf dem Plateau): steil, mit Graten.
+static func _edge_drop(x: float, z: float) -> float:
+	var out := outside_plateau(x, z)
+	if out <= 0.0:
+		return 0.0
+	var crests := (0.5 - absf(_fbm(x, z, EDGE_CRESTS.y, 73))) * EDGE_CRESTS.x * smoothstep(0.0, 80.0, out)
+	return out * EDGE_SLOPE - crests
+
+
+## Abstand hinter dem Plateau-Rand (m, < 0 auf dem Plateau). Nur die Ecken im Sueden (zum Meer hin) sind
+## gerundet; im Norden bleibt das Plateau eckig, dort traegt es den Felsrand der Steilwand.
+static func outside_plateau(x: float, z: float) -> float:
+	var q := (Vector2(x, z) - PLATEAU_CENTER).abs() - PLATEAU_HALF + Vector2.ONE * PLATEAU_ROUND
+	var d := q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - PLATEAU_ROUND
+	if z < PLATEAU_CENTER.y:
+		d = maxf(absf(x - PLATEAU_CENTER.x) - PLATEAU_HALF.x, PLATEAU_CENTER.y - PLATEAU_HALF.y - z)
+	# Am Suedrand (unter dem Felsrand, Klamm des Quellfalls) bleibt die Kante ruhig.
+	var k := smoothstep(HILLS_FROM.x, HILLS_FROM.y + 150.0, z)
+	return d + (_fbm(x, z, EDGE_BAYS.y, 63) * EDGE_BAYS.x + _fbm(x, z, EDGE_WAVE.y, 62) * EDGE_WAVE.x) * k
 
 
 ## Schneegipfel: spitzer Kegel mit Graten und Zacken (ausserhalb -INF).
 static func _spire(x: float, z: float) -> float:
 	var q := Vector2(x - SPIRE.x, z - SPIRE.z)
-	var ridges := 1.0 + SPIRE_RIDGES.y * sin(q.angle() * SPIRE_RIDGES.x + _fbm(x, z, 60.0, 64) * 3.0)
+	var ridges := 1.0 + SPIRE_RIDGES.y * sin(q.angle() * SPIRE_RIDGES.x + _fbm(x, z, 200.0, 64) * 2.0)
 	var t := q.length() / (SPIRE_FOOT * ridges)
 	if t >= 1.0:
 		return -INF
 	var rise := pow(1.0 - t, SPIRE_SHAPE)
 	return BASE + (SPIRE.y - BASE) * rise - absf(_fbm(x, z, 30.0, 65)) * SPIRE_CRAGS * rise
-
-
-## Freier Waldboden: kein Wasser, keine Wueste, nicht am Grenzgebirge oder Gipfel (Mammutwald).
-static func open_ground(x: float, z: float) -> bool:
-	return wet(x, z) < 0.05 and desert_mask(x, z) < 0.05 and _border(x, z) < BASE + 4.0 and _spire(x, z) < BASE
-
-
-## Wueste 0..1 (Mitte = 1): Duenen im Gelaende, Sand im terrain-Shader; am Wasser gruen (Oase).
-static func desert_mask(x: float, z: float) -> float:
-	var d := Vector2(x - DESERT.x, z - DESERT.y).length() + _fbm(x, z, 200.0, 66) * 220.0
-	var m := 1.0 - smoothstep(DESERT.z * 0.35, DESERT.z, d)
-	if m <= 0.0:
-		return 0.0
-	var water := Vector2(x - LAKE.x, z - LAKE.y).length() - LAKE.z
-	for s in STREAMS:
-		water = minf(water, _stream_at(x, z, s).x)
-	return m * smoothstep(OASIS.x, OASIS.y, water)
-
-
-## Duenen: lange, schraeg liegende Kaemme, verbogen und unterbrochen vom Rauschen.
-static func _dunes(x: float, z: float) -> float:
-	var u := (x * 0.8 + z * 0.6) / DUNES.y + _fbm(x, z, 220.0, 67) * 1.5
-	return pow(sin(u * PI), 2.0) * DUNES.x + _fbm(x, z, 60.0, 68) * 2.0
 
 
 ## Nasses Ufer an Baechen und See (0..1, fuers Faerben).

@@ -3,9 +3,9 @@ extends SceneTree
 ## einmal an fester Weltposition (bleiben beim Zonen-Streaming unveraendert), Kathedrale am Wandfuss mit
 ## Portal zur Landzunge, Wand im Boden verankert, Fels ueber dem Dach (Nische), Zapfen in Hakenreichweite,
 ## Seitenfenster zum Durchschwingen, Aufstieg ueber das Felsband aufs begehbare Hochland mit Horst,
-## Steilwand als Kartenrand (Westen, Sueden, Osten), Simse mit Kristalladern, das weite Hochland dahinter
-## (Mammutwald als Haken-Bahn, Duenen, Schneegipfel ueber dem Grenzgebirge, Hochsee mit Baechen, Quellfall
-## mit Becken), kein Fels in Lagern und Fusswegen, keine
+## Steilwand als Rand des Festlands (Westen, Sueden, Osten), Simse mit Kristalladern, das Hochplateau dahinter
+## (Schneegipfel, Hochsee mit Baechen, Quellfall mit Becken), ringsum das Tiefland der Insel (Mammutwald als
+## Haken-Bahn, Duenen, Fluesse mit Wasserfaellen, Seen), kein Fels in Lagern und Fusswegen, keine
 ## Kasten-Raeume/Ladetore, offene Sicht auf die Landmarken,
 ## Zonen-Graph + Anker, begehbare Uebergaenge, Zonenwechsel ohne Wartezeit (<= 200 ms, Aufbau je Zone im
 ## Budget), Hysterese, Bann (Rueckstoss + Freischaltung), Rettung aus dem Meer, Tiere auf dem Boden.
@@ -34,10 +34,13 @@ const PLATEAU_GRID := Vector2(10.0, 2)
 const EDGE_FROM := Vector3(300, 150, 500)
 const EDGE_STEP := 10.0
 ## Rundgang (Zonen in Lauf-Reihenfolge).
-const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"north", &"meadows", &"grove",
+const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"north", &"meadows", &"lake",
 		&"meadows", &"north", &"arc", &"forest", &"forecourt", &"causeway", &"river", &"descent", &"hq"]
-## Hochland: Mindestflaeche (km^2, ueber der Felskante, ohne Grenzgebirge) und Probenabstand (m).
+## Hochland: Mindestflaeche (km^2, ueber der Felskante, ohne Gipfel) und Probenabstand (m).
 const HIGHLAND_KM2 := 2.0
+## Zonen hoechstens; Tiefland: Blick zum Gipfel endet hoechstens so weit (m) vor dem Massiv-Rand.
+const MAX_ZONES := 26
+const MASSIF_SEEN := 150.0
 const AREA_STEP := 25.0
 
 var _fails := 0
@@ -261,8 +264,8 @@ func _sphere_free(p: Vector3, radius: float) -> bool:
 	return g.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
-## Hochland: weite Flaeche ueber der Felskante, Mammutwald als Haken-Bahn, Duenen, Schneegipfel ueber dem
-## Grenzgebirge, Baeche + See, Quellfall frei in seiner Klamm mit Becken darunter.
+## Hochland: weite Flaeche ueber der Felskante, Schneegipfel, Baeche + See, Quellfall frei in seiner Klamm
+## mit Becken darunter; Tiefland: Mammutwald als Haken-Bahn, Duenen, Fluesse mit Faellen, Seen.
 func _test_landscape() -> void:
 	print("Hochland")
 	var cells := 0
@@ -287,8 +290,9 @@ func _test_landscape() -> void:
 		far = maxf(far, nearest)
 		var top := _ray(t + Vector3.UP * 300.0, t)
 		tall += int(not top.is_empty() and top.position.y - t.y > MammothGrove.TREE_H.x * 0.85)
-	_check(trees.size() >= 30 and tall == trees.size() and trees.all(func(t: Vector3) -> bool: return t.z > Peninsula.RAMP.y),
-			"Mammutwald auf dem Hochland: %d Riesenbaeume, alle ueber %.0f m hoch" % [trees.size(), MammothGrove.TREE_H.x * 0.85])
+	_check(trees.size() >= 30 and tall == trees.size()
+			and trees.all(func(t: Vector3) -> bool: return Highland.outside_plateau(t.x, t.z) > 0.0),
+			"Mammutwald im Tiefland: %d Riesenbaeume, alle ueber %.0f m hoch" % [trees.size(), MammothGrove.TREE_H.x * 0.85])
 	_check(far <= g.grapple_range and trees.all(func(t: Vector3) -> bool: return t.y + MammothGrove.TREE_H.y < Peninsula.CEILING),
 			"Mammutwald: naechster Nachbar hoechstens %.0f m entfernt, Kronen unter der Decke (Haken-Bahn)" % far)
 	var dunes := wm.anchor_point(&"dunes")
@@ -298,18 +302,24 @@ func _test_landscape() -> void:
 		var h := pen.height_at(dunes.x + i * 4.0 - 60.0, dunes.z)
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
-	_check(Highland.desert_mask(dunes.x, dunes.z) > 0.9 and hi - lo > 5.0 and dunes.y > Mountain.TOP_Y - 10.0,
-			"Glutduenen auf dem Hochland: Wueste mit Duenen (%.1f m Hub)" % (hi - lo))
+	_check(Island.desert_mask(dunes.x, dunes.z) > 0.9 and hi - lo > 5.0 and Highland.outside_plateau(dunes.x, dunes.z) > 0.0,
+			"Glutduenen im Tiefland: Wueste mit Duenen (%.1f m Hub)" % (hi - lo))
 	var peak := Highland.SPIRE
-	var top_border := Highland.BORDER_PEAK.x + Highland.BORDER_PEAK.y + Highland.BORDER_CRESTS.x
-	_check(pen.height_at(peak.x, peak.z) > top_border + 60.0 and wm.zone_at(peak) == &"peak",
-			"Schneegipfel ragt %.0f m hoch ueber das Grenzgebirge (bis %.0f m)" % [pen.height_at(peak.x, peak.z), top_border])
+	_check(pen.height_at(peak.x, peak.z) > Highland.BASE + 500.0 and wm.zone_at(peak) == &"peak",
+			"Schneegipfel ragt %.0f m hoch ueber das Plateau (%.0f m)" % [pen.height_at(peak.x, peak.z), Highland.BASE])
 	_check(Highland.SNOW_LINE > Highland.BASE + 150.0 and Highland.SNOW_LINE < Peninsula.CEILING,
 			"Schnee nur oben am Gipfel (ab %.0f m, erreichbar unter der Decke)" % Highland.SNOW_LINE)
 	var lake := Highland.LAKE
 	_check(pen.height_at(lake.x, lake.y) < lake.w - 2.0 and pen.get_node("Highland/Lake").position.y == lake.w
 			and pen.has_node("Highland/Stream0") and pen.has_node("Highland/Stream1"),
 			"Hochsee mit Schmelzbach und Quellfluss")
+	var island := pen.get_node("Island")
+	var falls := range(Island.UPPER.size()).all(func(i: int) -> bool: return island.has_node("River%dFall" % i))
+	var lakes := range(Island.BASINS.size()).all(func(i: int) -> bool:
+			var b: Vector4 = Island.BASINS[i]
+			return island.has_node("Lake%d" % i) and pen.height_at(b.x, b.y) < b.w - 2.0)
+	_check(falls and lakes, "Tiefland: %d Fluesse mit Wasserfall vom Massiv, %d Seen in Kesseln"
+			% [Island.UPPER.size(), Island.BASINS.size()])
 	var mouth: Vector3 = Highland.STREAMS[1][-1]
 	_check(mouth.is_equal_approx(Mountain.FALLS[0][0]), "Quellfluss muendet in die Klamm des Quellfalls")
 	for i in Mountain.FALLS.size():
@@ -341,7 +351,7 @@ func _test_no_box_rooms() -> void:
 func _test_graph() -> void:
 	print("Zonen-Graph")
 	var ids := wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id)
-	_check(ids.size() >= 8 and ids.size() <= 20, "%d benannte Zonen (nicht mehr als sinnvoll)" % ids.size())
+	_check(ids.size() >= 8 and ids.size() <= MAX_ZONES, "%d benannte Zonen (nicht mehr als sinnvoll)" % ids.size())
 	for id: StringName in ids:
 		_check(wm.zone_at(wm.anchor_point(id)) == id, "%s: Anker liegt in der eigenen Zone" % id)
 		_check(not wm.map.find_path(&"hq", id).is_empty(), "%s vom HQ erreichbar" % id)
@@ -350,7 +360,7 @@ func _test_graph() -> void:
 			var a := wm.anchor_point(s.id)
 			var flat := absf(wm.ground_point(a + Vector3(8, 0, 0)).y - a.y) + absf(wm.ground_point(a + Vector3(0, 0, 8)).y - a.y)
 			_check(flat < 0.5 and a.y > Peninsula.SEA_LEVEL, "%s: Lager auf ebenem, trockenem Bauplatz" % s.id)
-	_check(wm.zone_at(Vector3(-2000, 150, 0)) == &"", "ausserhalb der Landzunge (Prolog) keine Zone")
+	_check(wm.zone_at(Vector3(-3600, 150, 0)) == &"", "ausserhalb der Landzunge (Prolog) keine Zone")
 
 
 ## Zu Fuss: Gelaende zwischen den Ankern ohne Steilwand und ohne tiefes Wasser.
@@ -390,8 +400,11 @@ func _test_sight_lines() -> void:
 			continue  # im Gewoelbe bzw. am Strand unter der Steilkueste (das Plateau verdeckt die Wand)
 		var eye := wm.spawn_point(s.id) + Vector3.UP * 1.5
 		if s.anchor.y > Peninsula.RAMP.y:
+			# Plateau: der Schneegipfel; Tiefland: das Massiv (der Blick zum Gipfel endet erst an dessen Rand).
 			var spire := _ray(eye, peak + Vector3.UP * 2.0, _bodies())
-			_check(spire.is_empty() or spire.position.distance_to(peak) < 150.0, "%s: Schneegipfel sichtbar" % s.id)
+			var massif: bool = spire.is_empty() or spire.position.distance_to(peak) < 150.0 \
+					or Highland.outside_plateau(spire.position.x, spire.position.z) < MASSIF_SEEN
+			_check(massif, "%s: Massiv bzw. Schneegipfel sichtbar" % s.id)
 			continue
 		var hit := _ray(eye, summit, _bodies())
 		var seen := hit.is_empty() or _owner_of(hit.collider) != null

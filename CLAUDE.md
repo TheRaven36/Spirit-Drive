@@ -45,15 +45,20 @@ scripts/
                             Hitze-Stufen (HP), Kaelte-Stufen (movement_factor -> Lauf-Tempo + Winde)
   guardian_progress.gd      Besitz/Fortschritt (Material, Rucksack, Truhe, Ausruestung, Upgrades); Daten:
                             Material-Kategorien, Kraut-Wirkungen, Alchemie-Rezepte, Waffen-Pfade (Tempo/Wucht)
-  world/                    Peninsula (statische Landzunge: gebackene Hoehenkarte (R Hoehe, G nass, B Wueste) +
-                            HeightMapShape3D, Plateau (Zuflucht mit Graben), Hals, Festland mit Kathedral-Bauplatz am Wandfuss,
+  world/                    Peninsula (statische Landzunge + ganze Insel: gebackene Hoehenkarte (RF Hoehe) + Masken
+                            (RG8: nass, Wueste) in 8x8 Kacheln mit 2 LOD-Gittern, HeightMapShape3D, Plateau (Zuflucht mit
+                            Graben), Hals, Festland mit Kathedral-Bauplatz am Wandfuss,
                             Steilkueste mit Rinnen/Zacken + Felsbrocken, Osthang, maeandernder Fluss in flacher Mulde,
-                            Becken + Wasserfall-Baender, Graben ums HQ, Rechteck MAP bis ins Hochland (verdeckte Rampe
+                            Becken + Wasserfall-Baender, Graben ums HQ, Rechteck MAP ueber die ganze Insel (verdeckte Rampe
                             im Fels), Meer, Decke; height_at/ground_point),
-                            Highland (Hochland hinter der Steilwand, ~2 km^2: Huegel, Grenzgebirge, Glutduenen (B-Kanal),
-                            spitzer Schneegipfel (Schnee per snow_peak im terrain-Shader), Schmelzbach -> Hochsee ->
-                            Quellfluss -> Quellfall; Formen zum Backen + Wasser-Optik),
-                            MammothGrove (Mammutwald im Westen des Hochlands: Riesenbaeume so hoch wie die Kathedrale,
+                            Island (die runde Insel ~4x4 km um das Massiv: Tiefland mit Biom-Sektoren – Prielsumpf,
+                            Glutduenen + Tafelberge, Seenplatte (Kessel), Mammutwald, Kratersteppe, Wurzelschluchten –,
+                            Buchten neben der Landzunge, drei Fluesse vom Massiv mit Wasserfall ueber den Rand,
+                            Bauplatz des Suedlagers; Formen zum Backen + Wasser-Optik),
+                            Highland (Massiv in der Mitte der Insel: Hochplateau hinter der Steilwand mit Buchten/Spornen
+                            am steil abfallenden Rand, spitzer Schneegipfel (Schnee per snow_peak im terrain-Shader),
+                            Schmelzbach -> Hochsee -> Quellfluss -> Quellfall; Formen zum Backen + Wasser-Optik),
+                            MammothGrove (Mammutwald im Tiefland westlich des Massivs: Riesenbaeume so hoch wie die Kathedrale,
                             4-5 Aeste mit Laubballen, Haken-Bahn ohne Einzelgaenger; MultiMesh je Form + ein Body),
                             Cathedral (gotische Ruine in der Felsnische der Steilwand, Portal nach Norden: Buendelpfeiler,
                             Spitzboegen aus Kreisboegen,
@@ -64,7 +69,7 @@ scripts/
                             Felsrand + Koerpern, Nische fuer die Kathedrale, Felsstirn mit Zapfen ueber dem Dach,
                             2 Seitenfenster, Felsband als Rampe hinauf, Simse an den Seitenwaenden (Haken-Route,
                             Kristalladern), flacher Felsrand mit Horst (sinkt dahinter unters Hochland), Grenzgebirge
-                            an den Seitenarmen, Klammen fuer zwei Wasserfaelle;
+                            an den Seitenarmen (fallen aussen und am Nordende zum Tiefland ab), Klammen fuer zwei Wasserfaelle;
                             offline per Surface Nets gebacken, Trimesh-Kollision, solid(), floor_at(x, z, ground)),
                             OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh, Surface Nets), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Expeditionslager), ZoneProps (Baeume/Felsen/Saeulenstuempfe/Sandsteinnadeln je Zone
@@ -107,7 +112,7 @@ scripts/
   training_dummy.gd         Trainings-Ziel
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
-data/world/                 cathedral_world.tres (18 Zonen: Landzunge, Festland, Hochland + Uebergaenge), hardcore_contrast_map.tres (Platzhalter)
+data/world/                 cathedral_world.tres (24 Zonen: Landzunge, Festland, Massiv, Tiefland der Insel + Uebergaenge), hardcore_contrast_map.tres (Platzhalter)
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger inkl. Riesenlibelle, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/build_peninsula.gd)
@@ -127,7 +132,8 @@ tests/spirit_system_test.gd   Spirit-System + Minimal-HUD (Exit-Code 0 = ok)
 tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befehl (Exit-Code 0 = ok)
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/world_test.gd           Landzunge: Kathedrale + Steilwand genau einmal fest, verankert, Portal nach Norden,
-                            Hochland (Flaeche, Mammutwald, Duenen, Schneegipfel, Hochsee + Baeche), Wasserfaelle,
+                            Hochland (Flaeche, Schneegipfel, Hochsee + Baeche), Tiefland (Mammutwald, Duenen, Fluesse
+                            mit Faellen, Seen), Wasserfaelle,
                             Felsnische/Zapfen/Tunnel, Aufstieg ueber das Felsband, ebenes Hochland, Horst, Kartenrand,
                             Simse + Kristalladern, kein Fels in
                             Spawns/Fusswegen, keine Kasten-Raeume,

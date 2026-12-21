@@ -168,8 +168,8 @@ script = ExtResource("2_sector")
 id = &"dunes"
 display_name = "Glutduenen"
 region = 6
-anchor = Vector2(480, 1330)
-radius = 220.0
+anchor = Vector2(1150, 2150)
+radius = 240.0
 temperature_offset = 6.0
 tags = PackedStringArray("dunes", "resource_spot", "anomaly_spot")
 
@@ -187,8 +187,8 @@ script = ExtResource("2_sector")
 id = &"grove"
 display_name = "Mammutwald"
 region = 3
-anchor = Vector2(-400, 1420)
-radius = 220.0
+anchor = Vector2(-1150, 2750)
+radius = 260.0
 tags = PackedStringArray("forest", "hidden_adds", "sleep_spot")
 
 [sub_resource type="Resource" id="Z_lake"]
@@ -215,10 +215,74 @@ script = ExtResource("2_sector")
 id = &"warte"
 display_name = "Alte Warte"
 region = 5
-anchor = Vector2(-380, 2250)
+anchor = Vector2(-650, 2300)
 radius = 180.0
 temperature_offset = -4.0
 tags = PackedStringArray("ruins", "rock", "anomaly_spot")
+
+[sub_resource type="Resource" id="Z_swamp"]
+script = ExtResource("2_sector")
+id = &"swamp"
+display_name = "Prielsumpf"
+region = 4
+anchor = Vector2(1150, 1000)
+radius = 260.0
+tags = PackedStringArray("swamp", "river", "feeding_spot")
+
+[sub_resource type="Resource" id="Z_mesas"]
+script = ExtResource("2_sector")
+id = &"mesas"
+display_name = "Tafelberge"
+region = 6
+anchor = Vector2(1680, 2400)
+radius = 220.0
+temperature_offset = 4.0
+tags = PackedStringArray("dunes", "rock", "resource_spot")
+
+[sub_resource type="Resource" id="Z_lakes"]
+script = ExtResource("2_sector")
+id = &"lakes"
+display_name = "Seenplatte"
+region = 4
+anchor = Vector2(150, 3450)
+radius = 260.0
+tags = PackedStringArray("river", "swamp", "feeding_spot")
+
+[sub_resource type="Resource" id="Z_southcamp"]
+script = ExtResource("2_sector")
+id = &"southcamp"
+display_name = "Suedlager"
+region = 3
+anchor = Vector2(-400, 3650)
+radius = 120.0
+camp = 3
+camp_start_state = 0
+camp_unlock_quest = &"deliver_hide"
+camp_build_cost = {
+"gold": 250
+}
+camp_upgrade_cost = {
+"gold": 500
+}
+tags = PackedStringArray("meadow", "sleep_spot")
+
+[sub_resource type="Resource" id="Z_steppe"]
+script = ExtResource("2_sector")
+id = &"steppe"
+display_name = "Kratersteppe"
+region = 3
+anchor = Vector2(-1150, 2050)
+radius = 260.0
+tags = PackedStringArray("meadow", "rock", "anomaly_spot")
+
+[sub_resource type="Resource" id="Z_roots"]
+script = ExtResource("2_sector")
+id = &"roots"
+display_name = "Wurzelschluchten"
+region = 3
+anchor = Vector2(-1100, 1000)
+radius = 220.0
+tags = PackedStringArray("forest", "hidden_adds", "sleep_spot")
 
 [sub_resource type="Resource" id="L_1"]
 script = ExtResource("3_link")
@@ -313,7 +377,7 @@ kind = 1
 [sub_resource type="Resource" id="L_16"]
 script = ExtResource("3_link")
 from_sector = &"eastwall"
-to_sector = &"dunes"
+to_sector = &"swamp"
 kind = 4
 
 [sub_resource type="Resource" id="L_17"]
@@ -325,12 +389,12 @@ kind = 1
 [sub_resource type="Resource" id="L_18"]
 script = ExtResource("3_link")
 from_sector = &"meadows"
-to_sector = &"grove"
-kind = 1
+to_sector = &"swamp"
+kind = 4
 
 [sub_resource type="Resource" id="L_19"]
 script = ExtResource("3_link")
-from_sector = &"meadows"
+from_sector = &"swamp"
 to_sector = &"dunes"
 kind = 1
 
@@ -342,15 +406,15 @@ kind = 3
 
 [sub_resource type="Resource" id="L_21"]
 script = ExtResource("3_link")
-from_sector = &"grove"
-to_sector = &"lake"
+from_sector = &"dunes"
+to_sector = &"mesas"
 kind = 1
 
 [sub_resource type="Resource" id="L_22"]
 script = ExtResource("3_link")
 from_sector = &"grove"
 to_sector = &"warte"
-kind = 1
+kind = 4
 
 [sub_resource type="Resource" id="L_23"]
 script = ExtResource("3_link")
@@ -362,18 +426,66 @@ kind = 1
 script = ExtResource("3_link")
 from_sector = &"lake"
 to_sector = &"peak"
-kind = 1
+kind = 4
 
 [sub_resource type="Resource" id="L_25"]
 script = ExtResource("3_link")
 from_sector = &"dunes"
 to_sector = &"peak"
+kind = 4
+
+[sub_resource type="Resource" id="L_26"]
+script = ExtResource("3_link")
+from_sector = &"mesas"
+to_sector = &"lakes"
 kind = 1
+
+[sub_resource type="Resource" id="L_27"]
+script = ExtResource("3_link")
+from_sector = &"lakes"
+to_sector = &"peak"
+kind = 4
+
+[sub_resource type="Resource" id="L_28"]
+script = ExtResource("3_link")
+from_sector = &"lakes"
+to_sector = &"southcamp"
+kind = 1
+
+[sub_resource type="Resource" id="L_29"]
+script = ExtResource("3_link")
+from_sector = &"southcamp"
+to_sector = &"grove"
+kind = 1
+
+[sub_resource type="Resource" id="L_30"]
+script = ExtResource("3_link")
+from_sector = &"grove"
+to_sector = &"steppe"
+kind = 1
+
+[sub_resource type="Resource" id="L_31"]
+script = ExtResource("3_link")
+from_sector = &"steppe"
+to_sector = &"lake"
+kind = 4
+
+[sub_resource type="Resource" id="L_32"]
+script = ExtResource("3_link")
+from_sector = &"steppe"
+to_sector = &"roots"
+kind = 1
+
+[sub_resource type="Resource" id="L_33"]
+script = ExtResource("3_link")
+from_sector = &"roots"
+to_sector = &"arc"
+kind = 4
 
 [resource]
 script = ExtResource("1_map")
 map_id = &"cathedral_peninsula"
 display_name = "Kathedralen-Landzunge"
 start_sector = &"hq"
-sectors = Array[ExtResource("2_sector")]([SubResource("Z_hq"), SubResource("Z_forest"), SubResource("Z_causeway"), SubResource("Z_forecourt"), SubResource("Z_nave"), SubResource("Z_arc"), SubResource("Z_north"), SubResource("Z_descent"), SubResource("Z_river"), SubResource("Z_estuary"), SubResource("Z_coast"), SubResource("Z_eastwall"), SubResource("Z_dunes"), SubResource("Z_meadows"), SubResource("Z_grove"), SubResource("Z_lake"), SubResource("Z_peak"), SubResource("Z_warte")])
-links = Array[ExtResource("3_link")]([SubResource("L_1"), SubResource("L_2"), SubResource("L_3"), SubResource("L_4"), SubResource("L_5"), SubResource("L_6"), SubResource("L_7"), SubResource("L_8"), SubResource("L_9"), SubResource("L_10"), SubResource("L_11"), SubResource("L_12"), SubResource("L_13"), SubResource("L_14"), SubResource("L_15"), SubResource("L_16"), SubResource("L_17"), SubResource("L_18"), SubResource("L_19"), SubResource("L_20"), SubResource("L_21"), SubResource("L_22"), SubResource("L_23"), SubResource("L_24"), SubResource("L_25")])
+sectors = Array[ExtResource("2_sector")]([SubResource("Z_hq"), SubResource("Z_forest"), SubResource("Z_causeway"), SubResource("Z_forecourt"), SubResource("Z_nave"), SubResource("Z_arc"), SubResource("Z_north"), SubResource("Z_descent"), SubResource("Z_river"), SubResource("Z_estuary"), SubResource("Z_coast"), SubResource("Z_eastwall"), SubResource("Z_dunes"), SubResource("Z_meadows"), SubResource("Z_grove"), SubResource("Z_lake"), SubResource("Z_peak"), SubResource("Z_warte"), SubResource("Z_swamp"), SubResource("Z_mesas"), SubResource("Z_lakes"), SubResource("Z_southcamp"), SubResource("Z_steppe"), SubResource("Z_roots")])
+links = Array[ExtResource("3_link")]([SubResource("L_1"), SubResource("L_2"), SubResource("L_3"), SubResource("L_4"), SubResource("L_5"), SubResource("L_6"), SubResource("L_7"), SubResource("L_8"), SubResource("L_9"), SubResource("L_10"), SubResource("L_11"), SubResource("L_12"), SubResource("L_13"), SubResource("L_14"), SubResource("L_15"), SubResource("L_16"), SubResource("L_17"), SubResource("L_18"), SubResource("L_19"), SubResource("L_20"), SubResource("L_21"), SubResource("L_22"), SubResource("L_23"), SubResource("L_24"), SubResource("L_25"), SubResource("L_26"), SubResource("L_27"), SubResource("L_28"), SubResource("L_29"), SubResource("L_30"), SubResource("L_31"), SubResource("L_32"), SubResource("L_33")])

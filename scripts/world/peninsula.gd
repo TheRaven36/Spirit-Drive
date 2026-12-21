@@ -9,12 +9,13 @@ extends Node3D
 ## Alles hat EINE feste Weltposition (CATHEDRAL_SITE, Mountain): Richtung, Abstand und Perspektive zu
 ## Kathedrale und Steilwand sind von ueberall dieselben – sie sind immer da (keine Kulissen pro Areal).
 ##
-## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd nach HEIGHT_PATH
-##   gebacken (RES Texel ueber MAP; R = Hoehe, G = nass (Ufer/Graben/Becken), B = Wueste – fuers Faerben).
+## Terrain: height_field() (analytisch, Rauschen) wird von tools/build_peninsula.gd gebacken (RES Texel
+##   ueber MAP = die ganze Insel): HEIGHT_PATH = Hoehe, MASK_PATH = R nass (Ufer/Graben/Becken), G Wueste
+##   (fuers Faerben). Ausserhalb des alten Nordens (NORTH) und hinter der Steilwand formt Island die Insel.
 ##   Zwischen Festland und Hochland steigt das Feld verdeckt im Fels der Steilwand an (RAMP). Zur Laufzeit:
-##   ein Mesh (ein Vertex je Texel) hebt der terrain-Shader auf
-##   die Hoehen an (kein CPU-Mesh-Bau), Kollision = HeightMapShape3D aus demselben Bild -> Start ohne
-##   Rechenlast, Sicht und Physik deckungsgleich, Monster haben ueberall Boden.
+##   Kacheln (TILES) teilen sich zwei Gitter-Meshes (nah fein, fern grob per visibility_range); der
+##   terrain-Shader hebt sie auf die Hoehen an (kein CPU-Mesh-Bau), Kollision = HeightMapShape3D aus
+##   demselben Bild -> Start ohne Rechenlast, Sicht und Physik deckungsgleich, Monster haben ueberall Boden.
 ## Wasser (nur Optik, water-Shader): Meer als riesige Flaeche auf SEA_LEVEL, Fluss als Band entlang
 ##   RIVER_* mit weich ausgeblendeten Seiten – die Uferlinie formt das Gelaende (Mulde statt Rinne),
 ##   der Fluss maeandert und wechselt die Breite (steiles Stueck = Wasserfall, schaeumt).
@@ -25,22 +26,29 @@ extends Node3D
 ## Grenzen: oben eine unsichtbare Ebene (WorldBoundaryShape3D auf BoxCluster.BOUNDARY_LAYER); Meer und
 ##   die Steilwand mit Grenzgebirge (Mountain) begrenzen seitlich (Rettung bei tiefem Wasser/zu weit draussen: WorldMapManager).
 
-## Gelaende-Rechteck (x, z, Breite, Tiefe): Landzunge, Festland, Hochland bis ans Grenzgebirge im Sueden;
+## Gelaende-Rechteck (x, z, Breite, Tiefe): die ganze Insel samt Meeresgrund bis hinter den Waechter-Ring;
 ## Texel je Achse (Abstand STEP m).
-const MAP := Rect2(-800, -800, 1600, 3600)
-const RES := Vector2i(513, 1153)
-const STEP := 3.125
+const MAP := Rect2(-2448, -704, 4896, 5152)
+const RES := Vector2i(1225, 1289)
+const STEP := 4.0
+## Alter Norden (Landzunge, Flusstal, Festland bis zur Rampe): dort formt dieses Skript das Gelaende.
+const NORTH := Rect2(-800, -800, 1600, 1612)
+## Kacheln je Achse; Gitterabstand nah/fern (m) und Umschalt-Abstand (m, Kamera -> Kachel-Mitte).
+const TILES := Vector2i(8, 8)
+const LOD_STEP := Vector2(4.0, 16.0)
+const LOD_RANGE := 1100.0
 ## Verdeckter Anstieg im Fels der Steilwand (z von/bis): hinter der Nische, vor dem Felsrand.
 const RAMP := Vector2(812.0, 842.0)
 const HEIGHT_PATH := "res://assets/world/peninsula_height.res"
+const MASK_PATH := "res://assets/world/peninsula_mask.res"
 const SEA_LEVEL := 0.0
 const SEA_FLOOR := -30.0
 const PLATEAU := 72.0
 ## So hoch ueber dem Gelaende wird geprueft, ob der Berg es bedeckt (m).
 const COVER_PROBE := 2.0
 const MAINLAND := 42.0
-## Obergrenze fuer Flug und Schwung (unsichtbare Decke): ueber den Mammutbaeumen, unter dem Grenzgebirge.
-const CEILING := 560.0
+## Obergrenze fuer Flug und Schwung (unsichtbare Decke): ueber dem Schneegipfel und der Himmelsinsel.
+const CEILING := 1500.0
 ## Plateau-Kanten (x West/Ost) je z (Norden = -z): dazwischen das Plateau, westlich Steilklippe,
 ## oestlich der lange Hang zum Fluss; Abstand der Plateau-Spitze im Norden zum Strand.
 const EDGE_Z: PackedFloat32Array = [-430, -380, -300, 60, 180, 380, 420]
@@ -89,6 +97,8 @@ const RIVER_FOAM := 0.08
 ## Muendungssumpf (Mitte x/z, Radius), Festlandkante (z).
 const MARSH := Vector3(380, -300, 140)
 const MAINLAND_EDGE := 400.0
+## Nordwaerts dieses Abstands vor der Festlandkante (m) darf das Tiefland der Insel den Norden fuellen.
+const FJORD_GAP := 20.0
 ## Ebene Bauplaetze (Kapsel a -> b, Radius, Hoehe; < 0 = Gelaendehoehe der Mitte): Vorhof, Kathedrale mit
 ## Nische (Rand im Fels der Steilwand), Zuflucht auf der Landzunge, Aussenlager (Wald, Felsband, Muendung).
 const FLATS := [
@@ -135,11 +145,9 @@ var _heights := PackedFloat32Array()
 
 
 func _ready() -> void:
-	var img := load(HEIGHT_PATH) as Image
-	var heights := img.duplicate() as Image
-	heights.convert(Image.FORMAT_RF)  # nur R: Kollision + height_at
+	var heights := load(HEIGHT_PATH) as Image
 	_heights = heights.get_data().to_float32_array()
-	_build_terrain(img, heights)
+	_build_terrain(heights, load(MASK_PATH) as Image)
 	_build_bounds()
 	add_child(_water("Sea", _plane(Vector2.ONE * SEA_SIZE), Vector2.ONE * SEA_SIZE, Vector2.ZERO))
 	_build_river()
@@ -156,6 +164,9 @@ func _ready() -> void:
 	var highland := Highland.new()
 	highland.name = "Highland"
 	add_child(highland)
+	var island := Island.new()
+	island.name = "Island"
+	add_child(island)
 	var grove := MammothGrove.new()
 	grove.name = "MammothGrove"
 	add_child(grove)
@@ -190,32 +201,41 @@ func ground_point(p: Vector3) -> Vector3:
 	return Vector3(p.x, y, p.z)
 
 
-## Analytische Hoehe (nur zum Backen): Landzunge, Flusstal, Festland, Flussrinne, Bauplaetze; hinter der
-## Rampe im Fels das Hochland.
+## Analytische Hoehe (nur zum Backen): im alten Norden Landzunge, Flusstal, Festland, Flussrinne,
+## Bauplaetze (neben der Landzunge und nordwaerts des Festlands auch Tiefland der Insel); hinter der Rampe
+## im Fels und ueberall sonst die Insel (Massiv + Tiefland).
 static func height_field(x: float, z: float) -> float:
-	if z >= RAMP.y:
-		return Highland.height(x, z)
+	if z >= RAMP.y or not NORTH.has_point(Vector2(x, z)):
+		return Island.height(x, z)
 	var low := _pools(x, z, _ditch(x, z, _flatten(x, z, _carve_river(x, z, _raw(x, z)))))
+	if z < MAINLAND_EDGE - FJORD_GAP:
+		low = maxf(low, Island.lowland(x, z))  # Tiefland neben den Buchten
 	if z <= RAMP.x:
 		return low
-	return lerpf(low, Highland.height(x, z), smoothstep(RAMP.x, RAMP.y, z))
+	return lerpf(low, Island.height(x, z), smoothstep(RAMP.x, RAMP.y, z))
 
 
 static func _raw(x: float, z: float) -> float:
 	return maxf(maxf(_peninsula(x, z), _valley(x, z)), _mainland(x, z))
 
 
-static func bake_image() -> Image:
-	var img := Image.create_empty(RES.x, RES.y, false, Image.FORMAT_RGBF)
+## [Hoehen (RF), Masken (RG8: nass, Wueste)] ueber MAP.
+static func bake_images() -> Array[Image]:
+	var heights := Image.create_empty(RES.x, RES.y, false, Image.FORMAT_RF)
+	var masks := Image.create_empty(RES.x, RES.y, false, Image.FORMAT_RG8)
 	for j in RES.y:
 		for i in RES.x:
 			var p := MAP.position + Vector2(i, j) * STEP
-			if p.y >= RAMP.y:
-				img.set_pixel(i, j, Color(height_field(p.x, p.y), Highland.wet(p.x, p.y), Highland.desert_mask(p.x, p.y)))
-				continue
-			var wet := maxf(maxf(river_bank(p.x, p.y), ditch_mask(p.x, p.y)), pool_shore(p.x, p.y))
-			img.set_pixel(i, j, Color(height_field(p.x, p.y), wet, 0.0))
-	return img
+			heights.set_pixel(i, j, Color(height_field(p.x, p.y), 0, 0))
+			masks.set_pixel(i, j, Color(_wet(p.x, p.y), Island.desert_mask(p.x, p.y), 0))
+	return [heights, masks]
+
+
+static func _wet(x: float, z: float) -> float:
+	var w := Island.wet(x, z)
+	if NORTH.has_point(Vector2(x, z)) and z < RAMP.y:
+		w = maxf(w, maxf(maxf(river_bank(x, z), ditch_mask(x, z)), pool_shore(x, z)))
+	return w
 
 
 ## Flussbett und Boeschung (1 = Mitte, 0 = ausserhalb der Mulde), nur fuers Faerben.
@@ -396,35 +416,51 @@ static func _fbm(x: float, z: float, scale: float, seed_value: int) -> float:
 
 # --- Aufbau -----------------------------------------------------------------------------
 ## Ein Mesh mit einem Vertex je Texel (Shader hebt sie an) + HeightMapShape3D (Abstand STEP).
-func _build_terrain(img: Image, heights: Image) -> void:
-	var tex := ImageTexture.create_from_image(img)
+func _build_terrain(heights: Image, masks: Image) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN_SHADER
-	mat.set_shader_parameter("height_map", tex)
-	mat.set_shader_parameter("world_size", MAP.size)
+	mat.set_shader_parameter("height_map", ImageTexture.create_from_image(heights))
+	mat.set_shader_parameter("mask_map", ImageTexture.create_from_image(masks))
+	mat.set_shader_parameter("map_origin", MAP.position)
+	mat.set_shader_parameter("map_step", STEP)
 	mat.set_shader_parameter("snow_peak", Vector4(Highland.SPIRE.x, Highland.SPIRE.z, Highland.SPIRE_FOOT, Highland.SNOW_LINE))
-	var plane := PlaneMesh.new()
-	plane.size = MAP.size
-	plane.subdivide_width = RES.x - 2
-	plane.subdivide_depth = RES.y - 2
-	plane.material = mat
-	var center := Vector3(MAP.get_center().x, 0, MAP.get_center().y)
-	var mi := MeshInstance3D.new()
-	mi.name = "Terrain"
-	mi.mesh = plane
-	mi.position = center
-	mi.custom_aabb = AABB(Vector3(-MAP.size.x * 0.5, SEA_FLOOR, -MAP.size.y * 0.5), Vector3(MAP.size.x, 900.0, MAP.size.y))
-	add_child(mi)
+	var tile := MAP.size / Vector2(TILES)
+	var near := _grid(tile, LOD_STEP.x, mat)
+	var far := _grid(tile, LOD_STEP.y, mat)
+	var terrain := Node3D.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	for j in TILES.y:
+		for i in TILES.x:
+			var c := MAP.position + tile * (Vector2(i, j) + Vector2.ONE * 0.5)
+			for lod in 2:
+				var mi := MeshInstance3D.new()
+				mi.mesh = near if lod == 0 else far
+				mi.position = Vector3(c.x, 0, c.y)
+				mi.custom_aabb = AABB(Vector3(-tile.x * 0.5, SEA_FLOOR * 2.0, -tile.y * 0.5), Vector3(tile.x, CEILING, tile.y))
+				mi.visibility_range_end = LOD_RANGE if lod == 0 else 0.0
+				mi.visibility_range_begin = LOD_RANGE if lod == 1 else 0.0
+				terrain.add_child(mi)
 	var shape := HeightMapShape3D.new()
 	shape.update_map_data_from_image(heights, 0.0, 1.0)
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	col.scale = Vector3(STEP, 1.0, STEP)
-	col.position = center
+	col.position = Vector3(MAP.get_center().x, 0, MAP.get_center().y)
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	body.add_child(col)
 	add_child(body)
+
+
+## Flaches Gitter einer Kachel (Abstand step m); der Shader hebt es an.
+static func _grid(tile: Vector2, step: float, mat: Material) -> PlaneMesh:
+	var plane := PlaneMesh.new()
+	plane.size = tile
+	plane.subdivide_width = roundi(tile.x / step) - 1
+	plane.subdivide_depth = roundi(tile.y / step) - 1
+	plane.material = mat
+	return plane
 
 
 ## Unsichtbare Decke (nur Guardian, nicht der Haken).
@@ -556,11 +592,11 @@ func _cliff_rock_transforms() -> Array[Transform3D]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var out: Array[Transform3D] = []
-	var n := Vector2i(MAP.size / CLIFF_ROCK_STEP)
+	var n := Vector2i(NORTH.size / CLIFF_ROCK_STEP)
 	for j in n.y:
 		for i in n.x:
-			var x := (i + rng.randf()) * CLIFF_ROCK_STEP + MAP.position.x
-			var z := (j + rng.randf()) * CLIFF_ROCK_STEP + MAP.position.y
+			var x := (i + rng.randf()) * CLIFF_ROCK_STEP + NORTH.position.x
+			var z := (j + rng.randf()) * CLIFF_ROCK_STEP + NORTH.position.y
 			var h := height_at(x, z)
 			if h < CLIFF_ROCK_HEIGHT.x or h > CLIFF_ROCK_HEIGHT.y or _slope_at(x, z) < CLIFF_ROCK_SLOPE \
 					or rng.randf() > CLIFF_ROCK_SHARE or z > RAMP.x:
