@@ -4,6 +4,22 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-21 – Himmelsbasis: die Himmelsinsel wird zur zweiten Basis
+- **Die Himmelsinsel ist jetzt eine eigene Zone mit Lager** („Himmelsinsel“): Zimmer mit Truhe, Schrein,
+  Schmied, Händler, Garten und Auftragstafel.
+  - Sie wird beim ersten Betreten entdeckt und ist dann sofort baubar (400 Gold, Ausbau 800 Gold).
+    Der Weg hinauf über die schwebenden Felsen ist die Prüfung.
+  - Ist das Lager gebaut, ist es ein Schnellreise-Ziel.
+- **Die Insel ist eine Basis:** keine Tiere, kein Sammelgut, angenehme 18 °C. Auf der Platte stehen
+  Bäume und alte Ruinenreste.
+- Wer über den Rand fällt, landet wieder in der Frostzinne darunter. Erreichbar ist die Insel nur per
+  Haken von der Frostzinne aus.
+- Technik:
+  - Zonen können schweben (`floor_height`). Eine schwebende Zone gilt nur auf ihrer Höhe innerhalb
+    ihres Radius und hat dort Vorrang. Darunter gelten die Boden-Zonen wie bisher.
+  - Anker, Spawn und Streupunkte nutzen `zone_ground`.
+  - Streupunkte auf schwebenden Zonen müssen Boden unter sich haben, damit nichts über den Rand gesetzt wird.
+
 ### 2026-12-21 – Wächter-Ring, schwebende Felsen und Himmelsinsel
 - **29 Wächter stehen in einem perfekten Kreis um die Insel** (Radius 2180 m), alle im tiefen Wasser.
   Jede Statue ist 200 m hoch, 50 m davon unter Wasser, und hat die Arme mit offenen Händen ausgebreitet

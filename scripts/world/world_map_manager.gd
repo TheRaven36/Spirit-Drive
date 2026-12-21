@@ -16,6 +16,8 @@ extends Node
 ## Bann: Zonen mit Sperre (WorldSectorData.lock_quest/lock_essences) liegen unter Bann-Nebel und stossen
 ##   Guardians zurueck, bis refresh_unlocks() die Bedingung erfuellt sieht (jeder Auftrag, jede Essenz).
 ##   Der Bann gilt fuer die Zone, nicht fuer einen Weg – Haken und Klippen umgehen ihn nicht.
+## Schwebende Zonen (floor_height, Himmelsinsel): gelten nur ab ihrer Bodenhoehe innerhalb ihres Radius und
+##   haben vor allen Boden-Zonen Vorrang; darunter gilt das Voronoi der Boden-Zonen.
 ## Rettung: Guardians tiefer als DROWN_DEPTH im Wasser oder FALL_MARGIN unter dem Gelaende landen auf
 ##   ihrer letzten sicheren Bodenposition; Tiere unter dem Gelaende werden auf den Boden gesetzt.
 ## Lager: CampUnlockState je Zone (entdeckt beim ersten Betreten); Schnellreise nur aus einer SafeZone zu
@@ -59,6 +61,8 @@ const SPAWN_LIFT := 1.0
 const BUILDS_PER_FRAME := 1
 ## Eine andere Zone muss um so viel (m) naeher sein, bevor man wechselt.
 const HYSTERESIS := 12.0
+## Schwebende Zone: gilt schon so weit (m) unter ihrem Boden (Sprung, Kapsel-Mitte, Ruckler).
+const FLOOR_BELOW := 6.0
 const PRELOAD_DEPTH := 2
 ## Rettung: so tief unter Wasser bzw. unter dem Gelaende.
 const DROWN_DEPTH := 3.0
@@ -108,14 +112,20 @@ func _ready() -> void:
 
 
 # --- Zonen ---------------------------------------------------------------------
-## Naechster Zonen-Anker (x/z); ausserhalb des Gelaendes (z. B. Prolog) keine Zone.
+## Schwebende Zone, wenn man auf ihrer Hoehe ist; sonst naechster Anker einer Boden-Zone (x/z).
+## Ausserhalb des Gelaendes (z. B. Prolog) keine Zone.
 func zone_at(pos: Vector3) -> StringName:
 	if _peninsula == null or not _peninsula.contains(pos):
 		return &""
+	var xz := Vector2(pos.x, pos.z)
 	var best: StringName
 	var best_d := INF
 	for s in map.sectors:
-		var d := s.anchor.distance_to(Vector2(pos.x, pos.z))
+		var d := s.anchor.distance_to(xz)
+		if s.floor_height > 0.0:
+			if pos.y > s.floor_height - FLOOR_BELOW and d < s.radius:
+				return s.id
+			continue
 		if d < best_d:
 			best_d = d
 			best = s.id
@@ -126,7 +136,8 @@ func zone_at(pos: Vector3) -> StringName:
 func current_sector(body: Node3D) -> StringName:
 	var now := zone_at(body.global_position)
 	var was: StringName = _zone_of.get(body, &"")
-	if was != &"" and now != &"" and now != was:
+	if was != &"" and now != &"" and now != was and map.sector(was).floor_height == 0.0 \
+			and map.sector(now).floor_height == 0.0:
 		var p := Vector2(body.global_position.x, body.global_position.z)
 		if map.sector(was).anchor.distance_to(p) - map.sector(now).anchor.distance_to(p) < HYSTERESIS:
 			return was
@@ -139,7 +150,13 @@ func ground_point(p: Vector3) -> Vector3:
 
 func anchor_point(id: StringName) -> Vector3:
 	var a := map.sector(id).anchor
-	return ground_point(Vector3(a.x, 0, a.y))
+	return zone_ground(id, Vector3(a.x, 0, a.y))
+
+
+## Boden einer Zone an x/z: schwebende Zonen haben ihren ebenen Boden, sonst das Gelaende.
+func zone_ground(id: StringName, p: Vector3) -> Vector3:
+	var h := map.sector(id).floor_height
+	return Vector3(p.x, h, p.z) if h > 0.0 else ground_point(p)
 
 
 func loaded_sectors() -> Array:
@@ -212,7 +229,7 @@ func _activate(id: StringName) -> void:
 	zone.position = anchor_point(id)
 	var spawn := Marker3D.new()
 	spawn.name = "Spawn"
-	spawn.position = ground_point(zone.position + SPAWN_OFFSET) - zone.position
+	spawn.position = zone_ground(id, zone.position + SPAWN_OFFSET) - zone.position
 	zone.add_child(spawn)
 	if data.camp != WorldSectorData.CampKind.NONE:
 		var camp := _camp_scene(data).instantiate() as Node3D
@@ -250,8 +267,8 @@ func spots(id: StringName, count: int, seed_value: int) -> Array[Vector3]:
 		if out.size() >= count:
 			break
 		var off := Vector2.from_angle(rng.randf() * TAU) * data.radius * rng.randf_range(SPOT_RING.x, SPOT_RING.y)
-		var p := ground_point(Vector3(data.anchor.x + off.x, 0, data.anchor.y + off.y))
-		if _spot_ok(p, out):
+		var p := zone_ground(id, Vector3(data.anchor.x + off.x, 0, data.anchor.y + off.y))
+		if _spot_ok(p, out, data.floor_height > 0.0):
 			out.append(p)
 	return out
 
@@ -266,14 +283,21 @@ func shelf_tops(id: StringName) -> Array[Vector3]:
 	return out
 
 
-func _spot_ok(p: Vector3, taken: Array[Vector3]) -> bool:
+func _spot_ok(p: Vector3, taken: Array[Vector3], floating := false) -> bool:
 	if p.y < Peninsula.SEA_LEVEL + 0.5 or taken.any(func(t: Vector3) -> bool: return t.distance_to(p) < SPOT_GAP):
 		return false
+	if floating:
+		return _floor_below(p + Vector3.UP, []) and _free(p)  # schwebende Zone: nicht ueber den Rand hinaus
 	var slope := absf(ground_point(p + Vector3.RIGHT).y - p.y) + absf(ground_point(p + Vector3.BACK).y - p.y)
 	if slope > SPOT_SLOPE or (_peninsula != null and Mountain.solid(p + Vector3.UP * 2.0)):
 		return false  # zu steil oder im Fels (die Kugel-Abfrage erkennt das Innere der Trimesh nicht)
 	if p.y > _terrain_y(p) + 1.0:
 		return false  # auf der Steilwand (Hochland, Felsband): Wege und Nest bleiben frei
+	return _free(p)
+
+
+## Kein Gebaeude/Fels an p (Kugel in Brusthoehe).
+func _free(p: Vector3) -> bool:
 	var probe := PhysicsShapeQueryParameters3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = 1.5
@@ -464,12 +488,16 @@ func death_point(body: Node3D) -> Vector3:
 func spawn_point(id: StringName) -> Vector3:
 	if id == &"":
 		id = map.start_sector
-	return ground_point(anchor_point(id) + SPAWN_OFFSET) + Vector3.UP * SPAWN_LIFT
+	return zone_ground(id, anchor_point(id) + SPAWN_OFFSET) + Vector3.UP * SPAWN_LIFT
 
 
 func _has_ground(body: CharacterBody3D, pos: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(pos, pos + Vector3.DOWN * SAFE_GROUND_PROBE, 1, [body.get_rid()])
-	return not body.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return _floor_below(pos, [body.get_rid()])
+
+
+func _floor_below(pos: Vector3, exclude: Array[RID]) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(pos, pos + Vector3.DOWN * SAFE_GROUND_PROBE, 1, exclude)
+	return not _areas.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 # --- Lager (CampUnlockState) -------------------------------------------------

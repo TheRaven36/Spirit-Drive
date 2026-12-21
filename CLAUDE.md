@@ -63,7 +63,7 @@ scripts/
                             Insel, Arme ausgebreitet = Haken-Ziele, Tor an der Landzunge; MultiMesh + ein Body),
                             SkyIsland (Himmelsinsel ~560x420 m auf 1350 m ueber dem Gipfel mit Felskegel + Zacken,
                             schwebende Felsen in Gruppen spiralig um den Gipfel + Schweif hinauf, Wasserfall am Nordrand,
-                            der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland),
+                            der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland; Zone "sky" = 2. Basis mit Lager),
                             MammothGrove (Mammutwald im Tiefland westlich des Massivs: Riesenbaeume so hoch wie die Kathedrale,
                             4-5 Aeste mit Laubballen, Haken-Bahn ohne Einzelgaenger; MultiMesh je Form + ein Body),
                             Cathedral (gotische Ruine in der Felsnische der Steilwand, Portal nach Norden: Buendelpfeiler,
@@ -80,7 +80,7 @@ scripts/
                             OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh, Surface Nets), BoxCluster (Quader-Cluster als ein
                             Body: Prolog-Hof, Expeditionslager), ZoneProps (Baeume/Felsen/Saeulenstuempfe/Sandsteinnadeln je Zone
                             als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
-                            Rueckzugsplaetze, Bann; LOOP_THEMES inkl. Glutduenen = Wueste, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
+                            floor_height = schwebende Zone, Rueckzugsplaetze, Bann; LOOP_THEMES inkl. Glutduenen = Wueste, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
                             Bresche, Ufer, Klippe, Felsrippe), WorldMapManager (Zonen-Streamer: Voronoi-Zonen mit
                             Hysterese, aktuelle Zone + Nachbarn aktiv, 1 Aufbau/Frame, Lager-Szenen vorladen,
                             Bann (Nebelwand + Rueckstoss), Rettung aus Meer/Tiefe, Tiere auf dem Boden halten,
@@ -118,7 +118,7 @@ scripts/
   training_dummy.gd         Trainings-Ziel
   training_giant.gd         Test-Gegner mit LockPoints, size_scale, Element (Saeule + Glow), Ruestung
 data/spirits/               Die 9 Basis-Spirits (.tres) mit Faehigkeiten-Pools
-data/world/                 cathedral_world.tres (24 Zonen: Landzunge, Festland, Massiv, Tiefland der Insel + Uebergaenge), hardcore_contrast_map.tres (Platzhalter)
+data/world/                 cathedral_world.tres (25 Zonen: Landzunge, Festland, Massiv, Tiefland der Insel, Himmelsinsel + Uebergaenge), hardcore_contrast_map.tres (Platzhalter)
 data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieger inkl. Riesenlibelle, Alphas, 9 Spirit-Hauptbosse)
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/build_peninsula.gd)
@@ -140,7 +140,8 @@ tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinatio
 tests/world_test.gd           Landzunge: Kathedrale + Steilwand genau einmal fest, verankert, Portal nach Norden,
                             Hochland (Flaeche, Schneegipfel, Hochsee + Baeche), Tiefland (Mammutwald, Duenen, Fluesse
                             mit Faellen, Seen), Wasserfaelle, Waechter-Ring (Kreis, Wasser, Hand-Abstand, Tor),
-                            schwebende Felsen (Gruppen, Luecken, Schritt) + Narben, Himmelsinsel (Schweif, traegt, Wasserfall),
+                            schwebende Felsen (Gruppen, Luecken, Schritt) + Narben, Himmelsinsel (Schweif, traegt, Wasserfall,
+                            Himmelsbasis: Zone nur auf ihrer Hoehe, Lager, Streupunkte auf der Platte),
                             Felsnische/Zapfen/Tunnel, Aufstieg ueber das Felsband, ebenes Hochland, Horst, Kartenrand,
                             Simse + Kristalladern, kein Fels in
                             Spawns/Fusswegen, keine Kasten-Raeume,

@@ -4,7 +4,8 @@ extends Resource
 ## Raum, keine eigene Szene. Die Zone ist dort, wo ihr Anker am naechsten ist (WorldMapManager.zone_at).
 ## Die Verbindungen stehen als SectorLink in WorldMapData.links (natuerliche Uebergaenge im Gelaende).
 
-## Region auf der Kathedralen-Karte: HEADQUARTERS = Zuflucht auf der Landzunge, STEM = Hals (Weg zur
+## Region auf der Kathedralen-Karte: HEADQUARTERS = Basen (Zuflucht auf der Landzunge, Himmelsinsel; ohne
+## Tiere und Sammelgut), STEM = Hals (Weg zur
 ## Kathedrale), CENTER = Kathedralen-Bezirk; Aussenbereiche mit Thema in LOOP_THEMES: LOOP_NATURE =
 ## Wald und Wiesen (Wurzelwald, Quellwiesen; im Tiefland Mammutwald, Kratersteppe, Wurzelschluchten,
 ## Suedlager), LOOP_MOUNTAIN = Felsband + Windhorst + Ostwand (Steilwand) + Frostzinne + Alte Warte
@@ -35,6 +36,9 @@ enum CampUnlockState { UNDISCOVERED, LOCKED, AVAILABLE_FOR_BUILD, TIER_1, UPGRAD
 @export var region := Region.STEM
 ## Mitte der Zone in Welt-x/z (Hoehe = Gelaende); Lager stehen genau hier (ebener Bauplatz der Peninsula).
 @export var anchor := Vector2.ZERO
+## Schwebende Zone (Himmelsinsel): ebener Boden in dieser Hoehe (m); die Zone gilt nur auf dieser Hoehe
+## innerhalb von radius, darunter liegt eine andere Zone. 0 = Gelaende.
+@export var floor_height := 0.0
 ## Ungefaehre Ausdehnung (m): Streuradius fuer Loot/Tiere, Rueckzugsrand, Minimap.
 @export var radius := 100.0
 ## Abseitige Sackgasse (Zweck als SPOT_TAGS in tags), nicht Teil des Rundlaufs.

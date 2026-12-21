@@ -79,6 +79,7 @@ func _run() -> void:
 	await _test_sight_lines()
 	await _test_zone_switch()
 	await _test_hysteresis()
+	await _test_sky_base()
 	await _test_bann()
 	await _test_rescue()
 	await _test_creatures_grounded()
@@ -398,6 +399,32 @@ func _test_sky() -> void:
 			"Wasserfall loest sich im Wind auf")
 
 
+## Himmelsinsel als zweite Basis: eigene Zone nur auf ihrer Hoehe (darunter die Frostzinne), Lager-Prefab,
+## nur per Haken von der Frostzinne aus, Streupunkte und Spawn auf der Platte (nicht ueber den Rand).
+func _test_sky_base() -> void:
+	print("Himmelsbasis")
+	var sky := wm.map.sector(&"sky")
+	var top := wm.anchor_point(&"sky")
+	_check(wm.zone_at(top + Vector3.UP) == &"sky" and wm.zone_at(Vector3(top.x, top.y - 200.0, top.z)) != &"sky"
+			and wm.zone_at(wm.anchor_point(&"peak")) == &"peak", "Zone nur auf der Insel, darunter die Frostzinne")
+	var link := wm.map.links.filter(func(l: SectorLink) -> bool: return l.connects(&"peak", &"sky"))
+	_check(sky.camp != WorldSectorData.CampKind.NONE and sky.region == WorldSectorData.Region.HEADQUARTERS
+			and link.size() == 1 and not link[0].on_foot(), "Basis (Lager, ohne Tiere) – nur per Haken von der Frostzinne")
+	var spots := wm.spots(&"sky", 30, 7)
+	var on_top := spots.filter(func(p: Vector3) -> bool:
+		var hit := _ray(p + Vector3.UP, p + Vector3.DOWN * 3.0)
+		return not hit.is_empty() and (hit.collider as Node).get_parent() is SkyIsland)
+	_check(spots.size() >= 20 and on_top.size() == spots.size(), "%d Streupunkte, alle auf der Platte" % spots.size())
+	_place(wm.spawn_point(&"sky"))
+	await _frames(10)
+	var camp := wm.sector_node(&"sky").get_node_or_null("Camp") if wm.sector_node(&"sky") else null
+	_check(wm.current_sector(g) == &"sky" and camp != null and g.is_on_floor(),
+			"Spawn auf der Insel steht (Zone %s, Lager geladen)" % wm.current_sector(g))
+	_place(Vector3(top.x + 120.0, top.y - 60.0, top.z))
+	await _frames(2)
+	_check(wm.current_sector(g) != &"sky", "unter dem Rand sofort wieder Boden-Zone (%s)" % wm.current_sector(g))
+
+
 ## Keine Kasten-Raeume: das alte System ist weg, Zonen haben keinen eigenen Boden, ueber den
 ## Lagerplaetzen ist offener Himmel.
 func _test_no_box_rooms() -> void:
@@ -407,7 +434,7 @@ func _test_no_box_rooms() -> void:
 		_check(not ResourceLoader.exists(path) and not DirAccess.dir_exists_absolute(path), "entfernt: %s" % path)
 	for id in wm.map.sectors.map(func(s: WorldSectorData) -> StringName: return s.id):
 		var a := wm.anchor_point(id) + Vector3(0, 30, 0)
-		var sky := _ray(a, a + Vector3.UP * 300.0)
+		var sky := _ray(a, Vector3(a.x, minf(a.y + 300.0, Peninsula.CEILING - 1.0), a.z))  # Decke ist Kollision
 		if id == &"nave":
 			continue  # im Kirchenschiff: Gewoelbe und Dach (offene Joche siehe Sichtlinien)
 		_check(sky.is_empty(), "%s: offener Himmel ueber dem Anker" % id)
@@ -424,7 +451,7 @@ func _test_graph() -> void:
 	for s in wm.map.sectors:
 		if s.camp != WorldSectorData.CampKind.NONE:
 			var a := wm.anchor_point(s.id)
-			var flat := absf(wm.ground_point(a + Vector3(8, 0, 0)).y - a.y) + absf(wm.ground_point(a + Vector3(0, 0, 8)).y - a.y)
+			var flat := absf(wm.zone_ground(s.id, a + Vector3(8, 0, 0)).y - a.y) + absf(wm.zone_ground(s.id, a + Vector3(0, 0, 8)).y - a.y)
 			_check(flat < 0.5 and a.y > Peninsula.SEA_LEVEL, "%s: Lager auf ebenem, trockenem Bauplatz" % s.id)
 	_check(wm.zone_at(Vector3(-3600, 150, 0)) == &"", "ausserhalb der Landzunge (Prolog) keine Zone")
 
