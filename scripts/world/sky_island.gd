@@ -8,6 +8,9 @@ extends Node3D
 ## - Truemmerschweif: vom Gipfel unregelmaessig hinauf bis neben den Rand der Himmelsinsel.
 ## - Himmelsinsel: flache, ovale Felsplatte mit Felskegel darunter; am Nordrand stuerzt ein Wasserfall,
 ##   der sich auf halber Hoehe im Wind aufloest (Band blendet aus, Gischt-Wolken).
+## - Himmelsbasis (Optik der zweiten Basis, steht immer – das Lager-Prefab der Zone "sky" kommt dazu):
+##   begruente Platte, Plattenplatz unter dem Lager, Steinkreis der Vorfahren (Pfeiler, teils mit Sturz,
+##   teils gebrochen = Haken-Punkte), Feuerschalen und ein Quellbecken, dessen Rinne den Wasserfall speist.
 ## Wenige Felsformen (VARIANTS) als je ein MultiMesh; alle Kollisionen in EINEM StaticBody3D.
 
 ## Himmelsinsel: Mitte der Oberseite (x, Hoehe, z), Halbachsen (m), Plattendicke, Kegeltiefe (m).
@@ -51,6 +54,30 @@ const FALL_HALF := Vector2(9.0, 32.0)
 const FALL_FADE := 0.55
 const MIST := Vector2i(36, 10)
 const VARIANTS := 4
+## Gras: Toenung der Platte (nur nach oben zeigende Flaechen knapp an der Oberseite, nicht die Felsbloecke).
+const GRASS := Color(0.62, 1.0, 0.48)
+const GRASS_UP := 0.8
+## Plattenplatz unter dem Lager: halbe Kantenlaenge, Dicke (m; Oberkante buendig mit der Platte).
+const PLAZA := Vector2(23.0, 0.6)
+## Steinkreis: Radius, Pfeiler; Pfeiler (Breite, Hoehe), gebrochene (Hoehen-Anteil), Sturz-Dicke (m).
+const CIRCLE_R := 36.0
+const PILLARS := 12
+const PILLAR := Vector2(3.2, 13.0)
+const BROKEN := Vector2(0.3, 0.6)
+const LINTEL := 2.2
+## Feuerschalen innerhalb des Kreises (Anzahl, Radius m).
+const BRAZIERS := 4
+const BRAZIER_R := 28.0
+const BRAZIER := preload("res://scenes/props/brazier_fire.tscn")
+## Quellbecken (Mitte relativ zur Oberseite, halbe Kante, Wasserspiegel, Randhoehe, Wandstaerke) und Rinne zum
+## Wasserfall (halbe Breite).
+const SPRING := Vector3(FALL_X, 0.0, -172.0)
+const SPRING_HALF := 11.0
+const SPRING_WATER := 1.3
+const SPRING_RIM := 1.7
+const SPRING_WALL := 1.2
+const CHANNEL_HALF := 3.0
+const MASONRY := Color(0.95, 0.93, 0.88, 1.0)
 const ROCK_COLOR := Color(0.55, 0.52, 0.5)
 const TOP_TINT := Color(0.78, 0.82, 0.7)
 
@@ -69,7 +96,7 @@ func _ready() -> void:
 	var island := _island_mesh()
 	var mi := MeshInstance3D.new()
 	mi.name = "Island"
-	mi.mesh = island
+	mi.mesh = _grass(island)
 	mi.material_override = mat
 	mi.position = ISLAND
 	add_child(mi)
@@ -79,6 +106,7 @@ func _ready() -> void:
 	body.add_child(col)
 	_build_rocks(body, mat)
 	_build_fall()
+	_build_base()
 
 
 # --- Lage (statisch, auch fuers Backen und Tests) --------------------------------------
@@ -238,7 +266,7 @@ static func _rock_form(seed_value: int) -> ArrayMesh:
 
 ## Wasserfall am Nordrand: Band wird nach unten breiter, treibt im Wind ab und blendet aus; Gischt-Wolken.
 func _build_fall() -> void:
-	var top := ISLAND + Vector3(FALL_X, -1.0, -HALF.y * 0.97)
+	var top := ISLAND + Vector3(FALL_X, SPRING_WATER, _rim_z())
 	var rows: Array[PackedVector3Array] = []
 	var n := 40
 	for k in n + 1:
@@ -293,3 +321,93 @@ func _mist(at: Vector3) -> CPUParticles3D:
 	p.color_ramp.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
 	p.visibility_aabb = AABB(Vector3(-150, -200, -150), Vector3(300, 400, 300))
 	return p
+
+
+# --- Himmelsbasis -----------------------------------------------------------------------
+## Gras auf der Platte: nach oben zeigende Flaechen an der Oberseite gruen getoent (Felsbloecke bleiben Stein).
+static func _grass(mesh: ArrayMesh) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in verts.size():
+		if normals[i].y > GRASS_UP and absf(verts[i].y) < 1.0:
+			colors[i] = Color(GRASS, 0.0)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+## Platz, Steinkreis und Quellbecken als ein Body + MultiMesh; Wasser in Becken und Rinne; Feuerschalen.
+func _build_base() -> void:
+	var boxes: Array[Dictionary] = [BoxCluster.box(Vector3(0, -PLAZA.y * 0.5 + 0.05, 0), Vector3(PLAZA.x * 2.0, PLAZA.y, PLAZA.x * 2.0), MASONRY)]
+	boxes.append_array(_circle_boxes())
+	boxes.append_array(_spring_boxes())
+	BoxCluster.add(self, "Base", BoxCluster.placed(Transform3D(Basis(), ISLAND), boxes), ROCK_COLOR)
+	var basin := Peninsula._water("Spring", Peninsula._plane(Vector2.ONE * SPRING_HALF * 2.0), Vector2.ONE * SPRING_HALF * 2.0, Vector2.ZERO)
+	basin.position = ISLAND + SPRING + Vector3.UP * SPRING_WATER
+	(basin.material_override as ShaderMaterial).set_shader_parameter("water_color", Peninsula.RIVER_COLOR)
+	add_child(basin)
+	var a := ISLAND + Vector3(FALL_X, SPRING_WATER, SPRING.z - SPRING_HALF + 1.0)
+	var b := Vector3(a.x, a.y, ISLAND.z + _rim_z())
+	var side := Vector3.RIGHT * CHANNEL_HALF
+	var rows: Array[PackedVector3Array] = [PackedVector3Array([a - side, a + side]), PackedVector3Array([b - side, b + side])]
+	var channel := Peninsula._water("Channel", Peninsula._strip(rows), Vector2(CHANNEL_HALF * 2.0, a.distance_to(b)), Vector2(0, Peninsula.FALL_FLOW * 0.5))
+	(channel.material_override as ShaderMaterial).set_shader_parameter("water_color", Peninsula.RIVER_COLOR)
+	add_child(channel)
+	for i in BRAZIERS:
+		var fire := BRAZIER.instantiate() as Node3D
+		fire.position = ISLAND + Vector3(sin(TAU * (i + 0.5) / BRAZIERS), 0, cos(TAU * (i + 0.5) / BRAZIERS)) * BRAZIER_R
+		add_child(fire)
+
+
+## Steinkreis (lokal zur Oberseite): Pfeiler, jedes zweite Paar mit Sturz, ein paar gebrochen (ohne Sturz).
+static func _circle_boxes() -> Array[Dictionary]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	var out: Array[Dictionary] = []
+	var tops: Array[Vector3] = []
+	for i in PILLARS:
+		var a := TAU * i / PILLARS
+		var broken := rng.randf() < 0.3
+		var h := PILLAR.y * (rng.randf_range(BROKEN.x, BROKEN.y) if broken else 1.0)
+		var p := Vector3(sin(a), 0, cos(a)) * CIRCLE_R
+		out.append(BoxCluster.box(p + Vector3.UP * h * 0.5, Vector3(PILLAR.x, h, PILLAR.x), MASONRY,
+				Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, rng.randf_range(-0.04, 0.04))))  # leicht schief
+		tops.append(p + Vector3.UP * h if not broken else Vector3.INF)
+	for i in range(0, PILLARS, 2):
+		var t1 := tops[i]
+		var t2 := tops[(i + 1) % PILLARS]
+		if t1 != Vector3.INF and t2 != Vector3.INF:
+			var up := Vector3.UP * LINTEL * 0.5
+			out.append(BoxCluster.beam(t1 + up, t2 + up, LINTEL, MASONRY))
+	return out
+
+
+## Quellbecken mit niedriger Mauer und offener Nordseite; Rinne bis an den Rand (Boden + Waende).
+static func _spring_boxes() -> Array[Dictionary]:
+	var c := SPRING
+	var s := SPRING_HALF
+	var w := SPRING_WALL
+	var rim := SPRING_RIM
+	var floor_y := SPRING_WATER - 0.8
+	var length := absf(_rim_z() - (c.z - s))
+	var mid_z := (c.z - s + _rim_z()) * 0.5
+	var side := s - CHANNEL_HALF
+	return [
+		BoxCluster.box(c + Vector3(0, floor_y * 0.5, 0), Vector3(s * 2.0, floor_y, s * 2.0), MASONRY),
+		BoxCluster.box(c + Vector3(0, rim * 0.5, s), Vector3(s * 2.0 + w, rim, w), MASONRY),
+		BoxCluster.box(c + Vector3(-s, rim * 0.5, 0), Vector3(w, rim, s * 2.0), MASONRY),
+		BoxCluster.box(c + Vector3(s, rim * 0.5, 0), Vector3(w, rim, s * 2.0), MASONRY),
+		BoxCluster.box(c + Vector3(-s + side * 0.5, rim * 0.5, -s), Vector3(side, rim, w), MASONRY),
+		BoxCluster.box(c + Vector3(s - side * 0.5, rim * 0.5, -s), Vector3(side, rim, w), MASONRY),
+		BoxCluster.box(Vector3(c.x, floor_y * 0.5, mid_z), Vector3(CHANNEL_HALF * 2.0, floor_y, length), MASONRY),
+		BoxCluster.box(Vector3(c.x - CHANNEL_HALF - w * 0.5, rim * 0.5, mid_z), Vector3(w, rim, length), MASONRY),
+		BoxCluster.box(Vector3(c.x + CHANNEL_HALF + w * 0.5, rim * 0.5, mid_z), Vector3(w, rim, length), MASONRY),
+	]
+
+
+## Nordrand der Platte an der Rinne (relativ zur Inselmitte, knapp innerhalb).
+static func _rim_z() -> float:
+	return -HALF.y * 0.97

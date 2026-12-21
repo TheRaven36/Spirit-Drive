@@ -4,6 +4,17 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-21 – Himmelsbasis bekommt ihr eigenes Aussehen
+- **Die Platte der Himmelsinsel ist begrünt.** Die Felsblöcke darauf bleiben Stein.
+- **Plattenplatz und Steinkreis:** Das Lager steht jetzt auf einem gepflasterten Platz (46 × 46 m).
+  Darum stehen zwölf Pfeiler der Vorfahren:
+  - teils mit Sturz wie ein Tor, teils abgebrochen, leicht schief;
+  - alle dienen auch als Haken-Punkte.
+- **Feuerschalen:** Vier Schalen im Kreis leuchten bei Nacht.
+- **Quellbecken am Nordrand:** Ein gemauertes Becken mit offener Rinne bis an die Kante speist den
+  Wasserfall, der jetzt sichtbar aus der Rinne stürzt.
+- In Becken und Rinne wachsen keine Bäume. Die Streupunkte meiden Mauerwerk.
+
 ### 2026-12-21 – Himmelsbasis: die Himmelsinsel wird zur zweiten Basis
 - **Die Himmelsinsel ist jetzt eine eigene Zone mit Lager** („Himmelsinsel“): Zimmer mit Truhe, Schrein,
   Schmied, Händler, Garten und Auftragstafel.

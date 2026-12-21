@@ -415,6 +415,14 @@ func _test_sky_base() -> void:
 		var hit := _ray(p + Vector3.UP, p + Vector3.DOWN * 3.0)
 		return not hit.is_empty() and (hit.collider as Node).get_parent() is SkyIsland)
 	_check(spots.size() >= 20 and on_top.size() == spots.size(), "%d Streupunkte, alle auf der Platte" % spots.size())
+	var island := pen.get_node("SkyIsland")
+	var circle := _ray(top + Vector3(SkyIsland.CIRCLE_R, SkyIsland.PILLAR.y + 10.0, 0), top + Vector3(SkyIsland.CIRCLE_R, -1.0, 0))
+	var spring := top + SkyIsland.SPRING
+	_check(not circle.is_empty() and (circle.collider as Node).name == "Base" and island.has_node("Spring")
+			and island.has_node("Channel") and island.get_children().filter(func(n: Node) -> bool:
+				return n.scene_file_path == SkyIsland.BRAZIER.resource_path).size() == SkyIsland.BRAZIERS and spots.all(func(p: Vector3) -> bool:
+				return Vector2(p.x - spring.x, p.z - spring.z).length() > SkyIsland.SPRING_HALF),
+			"Steinkreis, Feuerschalen und Quellbecken (keine Baeume im Becken)")
 	_place(wm.spawn_point(&"sky"))
 	await _frames(10)
 	var camp := wm.sector_node(&"sky").get_node_or_null("Camp") if wm.sector_node(&"sky") else null
@@ -642,7 +650,7 @@ func _until_ready(max_frames: int) -> void:
 ## Zonen-Inhalt (Baeume, Lager) und Mammutwald verdecken die Sicht nicht – nur Gelaende und Fels zaehlen.
 func _bodies() -> Array[RID]:
 	var out: Array[RID] = [g.get_rid()]
-	for path in ["MammothGrove/GroveBody", "WardenRing/WardenBody", "SkyIsland/SkyBody"]:
+	for path in ["MammothGrove/GroveBody", "WardenRing/WardenBody", "SkyIsland/SkyBody", "SkyIsland/Base"]:
 		out.append((pen.get_node(path) as StaticBody3D).get_rid())
 	for b in world.get_node("Areas").find_children("*", "CollisionObject3D", true, false):
 		out.append((b as CollisionObject3D).get_rid())

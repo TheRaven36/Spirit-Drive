@@ -63,7 +63,9 @@ scripts/
                             Insel, Arme ausgebreitet = Haken-Ziele, Tor an der Landzunge; MultiMesh + ein Body),
                             SkyIsland (Himmelsinsel ~560x420 m auf 1350 m ueber dem Gipfel mit Felskegel + Zacken,
                             schwebende Felsen in Gruppen spiralig um den Gipfel + Schweif hinauf, Wasserfall am Nordrand,
-                            der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland; Zone "sky" = 2. Basis mit Lager),
+                            der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland; Zone "sky" = 2. Basis mit Lager;
+                            Himmelsbasis-Optik: begruente Platte, Plattenplatz, Steinkreis mit Stuerzen, Feuerschalen,
+                            Quellbecken + Rinne zum Wasserfall),
                             MammothGrove (Mammutwald im Tiefland westlich des Massivs: Riesenbaeume so hoch wie die Kathedrale,
                             4-5 Aeste mit Laubballen, Haken-Bahn ohne Einzelgaenger; MultiMesh je Form + ein Body),
                             Cathedral (gotische Ruine in der Felsnische der Steilwand, Portal nach Norden: Buendelpfeiler,
@@ -141,7 +143,7 @@ tests/world_test.gd           Landzunge: Kathedrale + Steilwand genau einmal fes
                             Hochland (Flaeche, Schneegipfel, Hochsee + Baeche), Tiefland (Mammutwald, Duenen, Fluesse
                             mit Faellen, Seen), Wasserfaelle, Waechter-Ring (Kreis, Wasser, Hand-Abstand, Tor),
                             schwebende Felsen (Gruppen, Luecken, Schritt) + Narben, Himmelsinsel (Schweif, traegt, Wasserfall,
-                            Himmelsbasis: Zone nur auf ihrer Hoehe, Lager, Streupunkte auf der Platte),
+                            Himmelsbasis: Zone nur auf ihrer Hoehe, Lager, Streupunkte auf der Platte, Steinkreis + Quellbecken),
                             Felsnische/Zapfen/Tunnel, Aufstieg ueber das Felsband, ebenes Hochland, Horst, Kartenrand,
                             Simse + Kristalladern, kein Fels in
                             Spawns/Fusswegen, keine Kasten-Raeume,
