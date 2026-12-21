@@ -55,6 +55,10 @@ signal died
 signal respawned
 ## Seil mit Schwung ausgeklinkt (FX: Druckring entlang der Flugrichtung).
 signal rope_flung(velocity: Vector3)
+## Gut getimtes Loslassen nach echtem Pendel (quality 0..1).
+signal swing_perfect(quality: float, velocity: Vector3)
+## Windstoss in der Luft (Shift, nicht am Seil).
+signal air_dashed(velocity: Vector3)
 
 enum State { NORMAL, HOOKED, WALLRUN }
 enum AimKind { NONE, POINT, ENEMY }
@@ -237,6 +241,23 @@ enum AimKind { NONE, POINT, ENEMY }
 @export var release_fling := 5.0
 @export var release_lift := 2.5
 
+# --- Schwung + Windstoss -----------------------------------------------------
+## Perfektes Loslassen: nach einem echten Pendel (min. swing_min_dip m unter dem Anker) im Aufschwung
+## unter ~perfect_angle Grad loslassen -> Tempo-Kick in Flugrichtung + eine Windstoss-Ladung zurueck.
+@export_group("Swing")
+@export var swing_min_dip := 6.0
+@export var swing_min_speed := 25.0
+@export var perfect_angle := 35.0
+## Toleranz (Grad) um perfect_angle; am Rand faellt der Kick auf 0.
+@export var perfect_window := 25.0
+@export var perfect_kick := 14.0
+## Windstoss (Shift in der Luft, nicht am Seil): Schub in Blickrichtung. Ladungen fuellen sich
+## am Boden und an der Wand wieder auf.
+@export var air_dash_charges := 2
+@export var air_dash_speed := 18.0
+@export var air_dash_lift := 5.0
+@export var air_dash_cooldown := 0.3
+
 # --- Camera ---------------------------------------------------------------
 @export_group("Camera")
 @export var mouse_sensitivity := 0.0025
@@ -354,6 +375,12 @@ var _rope_mm: MultiMesh
 var _next_hip: GrappleHook = null
 var _primary: GrappleHook = null
 var _grace_t := -1.0
+## Tiefster Punkt (m unter dem Anker) des laufenden Seil-Schwungs – Pendel-Nachweis fuers Loslassen.
+var _swing_dip := 0.0
+var dash_charges := 2
+## Nach Ausklinken/Windstoss: Aufstieg ohne Sprung-Schnitt (Gravitation x1.6 gilt nur fuer Spruenge).
+var _flung := false
+var _dash_cd := 0.0
 ## Feste Reihenfolge fuer den Mausrad-Wechsel (sonst springt die Sortierung mit der Kamera).
 var _cycle_order: Array[Node3D] = []
 ## [zeit, geschwindigkeit] vor move_and_slide – Anflug-Momentum fuer den Schlag.
@@ -544,6 +571,8 @@ func _physics_process(delta: float) -> void:
 	_handle_attack_input(delta)
 	if Input.is_action_just_pressed("slam"):
 		start_slam()
+	if Input.is_action_just_pressed("sprint"):
+		air_dash()
 	_refresh_state()
 
 	match state:
@@ -590,6 +619,9 @@ func _tick_timers(delta: float) -> void:
 	_coyote_t -= delta
 	_jump_buffer_t -= delta
 	_wallrun_lockout -= delta
+	_dash_cd -= delta
+	if is_on_floor() or state == State.WALLRUN:
+		dash_charges = air_dash_charges
 	for h in hooks:
 		h.tick(delta)
 
@@ -629,7 +661,8 @@ func _process_normal(wish: Vector3, delta: float) -> void:
 		var g := gravity
 		if velocity.y < 0.0:
 			g *= fall_gravity_mult
-		elif not Input.is_action_pressed("jump"):
+			_flung = false
+		elif not _flung and not Input.is_action_pressed("jump"):
 			g *= 1.6
 		velocity.y -= g * delta
 
@@ -750,11 +783,42 @@ func _handle_hook_input(delta: float) -> void:
 
 
 ## Ausklinken mit Schwung: Tempo bleibt, dazu ein kleiner Schub nach vorn/oben.
+## Gut getimt (swing_quality) gibt es obendrauf den Schwung-Kick + eine Windstoss-Ladung.
 func _release_fling() -> void:
+	var dip := _swing_dip
+	_swing_dip = 0.0
 	if is_on_floor() or velocity.length() < release_fling_min_speed:
 		return
-	velocity += velocity.normalized() * release_fling + Vector3.UP * release_lift
+	var q := swing_quality(velocity, dip)
+	velocity += velocity.normalized() * (release_fling + perfect_kick * q) + Vector3.UP * release_lift
+	_flung = true
 	rope_flung.emit(velocity)
+	if q > 0.0:
+		dash_charges = mini(dash_charges + 1, air_dash_charges)
+		swing_perfect.emit(q, velocity)
+
+
+## 0 = kein Pendel / falscher Moment, 1 = perfekt: Aufschwung im Winkel perfect_angle ueber der Horizontalen.
+func swing_quality(v: Vector3, dip: float) -> float:
+	if dip < swing_min_dip or v.length() < swing_min_speed or v.y <= 0.0:
+		return 0.0
+	var angle := rad_to_deg(asin(v.normalized().y))
+	return clampf(1.0 - absf(angle - perfect_angle) / perfect_window, 0.0, 1.0)
+
+
+## Windstoss: nur in der Luft und frei (kein Seil, keine Wand); faengt den Fall ab und schiebt in Blickrichtung.
+func air_dash() -> bool:
+	if state != State.NORMAL or is_on_floor() or any_hook_active() or _slamming:
+		return false
+	if dash_charges <= 0 or _dash_cd > 0.0:
+		return false
+	dash_charges -= 1
+	_dash_cd = air_dash_cooldown
+	velocity.y = maxf(velocity.y, 0.0)
+	velocity += aim_forward() * air_dash_speed + Vector3.UP * air_dash_lift
+	_flung = true
+	air_dashed.emit(velocity)
+	return true
 
 
 ## Slam starten: nur in der Luft und hoch genug; loest Seile, stuerzt senkrecht.
@@ -973,6 +1037,7 @@ func _fire_primary_hook() -> void:
 	if h == null:
 		return
 	_primary = h
+	_swing_dip = 0.0
 	if is_on_floor():
 		velocity.y = maxf(velocity.y, 4.0)
 	_refresh_state()
@@ -1081,16 +1146,27 @@ func _process_hooked(wish: Vector3, delta: float) -> void:
 		_try_ground_jump()
 	_solve_ropes(delta)
 	if on_enemy == 0:
-		_damp_rope_gain(speed_before)
+		_damp_rope_gain(speed_before, delta)
+		_track_swing()
 
 
 ## Langsamerer Schwung-Aufbau: Tempo-Zuwachs ueber rope_gain_from zaehlt nur anteilig (Richtung bleibt).
-func _damp_rope_gain(speed_before: float) -> void:
+## Pendel: Tempo aus dem Fall (Energieerhalt) zaehlt voll – man kommt auf der anderen Seite fast
+## auf derselben Hoehe heraus; gedaempft wird nur, was die Winde dazugibt.
+func _damp_rope_gain(speed_before: float, delta: float) -> void:
 	var speed := velocity.length()
-	var floor_speed := maxf(speed_before, rope_gain_from)
+	var fall_speed := sqrt(speed_before * speed_before + 2.0 * gravity * maxf(-velocity.y, 0.0) * delta)
+	var floor_speed := maxf(maxf(speed_before, rope_gain_from), fall_speed)
 	if speed <= floor_speed:
 		return
 	velocity = velocity.normalized() * (floor_speed + (speed - floor_speed) * rope_momentum_gain)
+
+
+## Merkt sich, wie tief der Guardian im laufenden Schwung unter dem Anker hing.
+func _track_swing() -> void:
+	for h in hooks:
+		if h.active and not h.combat:
+			_swing_dip = maxf(_swing_dip, h.pivot().y - global_position.y)
 
 
 ## Seil-Physik mit echter Vektor-Summe:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless-Test: Guardian-Modell (Skelett), prozedurale Animation, Grapple-Slash (Auto-Schlag, Durchschnitt,
-## Hakenflug), Kampf-Effekte und aufgeraeumtes HUD (Uhr oben rechts, Tab-Uebersicht mit Live-Werten).
+## Hakenflug), Schwung (verlustfreies Pendel, Perfekt-Loslassen, Windstoss), Kampf-Effekte und aufgeraeumtes HUD (Uhr oben rechts, Tab-Uebersicht mit Live-Werten).
 ## Aufruf: godot --headless --path . --script res://tests/guardian_feel_test.gd
 ## Exit-Code 0 = alles ok, 1 = Fehler.
 
@@ -31,6 +31,7 @@ func _run() -> void:
 	await _test_landing_dust()
 	await _test_slam()
 	await _test_rope_fling()
+	await _test_swing()
 	await _test_hook_shot()
 	await _test_auto_slash()
 	await _test_crit()
@@ -166,6 +167,69 @@ func _test_rope_fling() -> void:
 	fx.impact_frame()
 	_check(fx._impact_rect.visible, "Impact-Frame sichtbar")
 	await _place(Vector3(0, 1.2, 0))
+
+
+func _test_swing() -> void:
+	print("Schwung: Pendel, Perfekt-Loslassen, Windstoss")
+	var up35 := Vector3(0, sin(deg_to_rad(35.0)), -cos(deg_to_rad(35.0)))
+	_check(g.swing_quality(up35 * 40.0, 20.0) > 0.95, "Aufschwung unter 35 Grad = perfekt")
+	_check(g.swing_quality(up35 * 40.0, 2.0) == 0.0, "ohne Pendel kein Kick")
+	_check(g.swing_quality(Vector3(0, -0.5, -1).normalized() * 40.0, 20.0) == 0.0, "im Abschwung kein Kick")
+	await _test_pendulum()
+	# Perfekt-Loslassen: Kick + Ladung zurueck
+	await _place(Vector3(0, 30, 0))
+	g.dash_charges = 0
+	g._swing_dip = 20.0
+	g.velocity = up35 * 40.0
+	var perfect := []
+	g.swing_perfect.connect(func(q: float, _v: Vector3) -> void: perfect.append(q), CONNECT_ONE_SHOT)
+	g._release_fling()
+	_check(perfect.size() == 1 and g.velocity.length() > 40.0 + g.perfect_kick * 0.9,
+			"Perfekt-Loslassen: Kick auf %.0f m/s" % g.velocity.length())
+	_check(g.dash_charges == 1, "Perfekt-Loslassen gibt eine Windstoss-Ladung zurueck")
+	# Windstoss: faengt den Fall ab, Ladungen, Auffuellen am Boden
+	await _place(Vector3(0, 30, 0))
+	g.dash_charges = g.air_dash_charges
+	g.velocity = Vector3(0, -20, 0)
+	var dashed := []
+	g.air_dashed.connect(func(v: Vector3) -> void: dashed.append(v), CONNECT_ONE_SHOT)
+	_check(g.air_dash() and g.velocity.y > 0.0 and dashed.size() == 1, "Windstoss faengt den Fall ab")
+	g._dash_cd = 0.0
+	_check(g.air_dash() and not g.air_dash(), "Ladungen verbraucht")
+	for i in 240:
+		await physics_frame
+		if g.is_on_floor():
+			break
+	await _frames(2)
+	_check(g.dash_charges == g.air_dash_charges, "am Boden wieder voll")
+	_check(not g.air_dash(), "kein Windstoss am Boden")
+	await _place(Vector3(0, 1.2, 0))
+
+
+## Starres Seil, Start waagerecht: unten fast volles Fall-Tempo, drueben fast wieder auf Starthoehe.
+func _test_pendulum() -> void:
+	var rope := 30.0
+	var start := Vector3(-120, 45, 100)
+	await _place(start)
+	g.hook_left.attach(start + Vector3(0, 0, -rope), null, start)
+	g._primary = g.hook_left
+	Input.action_press("move_back")
+	var bottom_speed := 0.0
+	var top := -INF
+	for i in 300:
+		await physics_frame
+		if g.global_position.z < start.z - rope:
+			top = maxf(top, g.global_position.y)
+			if g.velocity.y < 0.0 and top > start.y - rope * 0.8:
+				break
+		else:
+			bottom_speed = maxf(bottom_speed, g.velocity.length())
+	Input.action_release("move_back")
+	var ideal := sqrt(2.0 * g.gravity * rope)
+	_check(bottom_speed > ideal * 0.9, "Pendel unten %.0f von %.0f m/s" % [bottom_speed, ideal])
+	_check(top > start.y - rope * 0.2, "Pendel kommt drueben fast auf Hoehe (%.1f von %.1f m)" % [top, start.y])
+	_check(g._swing_dip > rope * 0.8, "Pendel-Tiefe gemerkt (%.0f m)" % g._swing_dip)
+	g._release_all_hooks()
 
 
 ## Guardian aus height mit Fall-Tempo fallen lassen; Summe der Staub-Partikel nach der Landung.
@@ -341,6 +405,10 @@ func _test_hud() -> void:
 	g.velocity = Vector3(0, 0, -33)
 	await _process_frames(1)
 	_check((hud.get_node("%SpeedValue") as Label).text == "33", "Tempo-Anzeige unten")
+	g.dash_charges = 1
+	await _process_frames(1)
+	_check(hud.dash_label.visible and hud.dash_label.get_parsed_text() == MinimalHUD.DASH_PIP.repeat(g.air_dash_charges),
+			"Windstoss-Ladungen neben dem Tempo")
 
 
 # --- Hilfen ---------------------------------------------------------------

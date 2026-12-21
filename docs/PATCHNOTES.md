@@ -4,6 +4,26 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-21 – Schwung: Pendel, Perfekt-Loslassen und Windstoß
+- **Pendeln fühlt sich jetzt wie ein echtes Pendel an:** Tempo, das man am Seil durch den Fall gewinnt,
+  geht nicht mehr verloren. Von oben eingeschwungen kommt man auf der anderen Seite fast auf derselben
+  Höhe wieder heraus (am starren Seil mit S). Gedämpft wird nur noch, was die Winde dazugibt.
+- **Perfekt-Loslassen:** Wer nach einem echten Pendel (mindestens 6 m unter dem Anker) im Aufschwung
+  loslässt, bekommt einen Schwung-Kick von bis zu 14 m/s obendrauf. Am stärksten wirkt er bei etwa 35°
+  nach oben, ab 10° oder 60° gibt es nichts mehr. Dazu kommt eine Windstoß-Ladung zurück.
+  - Rückmeldung: goldener Doppelring, Funken, ein kurzer Zeit-Stopp, kräftiger FOV-Stoß und ein heller
+    Einrast-Klang.
+- **Windstoß (Shift in der Luft):** Ein Druckluft-Stoß in Blickrichtung, der auch einen Fall abfängt.
+  - Geht nur in der Luft und ohne Seil.
+  - 2 Ladungen; sie füllen sich am Boden und an der Wand wieder auf.
+  - Die Ladungen stehen als ◆◆ neben der Tempo-Anzeige.
+  - Rückmeldung: Druckluft-Wolke nach hinten, Ring, Nachbilder und ein tiefes Zischen.
+- **Flug nach dem Loslassen:** Die verstärkte Schwerkraft beim Aufsteigen ohne gehaltene Sprungtaste gilt
+  nur noch für echte Sprünge. Nach dem Ausklinken oder einem Windstoß fliegt man den vollen Bogen.
+- **Geprüft für den Wächter-Ring:** Bei 270 m Lücke zwischen zwei Händen (29 Wächter) kommt man aus dem
+  Stand mit Perfekt-Loslassen und Windstoß bis auf 58 m an die nächste Hand, also in Haken-Reichweite.
+  Ohne Perfekt-Loslassen reicht es nicht.
+
 ### 2026-12-19 – Hochland: neue Landfläche hinter der Steilwand mit allen Biomen
 - **Das Hochland ist jetzt eine eigene, weite Landschaft:** Hinter der Steilwand liegt eine hügelige
   Hochebene von rund 1,6 × 2 km (gut 2 km² begehbar). Sie steigt nach Süden leicht an und ist ringsum von

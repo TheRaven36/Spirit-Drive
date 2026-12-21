@@ -86,6 +86,10 @@ const KILL_SHAKE := 0.3
 const IMPACT_FRAME_FROM := 0.8
 const IMPACT_FRAME_TIME := 0.06
 const CRIT_COLOR := Color(1.0, 0.8, 0.25)
+## Windstoss: heller Luftdruck-Puff (Wolke + Ring hinter dem Guardian).
+const DASH_COLOR := Color(0.8, 0.93, 1.0, 0.85)
+## Perfekter Schwung: kurzer Zeit-Stopp (s) vor dem Kick – der Moment soll "einrasten".
+const PERFECT_HITSTOP := 0.05
 ## Speedline-Stoss (Abklingrate je s) fuer Tempo-Wechsel (Einrasten, Ausklinken, Slam).
 const SPEED_PULSE_DECAY := 2.5
 ## Bodenrisse: Anzahl Aeste (min, max), Lebensdauer, Farben (dunkler Riss, glimmender Kern).
@@ -151,6 +155,8 @@ func _ready() -> void:
 	guardian.slam_started.connect(_on_slam_started)
 	guardian.slammed.connect(_on_slammed)
 	guardian.rope_flung.connect(_on_rope_flung)
+	guardian.swing_perfect.connect(_on_swing_perfect)
+	guardian.air_dashed.connect(_on_air_dashed)
 	guardian.hook_fired.connect(func(_h: GrappleHook) -> void: sfx("hook_fire", -6.0, randf_range(0.95, 1.1)))
 	# Kinder sind vor dem Guardian bereit -> Messer direkt holen (guardian.knife ist noch leer).
 	var knife := guardian.get_node("Knife") as KnifeCombat
@@ -361,6 +367,39 @@ func _on_rope_flung(vel: Vector3) -> void:
 	_ghost_force = 0.3
 	if not _headless:
 		guardian.add_fov_kick(5.0)
+
+
+## Perfekt getimtes Loslassen: goldener Doppelring, Funken, Mini-Zeitstopp, kraeftiger FOV-Stoss.
+func _on_swing_perfect(q: float, vel: Vector3) -> void:
+	var pos := guardian.global_position
+	var dir := vel.normalized()
+	shockwave(pos - dir * 0.6, CRIT_COLOR, 3.0 + 2.0 * q, vel)
+	shockwave(pos - dir * 2.0, CRIT_COLOR.lerp(Color.WHITE, 0.5), 1.8 + q, vel)
+	flash(pos, CRIT_COLOR, 1.2 + q, 0.25)
+	burst(pos, CRIT_COLOR, 18 + int(12 * q), 9.0)
+	sfx("hook_latch", -4.0, 1.4 + 0.3 * q)
+	sfx("slash", -10.0, 0.6)
+	hitstop(PERFECT_HITSTOP * q)
+	_speed_pulse = 1.0
+	_ghost_force = 0.6
+	if not _headless:
+		guardian.add_fov_kick(6.0 + 4.0 * q)
+		guardian.add_camera_shake(0.1 + 0.1 * q)
+
+
+## Windstoss: Druckluft-Wolke nach hinten, Ring, Nachbilder, Zisch-Sound.
+func _on_air_dashed(vel: Vector3) -> void:
+	var pos := guardian.global_position
+	var dir := vel.normalized()
+	dust(pos - dir * 0.8, 14, 12.0, 1.4, -dir)
+	shockwave(pos - dir * 1.0, DASH_COLOR, 2.6, vel)
+	burst(pos, DASH_COLOR, 10, 7.0)
+	sfx("hook_fire", -5.0, 0.55)
+	_speed_pulse = maxf(_speed_pulse, 0.85)
+	_ghost_force = maxf(_ghost_force, 0.45)
+	if not _headless:
+		guardian.add_fov_kick(6.0)
+		guardian.add_camera_shake(0.06)
 
 
 # --- Sound ----------------------------------------------------------------

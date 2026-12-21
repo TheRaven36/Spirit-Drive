@@ -25,7 +25,8 @@ scenes/ui/minimal_hud.tscn  Minimal-HUD (Haken-Klammern am Fadenkreuz, Tempo + H
 scenes/ui/damage_number.tscn  Eine Floating Damage Number (Label + Pop-Tween)
 scenes/areas/prologue.tscn  Prolog-Areal (eigener ummauerter Hof abseits der Landzunge)
 scripts/
-  guardian_controller.gd    Spieler: Movement, Wall-Run, Slam (Strg/B), Ausklinken mit Schwung, Seilphysik, Kamera (Wackeln/FOV-Kick/Schraeglage),
+  guardian_controller.gd    Spieler: Movement, Wall-Run, Slam (Strg/B), Ausklinken mit Schwung (Perfekt-Loslassen = Kick),
+                            Windstoss (Shift in der Luft, 2 Ladungen), verlustfreies Pendel, Seilphysik, Kamera (Wackeln/FOV-Kick/Schraeglage),
                             Auto-Schlag beim Anflug, Durchschnitt, Seil-Optik (Hakenflug, Welle, Durchhang)
   guardian_animator.gd      Prozedurale Animation des Guardian-Modells (Knochen je Zustand, Slash, Salto, Schal)
   combat_fx.gd              Kampf-/Bewegungs-FX: Hakenkopf, Einrasten, Slash-Bogen, Treffer + Hit-Stop,
@@ -145,7 +146,7 @@ tests/ecosystem_test.gd       9 Bosse + Story-Freischaltung, Population, Besiedl
 tests/prologue_test.gd        Prolog in main.tscn: Schluessel -> Ruine -> Geschirr -> 3 Statuen -> Ausgang
 tests/flying_enemy_test.gd    Flieger: Luft-Position, Luft-Schuss, Sturzflug, Absturz/Konter, Grapple-Reaktion
 tests/health_bar_test.gd      Lebensbalken: Abzug pro Treffer, Ruestung, neutrale Tiere, Nachlauf-Segment
-tests/guardian_feel_test.gd   Modell/Skelett, Animation, Hakenflug, Auto-Schlag + Durchschnitt, Crit, FX, HUD/Uebersicht
+tests/guardian_feel_test.gd   Modell/Skelett, Animation, Pendel/Perfekt-Loslassen/Windstoss, Hakenflug, Auto-Schlag + Durchschnitt, Crit, FX, HUD/Uebersicht
 tests/harvest_loot_test.gd    Loot-Meldungen (Stapeln, Ausblenden), Abgabe-Hinweis, Item-Daten, Waffen-Pfade, Ernte
 tools/, start_game.bat      Windows-Start (Editor; "play" = Spiel aus dem Projekt) + UID-Konflikt-Fix
 start_game_exe.bat          Spiel direkt als EXE: Pull, bei neuem Commit tools/build_exe.bat

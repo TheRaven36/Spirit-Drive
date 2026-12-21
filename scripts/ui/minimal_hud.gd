@@ -2,7 +2,7 @@ class_name MinimalHUD
 extends CanvasLayer
 ## Minimal-HUD: nur was im Spiel zaehlt – keine Erklaertexte, keine Debug-Werte.
 ##   Fadenkreuz ..... Haken-Klammern L / R links und rechts davon (Cooldown-Fill, Seil/Combat-Farbe)
-##   Unten Mitte .... Tempo (m/s) ueber dem HP-Balken (pulsiert bei wenig Leben)
+##   Unten Mitte .... Tempo (m/s) + Windstoss-Ladungen ueber dem HP-Balken (pulsiert bei wenig Leben)
 ##   Unten links .... 3 Spirit-Slots (Feld = Glow-Rahmen, Waffe = Kern + Klinge), darueber der Spirit-Befehl
 ##   Oben links ..... Klima-Stufe (nur bei Hitze/Kaelte sichtbar)
 ##   Tab / "+" ...... Uebersicht ein/aus: komplette Tastenbelegung + Status + Live-Werte (Tempo, Zustand,
@@ -19,8 +19,9 @@ extends CanvasLayer
 ## Steuerungs-Overlay: [Beschreibung, Actions ...] – Tasten kommen live aus der InputMap.
 const CONTROLS := [
 	["Laufen", "move_forward", "move_left", "move_back", "move_right"],
-	["Sprint", "sprint"], ["Sprung", "jump"],
+	["Sprint / in der Luft: Windstoß", "sprint"], ["Sprung", "jump"],
 	["Seil (Doppel-Tap = 2. Haken, W = Turbo, S = starr)", "grapple"],
+	["Im Aufschwung loslassen = Schwung-Kick + Windstoß-Ladung", "grapple"],
 	["Angriff / Gegner greifen – halten = Anflug + Auto-Schlag", "attack"],
 	["Slam (in der Luft): Sturz + Boden-Impact", "slam"],
 	["Ziel wählen (halten = lösen)", "hard_lock"], ["Trefferpunkt wechseln", "lock_next", "lock_prev"],
@@ -46,6 +47,10 @@ const CONTROLS := [
 const SPEED_HOT := 40.0
 const COL_SPEED := Color(1, 1, 1, 0.9)
 const COL_SPEED_HOT := Color(1.0, 0.72, 0.3)
+## Windstoss-Ladungen neben dem Tempo: voll = hell, leer = schwach.
+const DASH_PIP := "◆"
+const COL_DASH := Color(0.8, 0.93, 1.0, 0.95)
+const COL_DASH_EMPTY := Color(1, 1, 1, 0.2)
 ## ... HP-Balken pulsiert unter diesem Anteil.
 const LOW_HP := 0.3
 const COL_HP := Color(0.95, 0.32, 0.3, 0.95)
@@ -58,6 +63,7 @@ var command_label: Label
 const COMMAND_LABEL_OFFSET := Vector2(24, -92)
 var climate_label: Label
 var _spirit_entity: SpiritEntity
+var dash_label: RichTextLabel
 
 
 func _ready() -> void:
@@ -80,6 +86,7 @@ func _ready() -> void:
 		guardian.hook_released.connect(_on_hook_event)
 	_build_controls()
 	_build_squad_and_climate()
+	_build_dash_label()
 	(%Hint as Label).text = "[%s] schließen" % key_text(&"toggle_controls_overlay")
 
 
@@ -107,9 +114,30 @@ func _process(_delta: float) -> void:
 		hook_left_ind.visible = guardian.has_tool("hook")
 		hook_right_ind.visible = hook_left_ind.visible
 		_update_speed()
+		_update_dash()
 	_update_low_hp()
 	if controls_overlay.visible:
 		_refresh_overlay()
+
+
+func _build_dash_label() -> void:
+	dash_label = RichTextLabel.new()
+	dash_label.bbcode_enabled = true
+	dash_label.fit_content = true
+	dash_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	dash_label.scroll_active = false
+	dash_label.custom_minimum_size = Vector2(40, 0)
+	dash_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_speed_value.get_parent().add_child(dash_label)
+
+
+func _update_dash() -> void:
+	var text := ""
+	for i in guardian.air_dash_charges:
+		var col := COL_DASH if i < guardian.dash_charges else COL_DASH_EMPTY
+		text += "[color=#%s]%s[/color]" % [col.to_html(), DASH_PIP]
+	dash_label.text = text
+	dash_label.visible = guardian.has_tool("hook")
 
 
 func _update_speed() -> void:
