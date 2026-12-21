@@ -167,6 +167,12 @@ func _ready() -> void:
 	var island := Island.new()
 	island.name = "Island"
 	add_child(island)
+	var wardens := WardenRing.new()
+	wardens.name = "WardenRing"
+	add_child(wardens)
+	var sky := SkyIsland.new()
+	sky.name = "SkyIsland"
+	add_child(sky)
 	var grove := MammothGrove.new()
 	grove.name = "MammothGrove"
 	add_child(grove)

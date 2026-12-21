@@ -4,6 +4,27 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-21 – Wächter-Ring, schwebende Felsen und Himmelsinsel
+- **29 Wächter stehen in einem perfekten Kreis um die Insel** (Radius 2180 m), alle im tiefen Wasser.
+  Jede Statue ist 200 m hoch, 50 m davon unter Wasser, und hat die Arme mit offenen Händen ausgebreitet
+  (Spannweite 200 m). Die Hände sind 112 m über dem Wasser und dienen als Haken-Ziele.
+- **Die Lücke zwischen zwei Händen beträgt höchstens 255 m.** Ohne gutes Schwingen kommt man nicht
+  hinüber; mit Perfekt-Loslassen und Windstoß schafft man es. An der Landzunge bleibt ein 767 m
+  breites Tor offen, damit man dort ankommen kann. Auf diesen Positionen kann später eine
+  Schutzkuppel aufgebaut werden.
+- **Schwebende Felsen kreisen spiralig um den Gipfel:** 51 Brocken in 7 Gruppen. Zwischen den Gruppen
+  liegen große Lücken, so dass man ein Viertel bis halb um den Gipfel herumschwingen muss. Dort, wo
+  die Brocken herausgerissen wurden, hat die Gipfelflanke Narben.
+- **Ein unregelmäßiger Schweif aus Felsen führt vom Gipfel hinauf zur Himmelsinsel.**
+- **Die Himmelsinsel schwebt auf 1350 m über dem Gipfel** (etwa 560 × 420 m, die Decke liegt bei 1500 m).
+  Sie hat einen flachen Rücken mit Felsblöcken und darunter einen zerklüfteten Felskegel mit
+  hängenden Zacken. Sie wird die zweite Basis; die Stationen dort folgen noch.
+  - Am Nordrand stürzt ein Wasserfall hinab und löst sich auf halber Höhe im Wind in Nebel auf.
+- Technik:
+  - `WardenRing` und `SkyIsland` sind je ein MultiMesh mit einem Body.
+  - Der Wasser-Shader kann mit `fade_end` sein Ende ausblenden.
+  - In `world_test` gibt es neue Prüfungen für Ring, Felsen und Himmelsinsel.
+
 ### 2026-12-21 – Die Insel: Massiv in der Mitte, Tiefland mit sechs Biomen ringsum
 - **Die Welt ist jetzt eine runde Insel von etwa 4 × 4 km.** Landzunge, Zuflucht, Festland, Kathedrale
   und Steilwand bleiben wie bisher die Ankunft im Norden. Links und rechts der Landzunge liegen Buchten.

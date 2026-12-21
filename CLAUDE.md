@@ -57,7 +57,13 @@ scripts/
                             Bauplatz des Suedlagers; Formen zum Backen + Wasser-Optik),
                             Highland (Massiv in der Mitte der Insel: Hochplateau hinter der Steilwand mit Buchten/Spornen
                             am steil abfallenden Rand, spitzer Schneegipfel (Schnee per snow_peak im terrain-Shader),
-                            Schmelzbach -> Hochsee -> Quellfluss -> Quellfall; Formen zum Backen + Wasser-Optik),
+                            Schmelzbach -> Hochsee -> Quellfluss -> Quellfall, Narben der schwebenden Felsen in der
+                            Gipfelflanke; Formen zum Backen + Wasser-Optik),
+                            WardenRing (29 Waechter-Statuen, 200 m hoch, auf einem Kreis r 2180 m im tiefen Wasser um die
+                            Insel, Arme ausgebreitet = Haken-Ziele, Tor an der Landzunge; MultiMesh + ein Body),
+                            SkyIsland (Himmelsinsel ~560x420 m auf 1350 m ueber dem Gipfel mit Felskegel + Zacken,
+                            schwebende Felsen in Gruppen spiralig um den Gipfel + Schweif hinauf, Wasserfall am Nordrand,
+                            der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland),
                             MammothGrove (Mammutwald im Tiefland westlich des Massivs: Riesenbaeume so hoch wie die Kathedrale,
                             4-5 Aeste mit Laubballen, Haken-Bahn ohne Einzelgaenger; MultiMesh je Form + ein Body),
                             Cathedral (gotische Ruine in der Felsnische der Steilwand, Portal nach Norden: Buendelpfeiler,
@@ -120,7 +126,7 @@ assets/world/mountain_mesh.res     Gebackenes Steilwand-Mesh (tools/build_mounta
 assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen), terrain (Gelaende:
                             Gras/Fels/Sand/Steppe/Wueste per Hoehenkarte, Schnee am Gipfel, Fels triplanar, Bump-Relief, nasse Flussufer), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
-                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender), sky (Himmel: Verlauf,
+                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender, fade_end = Ausblenden am Ende), sky (Himmel: Verlauf,
                             Sonnen-/Mondscheibe mit Hof, Wolkendecke je Wetter; Farben setzt DayNightCycle)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
@@ -133,7 +139,8 @@ tests/spirit_entity_test.gd   Feld-Spirit-KI: Follow, Bodyguard, Hard-Lock-Befeh
 tests/homebase_test.gd        Homebase: Stationen, Interaktion, Altar-Kombinationen, SafeZone
 tests/world_test.gd           Landzunge: Kathedrale + Steilwand genau einmal fest, verankert, Portal nach Norden,
                             Hochland (Flaeche, Schneegipfel, Hochsee + Baeche), Tiefland (Mammutwald, Duenen, Fluesse
-                            mit Faellen, Seen), Wasserfaelle,
+                            mit Faellen, Seen), Wasserfaelle, Waechter-Ring (Kreis, Wasser, Hand-Abstand, Tor),
+                            schwebende Felsen (Gruppen, Luecken, Schritt) + Narben, Himmelsinsel (Schweif, traegt, Wasserfall),
                             Felsnische/Zapfen/Tunnel, Aufstieg ueber das Felsband, ebenes Hochland, Horst, Kartenrand,
                             Simse + Kristalladern, kein Fels in
                             Spawns/Fusswegen, keine Kasten-Raeume,

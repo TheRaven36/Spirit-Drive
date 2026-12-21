@@ -22,6 +22,8 @@ uniform float foam_base : hint_range(0.0, 1.0) = 0.0;
 uniform float soft_sides : hint_range(0.0, 1.0) = 0.0;
 // Breite (m) der weichen Ausblendung bei soft_sides.
 uniform float side_fade = 4.0;
+// Anteil am Ende des Bands (UV.y -> 1), ueber den es sich aufloest (Wasserfall, der im Wind verweht).
+uniform float fade_end : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 
 float hash(vec2 p) {
@@ -87,6 +89,9 @@ void fragment() {
 	// Wasserfall: zerfranste Seiten statt gerader Kanten; Fluss: Raender weich ausblenden.
 	ALPHA *= mix(1.0, smoothstep(0.0, shore_foam, side - grain * shore_foam), foam_base);
 	ALPHA *= mix(1.0, smoothstep(0.0, side_fade, edge - grain * side_fade * 0.5), soft_sides);
+	if (fade_end > 0.0) {
+		ALPHA *= 1.0 - smoothstep(1.0 - fade_end, 1.0, UV.y + (grain - 0.5) * fade_end * 0.6);
+	}
 	ROUGHNESS = mix(0.06, 0.85, foam);
 	METALLIC = mix(0.2, 0.0, foam);
 	// Wasserfall-Gischt leuchtet leicht (Blickfang auch an der schattigen Wand).

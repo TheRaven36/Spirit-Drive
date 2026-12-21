@@ -113,7 +113,8 @@ static func _spire(x: float, z: float) -> float:
 	if t >= 1.0:
 		return -INF
 	var rise := pow(1.0 - t, SPIRE_SHAPE)
-	return BASE + (SPIRE.y - BASE) * rise - absf(_fbm(x, z, 30.0, 65)) * SPIRE_CRAGS * rise
+	# Narben: dort wurden die schwebenden Felsen aus der Flanke gerissen
+	return BASE + (SPIRE.y - BASE) * rise - absf(_fbm(x, z, 30.0, 65)) * SPIRE_CRAGS * rise - SkyIsland.scar_depth(x, z)
 
 
 ## Nasses Ufer an Baechen und See (0..1, fuers Faerben).

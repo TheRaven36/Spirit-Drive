@@ -41,6 +41,8 @@ const HIGHLAND_KM2 := 2.0
 ## Zonen hoechstens; Tiefland: Blick zum Gipfel endet hoechstens so weit (m) vor dem Massiv-Rand.
 const MAX_ZONES := 26
 const MASSIF_SEEN := 150.0
+## Waechter-Ring: groesste Luecke zwischen zwei Haenden (m).
+const WARDEN_GAP := 275.0
 const AREA_STEP := 25.0
 
 var _fails := 0
@@ -69,6 +71,8 @@ func _run() -> void:
 	_test_map_edge()
 	_test_shelves()
 	_test_landscape()
+	_test_wardens()
+	_test_sky()
 	_test_no_box_rooms()
 	_test_graph()
 	_test_on_foot_links()
@@ -332,6 +336,68 @@ func _test_landscape() -> void:
 				"Wasserfall %d: frei in der Klamm, Becken darunter" % i)
 
 
+## Waechter-Ring: 29 Waechter auf dem Kreis, alle im tiefen Wasser, Haende 112 m ueber dem Meer und
+## greifbar; zwischen zwei Haenden hoechstens WARDEN_GAP m (ausser am Tor bei der Landzunge).
+func _test_wardens() -> void:
+	print("Waechter-Ring")
+	var xfs := WardenRing.transforms()
+	var wet := xfs.all(func(xf: Transform3D) -> bool: return pen.height_at(xf.origin.x, xf.origin.z) < -20.0)
+	var round := xfs.all(func(xf: Transform3D) -> bool:
+			return absf(Vector2(xf.origin.x, xf.origin.z).distance_to(WardenRing.CENTER) - WardenRing.RADIUS) < 0.01)
+	_check(xfs.size() == 29 and wet and round, "29 Waechter auf dem Kreis (r = %.0f m), alle im tiefen Wasser" % WardenRing.RADIUS)
+	var widest := 0.0
+	var gate := 0.0
+	for i in xfs.size():
+		var gap := WardenRing.hands(xfs[i])[1].distance_to(WardenRing.hands(xfs[(i + 1) % xfs.size()])[0])
+		if i == xfs.size() - 1:
+			gate = gap
+		else:
+			widest = maxf(widest, gap)
+	_check(widest <= WARDEN_GAP and gate > widest, "Haende hoechstens %.0f m auseinander, Tor an der Landzunge %.0f m" % [widest, gate])
+	var hand := WardenRing.hands(xfs[3])[0]
+	var hit := _ray(hand + Vector3.UP * 40.0, hand)
+	_check(absf(hand.y - 112.0) < 0.5 and not hit.is_empty() and (hit.collider as Node).name == "WardenBody",
+			"Hand 112 m ueber dem Wasser, greifbar")
+
+
+## Schwebende Felsen: in jeder Gruppe in Haken-Reichweite, zwischen den Gruppen eine Luecke um den Gipfel,
+## frei ueber dem Gelaende, Narben in der Flanke; der Schweif endet in Reichweite des Inselrands; die
+## Himmelsinsel traegt und hat ihren Wasserfall.
+func _test_sky() -> void:
+	print("Schwebende Felsen und Himmelsinsel")
+	var rocks := SkyIsland.rocks()
+	var step := 0.0
+	var gaps := 0
+	var clear := INF
+	for i in rocks.size():
+		var r := rocks[i]
+		clear = minf(clear, r.y - r.w - pen.height_at(r.x, r.z))
+		if i == 0:
+			continue
+		var d := Vector3(r.x, r.y, r.z).distance_to(Vector3(rocks[i - 1].x, rocks[i - 1].y, rocks[i - 1].z))
+		if SkyIsland.group_starts.has(i):
+			gaps += 1
+		else:
+			step = maxf(step, d)
+	_check(step <= g.grapple_range - 5.0 and gaps >= 5 and clear > 10.0,
+			"%d Felsen, %d Gruppen-Luecken, Schritt hoechstens %.0f m, %.0f m frei ueber dem Gelaende" % [rocks.size(), gaps, step, clear])
+	var scar: Vector4 = SkyIsland.scars()[0]
+	_check(SkyIsland.scar_depth(scar.x, scar.y) > 10.0
+			and absf(pen.height_at(scar.x, scar.y) - Peninsula.height_field(scar.x, scar.y)) < 1.0, "Narben in der Gipfelflanke")
+	var last := rocks[-1]
+	var top := SkyIsland.ISLAND
+	var rim := Vector2(last.x - top.x, last.z - top.z)
+	var to_rim := rim.length() - SkyIsland._rim_r(rad_to_deg(atan2(rim.x, rim.y)))
+	_check(last.y > top.y and to_rim < g.grapple_range, "Schweif endet %.0f m neben dem Inselrand, ueber der Oberseite" % to_rim)
+	var land := _ray(top + Vector3.UP * 30.0, top + Vector3.DOWN * 30.0)
+	var island := pen.get_node("SkyIsland")
+	_check(not land.is_empty() and absf(land.position.y - top.y) < 3.0 and top.y < Peninsula.CEILING - 100.0,
+			"Himmelsinsel traegt (Oberseite %.0f m, unter der Decke)" % top.y)
+	var fall := island.get_node("Fall") as MeshInstance3D
+	_check((fall.material_override as ShaderMaterial).get_shader_parameter("fade_end") > 0.0 and island.has_node("Mist"),
+			"Wasserfall loest sich im Wind auf")
+
+
 ## Keine Kasten-Raeume: das alte System ist weg, Zonen haben keinen eigenen Boden, ueber den
 ## Lagerplaetzen ist offener Himmel.
 func _test_no_box_rooms() -> void:
@@ -548,7 +614,9 @@ func _until_ready(max_frames: int) -> void:
 ## Zonen-Inhalt (Tiere, Lager, Props) und Guardian: stehen zufaellig im Strahl, sind aber keine Landmarke.
 ## Zonen-Inhalt (Baeume, Lager) und Mammutwald verdecken die Sicht nicht – nur Gelaende und Fels zaehlen.
 func _bodies() -> Array[RID]:
-	var out: Array[RID] = [g.get_rid(), (pen.get_node("MammothGrove/GroveBody") as StaticBody3D).get_rid()]
+	var out: Array[RID] = [g.get_rid()]
+	for path in ["MammothGrove/GroveBody", "WardenRing/WardenBody", "SkyIsland/SkyBody"]:
+		out.append((pen.get_node(path) as StaticBody3D).get_rid())
 	for b in world.get_node("Areas").find_children("*", "CollisionObject3D", true, false):
 		out.append((b as CollisionObject3D).get_rid())
 	return out
