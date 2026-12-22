@@ -26,7 +26,7 @@ display_name = "Wurzelwald"
 region = 3
 anchor = Vector2(-300, 490)
 radius = 130.0
-tags = PackedStringArray("forest", "hidden_adds", "flying_grapple_minions", "sleep_spot", "feeding_spot")
+tags = PackedStringArray("forest", "conifer", "hidden_adds", "flying_grapple_minions", "sleep_spot", "feeding_spot")
 camp = 3
 camp_start_state = 0
 camp_unlock_quest = &"deliver_timber"
@@ -111,7 +111,7 @@ display_name = "Osthang"
 region = 4
 anchor = Vector2(210, -60)
 radius = 110.0
-tags = PackedStringArray("rock", "sea")
+tags = PackedStringArray("rock", "conifer", "sea")
 
 [sub_resource type="Resource" id="Z_river"]
 script = ExtResource("2_sector")
@@ -218,7 +218,7 @@ region = 5
 anchor = Vector2(-650, 2300)
 radius = 180.0
 temperature_offset = -4.0
-tags = PackedStringArray("ruins", "rock", "anomaly_spot")
+tags = PackedStringArray("ruins", "rock", "conifer", "anomaly_spot")
 
 [sub_resource type="Resource" id="Z_swamp"]
 script = ExtResource("2_sector")
@@ -292,7 +292,7 @@ region = 0
 anchor = Vector2(0, 2150)
 floor_height = 1350.0
 radius = 280.0
-tags = PackedStringArray("forest", "ruins")
+tags = PackedStringArray("forest", "conifer", "ruins")
 camp = 3
 camp_start_state = 0
 camp_build_cost = {

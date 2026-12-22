@@ -4,6 +4,21 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-22 – Nadelbäume
+- **Neue Baumart:** schlanke Nadelbäume (bis gut 35 m) mit sechs übereinander gestuften Nadel-Kegeln.
+  Die Ränder fransen aus und haben kleine Lücken (ausgeschnittene Nadeln), statt glatter Kegel.
+- **Wo sie wachsen:**
+  - Wurzelwald (als Mischwald)
+  - Küstenhang unter der Zuflucht
+  - Alte Warte
+  - Himmelsinsel
+- Am Stamm kann man sich festhaken, wie bei den Laubbäumen.
+- Technik:
+  - Neuer Zonen-Tag `conifer`.
+  - Die Nadel-Textur wird einmal beim Start erzeugt, das Material wird von allen Zonen geteilt.
+  - Je Form gibt es ein MultiMesh.
+  - Der Windhorst bleibt ohne Nadelbäume, damit sein Aufbau im Zeitbudget bleibt.
+
 ### 2026-12-22 – Grafik nach Key-Art: klare Fernsicht, Gottstrahlen, Runen, tiefes Wasser
 - **Klarere Fernsicht:** Bei klarem und bewölktem Wetter ist der Dunst deutlich schwächer. Ferne
   Berge nehmen die Himmelsfarbe an (Luftperspektive), statt grau zu verschwimmen. Gegen die Sonne

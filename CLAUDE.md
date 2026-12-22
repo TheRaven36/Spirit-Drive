@@ -81,7 +81,7 @@ scripts/
                             an den Seitenarmen (fallen aussen und am Nordende zum Tiefland ab), Klammen fuer zwei Wasserfaelle;
                             offline per Surface Nets gebacken, Trimesh-Kollision, solid(), floor_at(x, z, ground)),
                             OrganicMesh (Roehren/Brocken, facettiert, merged = mehrere Formen als ein Mesh, Surface Nets), BoxCluster (Quader-Cluster als ein
-                            Body: Prolog-Hof, Expeditionslager), ZoneProps (Baeume/Felsen/Saeulenstuempfe/Sandsteinnadeln je Zone
+                            Body: Prolog-Hof, Expeditionslager), ZoneProps (Baeume/Nadelbaeume (Alpha-Scissor-Nadeln)/Felsen/Saeulenstuempfe/Sandsteinnadeln je Zone
                             als MultiMesh + ein Body), WorldMapData/WorldSectorData (Zonen: Anker, Radius,
                             floor_height = schwebende Zone, Rueckzugsplaetze, Bann; LOOP_THEMES inkl. Glutduenen = Wueste, SPOT_TAGS)/SectorLink (Uebergangs-Art: Grat, Hang,
                             Bresche, Ufer, Klippe, Felsrippe), WorldMapManager (Zonen-Streamer: Voronoi-Zonen mit
