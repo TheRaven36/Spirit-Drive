@@ -74,10 +74,10 @@ static func add_boundary(parent: Node3D, boxes: Array[Dictionary]) -> StaticBody
 	return body
 
 
+## Erst befuellen, dann einhaengen: jede Shape an einem Body im Baum kostet die Physik einzeln (HQ: 19 -> 1.5 ms).
 static func _add_body(parent: Node3D, body_name: String, boxes: Array[Dictionary]) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = body_name
-	parent.add_child(body)
 	for b in boxes:
 		var shape := BoxShape3D.new()
 		shape.size = b.size
@@ -85,4 +85,5 @@ static func _add_body(parent: Node3D, body_name: String, boxes: Array[Dictionary
 		col.shape = shape
 		col.transform = b.xf
 		body.add_child(col)
+	parent.add_child(body)
 	return body

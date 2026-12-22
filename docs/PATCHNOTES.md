@@ -4,6 +4,15 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-22 – Zonen laden schneller, Zeit-Test stabil
+- **HQ lädt rund 4-mal schneller** (21 ms → 4–6 ms pro Aufbau). Ursache war der Kollisionskörper des
+  Expeditionslagers: Er wurde zuerst eingehängt und dann Box für Box gefüllt, wodurch die Physik
+  jede der 237 Boxen einzeln verarbeitet hat. Jetzt wird er erst gefüllt und dann eingehängt.
+  Das gilt für alle Box-Cluster (Lager, Kathedrale, Prolog).
+- **world_test:** Die Zeitmessungen gelten jetzt als der beste von 3 Versuchen. Ein langsamer
+  Zonenwechsel wird noch einmal gemessen, bevor er als Fehler zählt, denn Zeitmessungen ohne
+  Bildschirm schwanken stark, wenn andere Prozesse laufen.
+
 ### 2026-12-22 – Nadelbäume
 - **Neue Baumart:** schlanke Nadelbäume (bis gut 35 m) mit sechs übereinander gestuften Nadel-Kegeln.
   Die Ränder fransen aus und haben kleine Lücken (ausgeschnittene Nadeln), statt glatter Kegel.
