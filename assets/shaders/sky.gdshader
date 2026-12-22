@@ -1,6 +1,6 @@
 // Himmel der Landzunge: Verlauf Zenit/Horizont/Boden, Sonnen- bzw. Mondscheibe mit Hof,
-// Wolkendecke (fbm auf einer Ebene ueber der Welt). Farben + Bedeckung setzt DayNightCycle;
-// die Wolken nehmen Farbe und Staerke vom Licht (Sonne mittags weiss, abends rot, nachts Mond).
+// Wolkendecke (fbm auf einer Ebene ueber der Welt), Gottstrahlen in den Wolkenluecken um die Sonne.
+// Farben + Bedeckung setzt DayNightCycle; die Wolken nehmen Farbe und Staerke vom Licht (Sonne mittags weiss, abends rot, nachts Mond).
 shader_type sky;
 render_mode use_debanding;
 
@@ -17,6 +17,10 @@ uniform float cloud_scale = 0.7;
 // Helligkeit der Wolken-Unterseite relativ zum Himmel (dunkel = schwere, gotische Wolken).
 uniform float cloud_shade = 0.45;
 uniform vec2 cloud_offset = vec2(0.0);
+// Gottstrahlen: Staerke, Streifen je Umlauf um die Sonne, Buendelung zur Sonne hin.
+uniform float ray_strength = 0.22;
+uniform float ray_count = 46.0;
+uniform float ray_focus = 9.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -46,6 +50,15 @@ vec3 gradient(float h) {
 	return mix(col, ground_color, smoothstep(0.0, 0.2, -h));
 }
 
+// Radiale Streifen um die Sonne (Winkel um die Sonnenachse -> Rauschen); die Naht liegt unter der Sonne.
+float sun_rays(vec3 d, vec3 sun) {
+	vec3 u = normalize(cross(sun, vec3(0.0, 1.0, 0.0)));
+	vec3 v = cross(u, sun);
+	float ang = atan(dot(d, u), dot(d, v));
+	float streak = noise(vec2(ang * ray_count, 0.0)) * noise(vec2(ang * ray_count * 0.37, 5.0));
+	return smoothstep(0.2, 0.6, streak);
+}
+
 void sky() {
 	vec3 d = EYEDIR;
 	vec3 col = gradient(d.y);
@@ -66,6 +79,12 @@ void sky() {
 		vec3 base = mix(top_color, horizon_color, 0.6) * cloud_shade;
 		vec3 lit = base + light * (0.22 + pow(toward, 4.0) * 0.9) * (1.1 - thick);
 		col = mix(col, lit, cover * 0.9);
+		// Strahlen nur bei Bewoelkung und nur dort, wo das Licht durch eine Luecke faellt.
+		if (LIGHT0_ENABLED) {
+			// fleckig: nicht jeder Strahl kommt ganz durch die Wolken
+			float rays = sun_rays(d, LIGHT0_DIRECTION) * pow(toward, ray_focus) * (1.0 - cover) * smoothstep(0.3, 0.7, fbm(uv * 0.6 + 2.0));
+			col += light * rays * ray_strength * smoothstep(0.3, 0.6, cloud_cover);
+		}
 	}
 	COLOR = col;
 }

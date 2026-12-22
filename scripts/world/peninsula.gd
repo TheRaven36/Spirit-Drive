@@ -138,6 +138,8 @@ const WATER_COLOR := Color(0.06, 0.14, 0.17, 0.82)
 ## Fluss: flacher und klarer als das Meer (Bett und Ufer scheinen durch).
 const RIVER_COLOR := Color(0.1, 0.19, 0.19, 0.55)
 const SEA_SIZE := 16000.0
+## Meer: ab dieser Tiefe (m) volle Wasserfarbe, darueber tuerkis (Kuestensaum, Buchten).
+const SEA_DEPTH_FADE := 12.0
 
 static var _noise := {}
 
@@ -149,7 +151,9 @@ func _ready() -> void:
 	_heights = heights.get_data().to_float32_array()
 	_build_terrain(heights, load(MASK_PATH) as Image)
 	_build_bounds()
-	add_child(_water("Sea", _plane(Vector2.ONE * SEA_SIZE), Vector2.ONE * SEA_SIZE, Vector2.ZERO))
+	var sea := _water("Sea", _plane(Vector2.ONE * SEA_SIZE), Vector2.ONE * SEA_SIZE, Vector2.ZERO)
+	(sea.material_override as ShaderMaterial).set_shader_parameter("depth_fade", SEA_DEPTH_FADE)
+	add_child(sea)
 	_build_river()
 	_build_falls()
 	_build_cliff_rocks()

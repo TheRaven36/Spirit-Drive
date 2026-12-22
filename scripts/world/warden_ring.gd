@@ -5,6 +5,8 @@ extends Node3D
 ## breitet die Arme aus (200 m Spannweite, Haende 112 m ueber dem Wasser): man schwingt von Hand zu Hand
 ## um die Insel. Die Luecke zwischen zwei Haenden (gut 250 m) schafft nur, wer perfekt loslaesst und den
 ## Windstoss nutzt. Bei der Landzunge bleibt ein Tor: dort stehen die beiden Tor-Waechter weiter auseinander.
+## Auf Brust und Ruecken leuchtet eine violette Doppelwinkel-Rune (Bloom; vom Meer und von der Insel aus
+## zu sehen).
 ## Eine Form (ein MultiMesh), alle Kollisionen (Gewand, Rumpf, Arme, Haende, Kopf) in EINEM StaticBody3D.
 
 ## Kreis: Mitte (x/z) und Radius (m); Anzahl; Tor-Waechter als Bogenlaenge (m) ab der Landzunge
@@ -37,6 +39,14 @@ const BELT := Vector3(19.0, 3.5, 12.0)
 const STONE := Color(0.62, 0.66, 0.6)
 const MASK_TINT := Color(0.92, 0.9, 0.82)
 const BASE_COLOR := Color(0.5, 0.52, 0.5)
+## Rune: Hoehe der Mitte (m), Winkel (Schenkel-Laenge, Staerke, Tiefe m), Neigung der Schenkel (rad),
+## Abstand der beiden Winkel (m); Farbe und Leuchtkraft (ueber der Bloom-Schwelle).
+const RUNE_Y := 138.0
+const CHEVRON := Vector3(10.0, 1.6, 4.0)
+const CHEVRON_TILT := 0.8
+const CHEVRON_GAP := 6.5
+const RUNE_COLOR := Color(0.78, 0.3, 1.0)
+const RUNE_ENERGY := 5.0
 
 
 func _ready() -> void:
@@ -56,6 +66,44 @@ func _ready() -> void:
 	mmi.multimesh = mm
 	mmi.material_override = BoxCluster.stone_material(BASE_COLOR)
 	add_child(mmi)
+	add_child(_runes(spots))
+
+
+## Runen vorn und hinten auf dem flachen Rumpf (halb eingelassen) als ein MultiMesh.
+func _runes(spots: Array[Transform3D]) -> MultiMeshInstance3D:
+	var front := BODY_R[1] * BODY_DEPTH
+	var sides := [Transform3D(Basis(), Vector3(0, RUNE_Y, -front)), Transform3D(Basis(Vector3.UP, PI), Vector3(0, RUNE_Y, front))]
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _rune_mesh()
+	mm.instance_count = spots.size() * sides.size()
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, spots[i / sides.size()] * sides[i % sides.size()])
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = RUNE_COLOR.darkened(0.6)
+	mat.emission_enabled = true
+	mat.emission = RUNE_COLOR
+	mat.emission_energy_multiplier = RUNE_ENERGY
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Runes"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
+
+
+## Zwei nach oben zeigende Winkel (Spitze oben), Mitte im Ursprung.
+static func _rune_mesh() -> ArrayMesh:
+	var bar := BoxMesh.new()
+	bar.size = Vector3(CHEVRON.y, CHEVRON.x, CHEVRON.z)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 2:
+		var apex := Vector3(0, (k - 0.5) * CHEVRON_GAP + CHEVRON.x * 0.35, 0)
+		for side in [-1.0, 1.0]:
+			var down := Vector3(side * sin(CHEVRON_TILT), -cos(CHEVRON_TILT), 0)
+			st.append_from(bar, 0, Transform3D(Basis(Vector3.BACK, side * CHEVRON_TILT), apex + down * CHEVRON.x * 0.5))
+	return st.commit()
 
 
 ## Standorte (Fuss) und Ausrichtung aller Waechter: Arme tangential, Blick nach aussen.

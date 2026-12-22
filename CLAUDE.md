@@ -60,7 +60,8 @@ scripts/
                             Schmelzbach -> Hochsee -> Quellfluss -> Quellfall, Narben der schwebenden Felsen in der
                             Gipfelflanke; Formen zum Backen + Wasser-Optik),
                             WardenRing (29 Waechter-Statuen, 200 m hoch, auf einem Kreis r 2180 m im tiefen Wasser um die
-                            Insel, Arme ausgebreitet = Haken-Ziele, Tor an der Landzunge; MultiMesh + ein Body),
+                            Insel, Arme ausgebreitet = Haken-Ziele, Tor an der Landzunge, violette Runen auf Brust/Ruecken (Bloom);
+                            MultiMesh + ein Body),
                             SkyIsland (Himmelsinsel ~560x420 m auf 1350 m ueber dem Gipfel mit Felskegel + Zacken,
                             schwebende Felsen in Gruppen spiralig um den Gipfel + Schweif hinauf, Wasserfall am Nordrand,
                             der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland; Zone "sky" = 2. Basis mit Lager;
@@ -125,11 +126,11 @@ data/ecosystem/             fauna_catalog.tres (neutrale Fauna, 9 Rudel, 4 Flieg
 assets/models/guardian.glb  Guardian: Low-Poly-Humanoid mit Skelett (SkeletonProfileHumanoid-Namen), Blender-tauglich
 assets/world/peninsula_height.res  Gebackene Hoehenkarte der Landzunge (tools/build_peninsula.gd)
 assets/world/mountain_mesh.res     Gebackenes Steilwand-Mesh (tools/build_mountain.gd)
-assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen), terrain (Gelaende:
-                            Gras/Fels/Sand/Steppe/Wueste per Hoehenkarte, Schnee am Gipfel, Fels triplanar, Bump-Relief, nasse Flussufer), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
+assets/shaders              health_bar, world_stone (Stein von Kathedrale, Fels, Ruinen; Farbvariation je Block + Patina), terrain (Gelaende:
+                            Gras/Fels/Sand/Steppe/Wueste per Hoehenkarte, Schnee am Gipfel, Fels triplanar, Bump-Relief, nasse Flussufer, Moos auf Felsbaendern, Makro-Farbvariation), slash_arc (Slash-Bogen), speed_lines (Bildschirm-Speedlines),
                             spirit_aura (Fresnel-Geister-Schleier der Feld-Spirits), water (Wellen, Ufer-Schaum,
-                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender, fade_end = Ausblenden am Ende), sky (Himmel: Verlauf,
-                            Sonnen-/Mondscheibe mit Hof, Wolkendecke je Wetter; Farben setzt DayNightCycle)
+                            Wasserlinie in Flecken, Stroemung, Wasserfall, weiche Fluss-Raender, fade_end = Ausblenden am Ende, Tiefen-Verlauf tuerkis -> dunkel), sky (Himmel: Verlauf,
+                            Sonnen-/Mondscheibe mit Hof, Wolkendecke je Wetter, Gottstrahlen in Wolkenluecken; Farben setzt DayNightCycle)
 assets/audio/               Effekt-Sounds (Haken, Slash, Treffer, Landung, Fahrtwind-Schleife)
 tools/build_guardian_model.gd  Erzeugt guardian.glb (godot --headless --path . --script res://tools/build_guardian_model.gd)
 tools/build_sfx.gd          Synthetisiert assets/audio/*.wav (gleicher Aufruf)

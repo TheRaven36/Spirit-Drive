@@ -20,6 +20,10 @@ uniform float rim_amount : hint_range(0.0, 1.0) = 0.3;
 uniform float bevel : hint_range(0.0, 0.5) = 0.14;
 uniform float streaks : hint_range(0.0, 1.0) = 0.35;
 uniform bool use_instance_tint = false;
+// Farbvariation: jeder Block leicht anders getoent (kein Wiederholmuster), dazu grossflaechige
+// warme/kuehle Patina-Flecken auch auf Naturstein.
+uniform float tile_tint : hint_range(0.0, 0.4) = 0.1;
+uniform float patina : hint_range(0.0, 0.3) = 0.08;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -68,6 +72,10 @@ void fragment() {
 	col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), desaturate);
 	col *= mix(0.72, 1.08, fbm(uv * 0.12)) * mix(0.88, 1.06, mix(0.5, block, masonry));
 	col *= mix(mix(0.78, 1.1, fbm(vec2(uv.x * 0.7, uv.y * 0.06))), 1.0, masonry);
+	vec3 shift = vec3(hash(floor(q) + 3.1), hash(floor(q) + 7.7), hash(floor(q) + 1.3)) - 0.5;
+	col *= 1.0 + shift * tile_tint * masonry;
+	float warm = fbm(world_pos.xz * 0.012 + vec2(world_pos.y * 0.02, 0.0));
+	col *= mix(vec3(1.0 + patina, 1.0, 1.0 - patina), vec3(1.0 - patina, 1.0, 1.0 + patina), warm);
 	// Moos/Schmutz sammelt sich auf Oberseiten.
 	float moss = smoothstep(0.55, 0.95, world_normal.y) * smoothstep(0.45, 0.72, fbm(uv * 0.3 + 7.0));
 	col = mix(col, moss_color * mix(0.8, 1.2, block), moss * moss_amount);

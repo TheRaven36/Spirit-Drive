@@ -20,6 +20,9 @@ uniform vec3 mud_color : source_color = vec3(0.2, 0.21, 0.17);
 uniform vec3 dune_color : source_color = vec3(0.6, 0.49, 0.34);
 uniform vec3 steppe_color : source_color = vec3(0.4, 0.37, 0.25);
 // Schnee: Gipfel-Mitte xz, Radius (m), Schneegrenze (Welt-Hoehe); Radius 0 = aus.
+uniform vec3 moss_color : source_color = vec3(0.19, 0.25, 0.14);
+// Grossflaechige Farbvariation (warm/kuehl) gegen gleichfoermige Flaechen ueber Kilometer.
+uniform float macro_tint : hint_range(0.0, 0.3) = 0.09;
 uniform vec4 snow_peak = vec4(0.0);
 uniform vec3 snow_color : source_color = vec3(0.88, 0.9, 0.95);
 uniform float rim_amount : hint_range(0.0, 1.0) = 0.2;
@@ -101,6 +104,11 @@ void fragment() {
 	float layer = noise(vec2(world_pos.y * 0.45 + rn * 2.5, (world_pos.x + world_pos.z) * 0.015));
 	vec3 rock_col = rock_color * mix(0.68, 1.12, rn) * mix(0.86, 1.04, layer);
 	col = mix(col, rock_col, rock);
+	// Moos auf flacheren Felsbaendern (nicht in der Wueste).
+	float moss = rock * smoothstep(0.5, 0.72, n.y + (rn - 0.5) * 0.3) * smoothstep(0.4, 0.65, fine);
+	col = mix(col, moss_color * mix(0.85, 1.15, grain), moss * (1.0 - desert));
+	float macro = fbm(world_pos.xz * 0.004 + 3.0);
+	col *= mix(vec3(1.0 + macro_tint, 1.0, 1.0 - macro_tint), vec3(1.0 - macro_tint, 1.0, 1.0 + macro_tint * 0.5), macro);
 	// Wueste: Sand statt Gras, Rippel quer zum Wind, an steilen Duenenflanken heller.
 	float ripple = sin(dot(world_pos.xz, vec2(0.8, 0.6)) * 1.6 + fine * 6.0) * 0.5 + 0.5;
 	vec3 dune = dune_color * mix(0.9, 1.06, broad) * mix(0.94, 1.04, ripple * near);

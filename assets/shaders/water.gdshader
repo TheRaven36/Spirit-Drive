@@ -24,6 +24,9 @@ uniform float soft_sides : hint_range(0.0, 1.0) = 0.0;
 uniform float side_fade = 4.0;
 // Anteil am Ende des Bands (UV.y -> 1), ueber den es sich aufloest (Wasserfall, der im Wind verweht).
 uniform float fade_end : hint_range(0.0, 1.0) = 0.0;
+// Tiefen-Verlauf: im Flachen tuerkis und klarer, ab depth_fade (m) die volle Wasserfarbe (0 = aus).
+uniform vec3 shallow_color : source_color = vec3(0.12, 0.36, 0.36);
+uniform float depth_fade = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 
 float hash(vec2 p) {
@@ -72,8 +75,9 @@ void fragment() {
 			* (1.0 - soft_sides);
 	// Wasserlinie nur auf liegenden Flaechen (am Wasserfall laege die Wand direkt dahinter).
 	float level = step(0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
-	float contact = smoothstep(contact_foam, contact_foam * 0.3,
-			depth_below(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX));
+	float below = depth_below(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	float contact = smoothstep(contact_foam, contact_foam * 0.3, below);
+	float deep = depth_fade > 0.0 ? smoothstep(0.0, depth_fade, below) : 1.0;
 	// Wasserlinie in weichen, unregelmaessigen Flecken (keine durchgezogene oder gestrichelte Linie).
 	float patches = smoothstep(0.35, 0.75, noise(p * 0.15 + grain));
 	foam = max(foam, contact * level * patches * 0.75);
@@ -84,8 +88,8 @@ void fragment() {
 	foam = max(foam, smoothstep(0.3, 0.7, steep) * mix(0.5, 1.0, noise(p * stretch)));
 
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(water_color.rgb, foam_color, foam);
-	ALPHA = mix(clamp(water_color.a + fresnel * 0.15, 0.0, 1.0), 1.0, foam);
+	ALBEDO = mix(mix(shallow_color, water_color.rgb, deep), foam_color, foam);
+	ALPHA = mix(clamp(water_color.a * mix(0.7, 1.0, deep) + fresnel * 0.15, 0.0, 1.0), 1.0, foam);
 	// Wasserfall: zerfranste Seiten statt gerader Kanten; Fluss: Raender weich ausblenden.
 	ALPHA *= mix(1.0, smoothstep(0.0, shore_foam, side - grain * shore_foam), foam_base);
 	ALPHA *= mix(1.0, smoothstep(0.0, side_fade, edge - grain * side_fade * 0.5), soft_sides);

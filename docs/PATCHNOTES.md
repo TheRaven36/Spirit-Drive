@@ -4,6 +4,24 @@ Neueste Einträge immer oben.
 
 ## Unreleased
 
+### 2026-12-22 – Grafik nach Key-Art: klare Fernsicht, Gottstrahlen, Runen, tiefes Wasser
+- **Klarere Fernsicht:** Bei klarem und bewölktem Wetter ist der Dunst deutlich schwächer. Ferne
+  Berge nehmen die Himmelsfarbe an (Luftperspektive), statt grau zu verschwimmen. Gegen die Sonne
+  leuchtet der Dunst leicht.
+- **Gottstrahlen:** Bei Bewölkung fallen feine Lichtstrahlen durch die Wolkenlücken um die Sonne,
+  fleckig und unregelmäßig. Figuren werden dabei nicht überstrahlt.
+- **Engerer Bloom:** Leuchtendes glüht scharf statt großflächig zu verwischen.
+- **Schatten in Spalten (Umgebungsverdeckung):** größerer Radius, dunkler in Spalten, an
+  Statuen-Füßen und unter Überhängen.
+- **Wächter-Runen:** Jeder Wächter trägt auf Brust und Rücken eine violett leuchtende
+  Doppelwinkel-Rune. Sie ist vom Meer und von der Insel aus zu sehen.
+- **Tiefes Wasser:** Das Meer ist im Flachen türkis und klar (Küstensaum, Buchten) und wird zur Tiefe
+  hin dunkel.
+- **Stein ohne Wiederholmuster:** Jeder Block im Mauerwerk ist leicht anders getönt. Dazu kommen
+  großflächige warme und kühle Patina-Flecken, auch auf Fels und Naturstein.
+- **Gelände:** Auf flacheren Felsbändern wächst Moos. Eine großflächige Farbvariation bricht
+  gleichförmige Flächen über Kilometer auf.
+
 ### 2026-12-21 – Himmelsbasis bekommt ihr eigenes Aussehen
 - **Die Platte der Himmelsinsel ist begrünt.** Die Felsblöcke darauf bleiben Stein.
 - **Plattenplatz und Steinkreis:** Das Lager steht jetzt auf einem gepflasterten Platz (46 × 46 m).
