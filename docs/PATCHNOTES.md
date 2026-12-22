@@ -2,7 +2,7 @@
 
 Neueste Einträge immer oben.
 
-## Unreleased
+## v0.12 – Release 2026-12-22
 
 ### 2026-12-22 – Zonen laden schneller, Zeit-Test stabil
 - **HQ lädt rund 4-mal schneller** (21 ms → 4–6 ms pro Aufbau). Ursache war der Kollisionskörper des
