@@ -67,7 +67,8 @@ scripts/
                             der sich im Wind aufloest (Nebel-Partikel); Narben-Tiefe fuer Highland; Zone "sky" = 2. Basis mit Lager;
                             Himmelsbasis-Optik: begruente Platte, Plattenplatz, Steinkreis mit Stuerzen, Feuerschalen,
                             Quellbecken + Rinne zum Wasserfall),
-                            MammothGrove (Mammutwald im Tiefland westlich des Massivs: Riesenbaeume so hoch wie die Kathedrale,
+                            MammothGrove (Mammutwald im Tiefland westlich des Massivs: ~390 Riesenbaeume so hoch wie die Kathedrale als geschlossener Wald
+                            ueber den ganzen Biom-Sektor (Kratersteppe bis Suedlager, verwackeltes Raster),
                             4-5 Aeste mit Laubballen, Haken-Bahn ohne Einzelgaenger; MultiMesh je Form + ein Body),
                             Cathedral (gotische Ruine in der Felsnische der Steilwand, Portal nach Norden: Buendelpfeiler,
                             Spitzboegen aus Kreisboegen,

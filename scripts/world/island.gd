@@ -70,7 +70,7 @@ const FALL_POOL := 34.0
 ## Suedlager (Aussenlager im Sueden der Insel, gegenueber der Landzunge): Mitte x/z, Radius des ebenen Bauplatzes (m).
 const CAMP := Vector3(-400, 3650, 40.0)
 ## Mammutwald-Bereich fuer MammothGrove (Rechteck).
-const GROVE_AREA := Rect2(-1700, 2200, 1050, 1150)
+const GROVE_AREA := Rect2(-1900, 1950, 1650, 1800)
 ## Oase: Sand erst ab / voll ab Abstand zum Ostfluss (m).
 const OASIS := Vector2(30.0, 110.0)
 const LAKE_COLOR := Color(0.08, 0.17, 0.2, 0.7)

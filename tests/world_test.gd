@@ -40,6 +40,9 @@ const TOUR: Array[StringName] = [&"hq", &"causeway", &"forecourt", &"nave", &"no
 		&"meadows", &"north", &"arc", &"forest", &"forecourt", &"causeway", &"river", &"descent", &"hq"]
 ## Hochland: Mindestflaeche (km^2, ueber der Felskante, ohne Gipfel) und Probenabstand (m).
 const HIGHLAND_KM2 := 2.0
+## Mammutwald: ein riesiger, dichter Wald zum Durchhangeln: mindestens so viele Baeume, so lang (m, Nord-Sued).
+const GROVE_TREES := 300
+const GROVE_LENGTH := 1200.0
 ## Zonen hoechstens; Tiefland: Blick zum Gipfel endet hoechstens so weit (m) vor dem Massiv-Rand.
 const MAX_ZONES := 26
 const MASSIF_SEEN := 150.0
@@ -302,6 +305,9 @@ func _test_landscape() -> void:
 			"Mammutwald im Tiefland: %d Riesenbaeume, alle ueber %.0f m hoch" % [trees.size(), MammothGrove.TREE_H.x * 0.85])
 	_check(far <= g.grapple_range and trees.all(func(t: Vector3) -> bool: return t.y + MammothGrove.TREE_H.y < Peninsula.CEILING),
 			"Mammutwald: naechster Nachbar hoechstens %.0f m entfernt, Kronen unter der Decke (Haken-Bahn)" % far)
+	var zs := trees.map(func(t: Vector3) -> float: return t.z)
+	_check(trees.size() >= GROVE_TREES and zs.max() - zs.min() >= GROVE_LENGTH,
+			"Mammutwald ist riesig: %d Baeume ueber %.0f m (mind. %d ueber %.0f m)" % [trees.size(), zs.max() - zs.min(), GROVE_TREES, GROVE_LENGTH])
 	var dunes := wm.anchor_point(&"dunes")
 	var lo := INF
 	var hi := -INF

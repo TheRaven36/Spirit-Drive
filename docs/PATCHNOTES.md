@@ -2,6 +2,20 @@
 
 Neueste Einträge immer oben.
 
+## Unreleased
+
+### 2026-12-23 – Mammutwald: ein riesiger, dichter Wald zum Durchhangeln
+- **Dreimal so groß:** 388 statt 129 Riesenbäume (120–160 m). Der Wald zieht sich jetzt über den ganzen
+  Westen der Insel, vom Steppenkrater bis zum Südlager, etwa 1,6 km von Nord nach Süd.
+- **Dicht und geschlossen:** Die Bäume stehen auf einem verwackelten Raster statt zufällig verstreut.
+  Oben schließt sich das Kronendach, unten steht ein Wald aus Säulen. Lichtungen gibt es nur noch
+  vereinzelt und an den Zonen-Ankern (Mammutwald, Kratersteppe, Südlager).
+- **Überall eine Haken-Bahn:** Jeder Baum hat einen Nachbarn in höchstens 61 m Abstand
+  (Hakenreichweite 70 m), der Wald lässt sich also an jeder Stelle durchschwingen.
+- Technik: Der Wald baut sich trotz dreifacher Größe in rund 80 ms auf, weil der Kollisionskörper
+  erst gefüllt und dann eingehängt wird. Neue Prüfung in world_test: mindestens 300 Bäume über
+  mindestens 1200 m.
+
 ## v0.12 – Release 2026-12-22
 
 ### 2026-12-22 – Zonen laden schneller, Zeit-Test stabil

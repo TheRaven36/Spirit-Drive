@@ -1,23 +1,26 @@
 class_name MammothGrove
 extends Node3D
-## Mammutwald im Suedwesten des Insel-Tieflands: vereinzelte Riesenbaeume so hoch wie die Kathedrale (120-160 m).
-## Dicke Staemme ohne Aeste bis weit oben, dann 4-5 dicke Aeste mit je 2-3 Laubballen: eine Haken-Bahn von
-## Baum zu Baum (Abstand < Grapple-Reichweite), unten ein offener Wald aus Saeulen.
+## Mammutwald im Westen des Insel-Tieflands: ein geschlossener Wald aus Riesenbaeumen so hoch wie die Kathedrale
+## (120-160 m) ueber den ganzen Biom-Sektor, vom Steppenkrater bis zum Suedlager (~1.6 km).
+## Dicke Staemme ohne Aeste bis weit oben, dann 4-5 dicke Aeste mit je 2-3 Laubballen: ueberall eine Haken-Bahn
+## von Baum zu Baum (Abstand < Grapple-Reichweite), oben ein fast geschlossenes Dach, unten ein Wald aus Saeulen.
 ## Feste Weltposition wie Kathedrale und Steilwand (immer sichtbar, kein Zonen-Streaming).
 ## Wenige Baum-Formen (VARIANTS), je Form EIN MultiMesh Holz + EIN MultiMesh Laub; alle Kollisionen
 ## (Stamm-Zylinder, Ast-Kapseln, Laub-Kugeln) in EINEM StaticBody3D. Frei bleiben: Lichtungen an den
 ## Zonen-Ankern (CLEAR), Wasser, Wueste, Kueste und Massiv (Island.open_ground).
 
-## Wuchsgebiet (x, z, Breite, Tiefe), Abstand der Baeume, Versuche beim Verteilen.
+## Wuchsgebiet (x, z, Breite, Tiefe); Raster der Baeume (m) und Verwacklung je Zelle (Anteil): dicht und
+## gleichmaessig, ohne Klumpen und ohne grosse Luecken.
 const AREA := Island.GROVE_AREA
-const SPACING := 50.0
-const TRIES := 10000
+const CELL := 48.0
+const JITTER := 0.3
 ## Hoechstens so weit (m, Fusspunkte) zum naechsten Baum: unter der Grapple-Reichweite (70 m).
 const REACH := 66.0
-## Umriss und Lichtungen: Rauschen (Strukturgroesse m) minus Randabfall (zum Rand des Gebiets), Schwelle.
-const PATCHES := Vector2(260.0, -0.2)
-## Lichtungen (x, z, Radius): Anker der Zone Mammutwald.
-const CLEAR: Array[Vector3] = [Vector3(-1150, 2750, 45)]
+## Umriss und Lichtungen: Biom-Gewicht (Island.GROVE) plus Rauschen (Strukturgroesse m) ueber der Schwelle ->
+## verrauschter Waldrand am Sektor-Rand, innen nur vereinzelte Lichtungen.
+const PATCHES := Vector2(260.0, 0.62)
+## Lichtungen (x, z, Radius): Zonen-Anker Mammutwald, Kratersteppe, Suedlager.
+const CLEAR: Array[Vector3] = [Vector3(-1150, 2750, 45), Vector3(-1150, 2050, 60), Vector3(-400, 3650, 90)]
 ## Form in Einheitsgroesse (BASE_H), je Baum skaliert auf TREE_H.
 const BASE_H := 140.0
 const TREE_H := Vector2(120.0, 160.0)
@@ -41,7 +44,6 @@ static var _spots: Array[Vector3] = []
 func _ready() -> void:
 	var body := StaticBody3D.new()
 	body.name = "GroveBody"
-	add_child(body)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var placed: Array = []
@@ -57,6 +59,7 @@ func _ready() -> void:
 		_add_multimesh("Leaves%d" % v, form.leaves, placed[v], _leaves())
 		for inst in placed[v]:
 			_add_shapes(body, form, inst[0], inst[1])
+	add_child(body)  # erst befuellen, dann einhaengen (sonst baut die Physik jede Shape einzeln ein)
 
 
 ## Standorte der Baeume (Fusspunkt am Gelaende), einmal verteilt und geteilt (auch fuer Tests).
@@ -65,12 +68,12 @@ static func spots() -> Array[Vector3]:
 		return _spots
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
-	for i in TRIES:
-		var x := AREA.position.x + rng.randf() * AREA.size.x
-		var z := AREA.position.y + rng.randf() * AREA.size.y
-		var p := Vector3(x, Peninsula.height_field(x, z), z)
-		if _free(p):
-			_spots.append(p)
+	for i in int(AREA.size.x / CELL):
+		for k in int(AREA.size.y / CELL):
+			var q := AREA.position + (Vector2(i, k) + Vector2(0.5, 0.5)) * CELL
+			q += Vector2(rng.randf_range(-JITTER, JITTER), rng.randf_range(-JITTER, JITTER)) * CELL
+			if _free(q):
+				_spots.append(Vector3(q.x, Peninsula.height_field(q.x, q.y), q.y))
 	_drop_loners()
 	return _spots
 
@@ -86,23 +89,18 @@ static func _drop_loners() -> void:
 		_spots.assign(keep)
 
 
-static func _free(p: Vector3) -> bool:
-	if not Island.open_ground(p.x, p.z) or _patch(p.x, p.z) < PATCHES.y:
+static func _free(q: Vector2) -> bool:
+	if not Island.open_ground(q.x, q.y) or _patch(q.x, q.y) < PATCHES.y:
 		return false
-	var q := Vector2(p.x, p.z)
-	for s in _spots:
-		if q.distance_to(Vector2(s.x, s.z)) < SPACING:
-			return false
 	for c in CLEAR:
 		if q.distance_to(Vector2(c.x, c.y)) < c.z:
 			return false
 	return true
 
 
-## Waldmass an x/z: Rauschen, zum Rand des Gebiets abfallend -> verrauschter Umriss, Lichtungen innen.
+## Waldmass an x/z: Biom-Gewicht + Rauschen -> verrauschter Waldrand, innen nur wenige Lichtungen.
 static func _patch(x: float, z: float) -> float:
-	var q := ((Vector2(x, z) - AREA.get_center()) / (AREA.size * 0.5)).abs()
-	return Peninsula._fbm(x, z, PATCHES.x, 74) - smoothstep(0.55, 1.0, maxf(q.x, q.y)) * 0.6
+	return Island._sector(x, z, Island.GROVE) + Peninsula._fbm(x, z, PATCHES.x, 74)
 
 
 # --- Form -------------------------------------------------------------------------
